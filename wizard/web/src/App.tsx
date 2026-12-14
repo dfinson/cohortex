@@ -361,7 +361,7 @@ function describe(stage: Stage, s: StageState, names: (id: string) => string, se
     }).filter(Boolean);
     return [s.custom, parts.join("; ")].filter(Boolean).join(". ");
   }
-  return [(s.choices ?? []).map(names).join(" with "), s.custom].filter(Boolean).join(". ");
+  return [(s.choices ?? []).map(names).join("; "), s.custom].filter(Boolean).join(". ");
 }
 
 function sourceLine(stage: Stage, s: StageState, fields: Session["fields"]): string {
@@ -575,7 +575,7 @@ export function App() {
                     className={cn("tap w-full rounded-md border px-3 py-2 text-left transition-colors", current ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent")}
                   >
                     <span className="block font-medium">{step === "summary" ? "Summary" : LABEL[step]}</span>
-                    <span className="line-clamp-2 block text-sm text-muted-foreground">{status}</span>
+                    <span className="line-clamp-2 text-sm text-muted-foreground" title={status}>{status}</span>
                   </button>
                 </li>
               );

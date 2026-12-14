@@ -419,7 +419,7 @@ function describeDecision(decision, nameOf, stage) {
     return [decision.custom, parts.join("; ")].filter(Boolean).join(". ");
   }
   const names = (decision.choices ?? []).map((choice) => nameOf(choice.id));
-  return [names.join(" with "), decision.custom].filter(Boolean).join(". ") || decision.value || "";
+  return [names.join("; "), decision.custom].filter(Boolean).join(". ") || decision.value || "";
 }
 
 function sourceLine(decision, stage) {
