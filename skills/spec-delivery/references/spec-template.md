@@ -154,10 +154,10 @@ design-writing's HTML specification guidance maps to that shape. Prose
 connects and explains them. A list of one-line rules carries a small change's
 cases without one.
 
-The opening orients, Experience owns behavior, How adds mechanisms and
-tradeoffs, and Acceptance identifies evidence. Merge or omit sections with
-no distinct job. Give each rule one canonical home, retaining only enough
-context elsewhere for a check to stand alone.
+Explain experience and reasoning at guide level. The opening orients,
+Experience owns behavior, How adds mechanisms and tradeoffs, and Acceptance
+identifies evidence. Merge or omit sections with no distinct job. Give each
+rule one canonical home, retaining only enough context for a standalone check.
 
 Under How, explain relationships, not a fresh problem/proposal/rationale
 for each task. Use an h2 only for a reader question worth jumping to,
