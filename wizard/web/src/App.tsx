@@ -296,7 +296,7 @@ function paceFor(voice: string | null, paces: Pace[] | undefined): number | null
   return (paces ?? []).find((p) => p.voice.trim().toLowerCase() === key)?.wordsPerSecond ?? null;
 }
 
-// The chosen voice's name, which selects its measured pace. Captions only has no voice and so no pace.
+// The chosen voice's name, which selects its measured pace.
 function chosenVoice(session: Session, state: WizardState): string | null {
   const audio = state.stages.audio;
   if (audio?.settled) {
@@ -304,7 +304,7 @@ function chosenVoice(session: Session, state: WizardState): string | null {
     return typeof carried?.name === "string" ? carried.name : null;
   }
   const entry = audio?.fields?.voice;
-  if (!entry || entry.id === "cohortex:option/voice-none") return null;
+  if (!entry) return null;
   if (entry.value) return entry.value;
   if (entry.id === "cohortex:option/voice-remembered") {
     return session.context.preferences.find((p) => p.stage === "audio" && p.field === "voice" && p.source === "remembered")?.value ?? null;
@@ -665,7 +665,6 @@ function StageView(props: StageProps) {
       {launch.status === "settled" && launch.value ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3" data-earlier>
           <p className="min-w-0 flex-1"><span className="text-muted-foreground">Earlier ({(SOURCE_WORDS[launch.source ?? "request"] ?? launch.source ?? "").toLowerCase()}): </span>{launch.value}</p>
-          <Button variant="outline" size="sm" onClick={() => onChange({ settled: true, source: launch.source ?? "request", value: launch.value ?? "" })}><Check />Keep it</Button>
         </div>
       ) : null}
       {FIELD_STAGES.includes(stage) ? <FieldStage {...props} /> : <ChoiceStage {...props} />}
@@ -764,12 +763,10 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
   );
 }
 
-// Items that clash with an earlier pick are hidden, so they leave the count too and are named separately.
+// Items that clash with an earlier pick are hidden, so they leave the count too.
 function libraryCount(results: { total: number; items: Item[] }, fits: (item: Item) => boolean) {
-  const hidden = results.items.length - results.items.filter(fits).length;
-  const count = results.total - hidden;
-  const words = `${count} item${count === 1 ? "" : "s"}`;
-  return hidden ? `${words}, ${hidden} hidden because ${hidden === 1 ? "it clashes" : "they clash"} with an earlier pick` : words;
+  const count = results.total - (results.items.length - results.items.filter(fits).length);
+  return `${count} item${count === 1 ? "" : "s"}`;
 }
 
 function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, remember, fits }: {

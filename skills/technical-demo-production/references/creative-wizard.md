@@ -7,19 +7,13 @@ HyperFrames and Cohortex techniques. Each item keeps its source identifier,
 version, license and how it may be used. Items whose license is unknown or not
 permissive are left out: a component keeps its own SPDX license (for example
 `Apache-2.0 AND MIT`) and is offered only when every part is permissive, so
-components carrying OFL-1.1 font files are excluded. At the pinned revision
-upstream ships 287 templates; the specification's count of 286 was one short.
-When a Cohortex upgrade changes the classification but not the pin, the
-installer rebuilds the index from the installed copy without fetching it again.
-The page never calls a model or the network.
+components carrying OFL-1.1 font files are excluded. The page never calls a model or the network.
 
 ## Search the library
 
 `node ~/.cohortex/creative-wizard/catalog.mjs <command>` prints JSON.
 
-- `status`: whether the library is installed, its revision and counts. When
-  it is missing, every command returns `{"available": false, "reason": ...}`;
-  take the open decisions in chat instead, as the agent's Design step describes.
+- `status`: the library's revision and counts.
 - `search [terms] --stage <stage> [--kind <kind>] [--limit n] [--offset n]`:
   compact matches for one stage (`story`, `visual`, `evidence`, `motion`,
   `audio`, `delivery`). Use it to pick launch options.
@@ -86,8 +80,7 @@ Write `<film>.launch.json` in the film's workspace:
 - Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
 - The user closes every open decision with an option, a library item or
   their own words; Complete stays unavailable and names what is still open
-  until they have. Choosing "No voice, captions only" pairs with captions
-  only as the narration style.
+  until they have.
 - `previous` names the earlier brief when reopening one stage; mark every
   other stage `settled` and the brief keeps their earlier decisions unchanged.
 
@@ -99,7 +92,7 @@ background. It prints one JSON line per event and never opens a browser:
   link. The token is required; other hosts and origins are refused.
 - `{"event":"complete","brief":"<path>","summary":[...]}`, then exit 0.
 - `{"event":"closed"}` when stopped, or `{"event":"error","error":"..."}`
-  with exit 2 for a bad launch or a missing library.
+  with exit 2 for a bad launch.
 
 Every change is saved beside the launch file, so a reload or restart with the
 same launch file resumes where the user left off.
@@ -120,4 +113,4 @@ sources and references to the production notes. They are settled decisions:
 later revisions keep them unless that stage is reopened.
 
 A supplied music track arrives with `measured` length, integrated loudness and
-true peak. Use its length when planning runtime and cuts.
+true peak. Use its length when planning runtime.

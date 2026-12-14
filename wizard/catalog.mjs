@@ -33,8 +33,7 @@ export function runCatalog(argv, home = homedir()) {
   switch (command) {
     case "status": {
       const info = libraryInfo(home);
-      if (!info.available) return info;
-      return { available: true, path: info.path, repository: info.repository, commit: info.commit,
+      return { path: info.path, repository: info.repository, commit: info.commit,
         catalogVersion: info.manifest.catalogVersion, counts: info.manifest.counts, excluded: info.manifest.excluded.length };
     }
     case "openmotion_list_templates": return listTemplates(home);
@@ -43,14 +42,12 @@ export function runCatalog(argv, home = homedir()) {
     case "openmotion_get_skill": return getSkill(args[0], home);
     case "search": {
       const info = libraryInfo(home);
-      if (!info.available) return info;
       const { terms, stage, kind, limit, offset } = options(args);
       return searchItems(readItems(info.path), { query: terms.join(" "), stage, kind, limit, offset });
     }
     case "reference": {
       if (!ITEM_ID.test(args[0] ?? "")) throw new Error(`Not an item ID: ${JSON.stringify(args[0])}`);
       const info = libraryInfo(home);
-      if (!info.available) return info;
       const item = readItems(info.path).find((row) => row.id === args[0]);
       if (!item) throw new Error(`Unknown item: ${args[0]}`);
       return getItemReference(item, home);

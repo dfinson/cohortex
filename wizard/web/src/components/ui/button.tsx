@@ -59,5 +59,3 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ classN
   return content ? <Tip content={content}>{node}</Tip> : node;
 });
 Button.displayName = "Button";
-
-export { buttonVariants };

@@ -3,7 +3,7 @@
 // page on loopback behind a one-time token, keeps every change in a state file, writes the creative brief when the
 // user completes, prints one JSON line and exits. It never opens a browser and makes no model or network calls.
 //
-//   node server.mjs --launch <film.launch.json> [--port <n>] [--brief <file>] [--home <dir>]
+//   node server.mjs --launch <film.launch.json> [--home <dir>]
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -174,11 +174,10 @@ export function paceFor(voice, paces) {
 }
 
 // The name of the voice a field entry chooses: the user's or remembered words, or the remembered preference
-// behind the "Remembered voice" option. Captions only and an unnamed choice have no name and so no pace.
+// behind the "Remembered voice" option. An unnamed choice has no name and so no pace.
 export function voiceName(entry, launch) {
   if (!entry) return null;
   if (entry.name) return entry.name;
-  if (entry.id === "cohortex:option/voice-none") return null;
   if (entry.value) return entry.value;
   if (entry.id === "cohortex:option/voice-remembered") {
     return launch.context.preferences.find((pref) => pref.stage === "audio" && pref.field === "voice" && pref.source === "remembered")?.value ?? null;
@@ -275,13 +274,11 @@ export function validateState(state, launch, itemsById, rules) {
   return out;
 }
 
-function measuredOnly(measured) {
-  const out = {};
-  for (const key of ["path", "seconds", "lufs", "truePeak"]) {
-    if (typeof measured[key] === "number" && Number.isFinite(measured[key])) out[key] = measured[key];
-    if (key === "path" && typeof measured.path === "string" && measured.path.length <= 1000) out.path = measured.path;
+function measuredOnly({ path, seconds, lufs, truePeak }) {
+  if (typeof path !== "string" || path.length > 1000 || ![seconds, lufs, truePeak].every(Number.isFinite)) {
+    throw new Error("A measured track needs its path, seconds, lufs and truePeak.");
   }
-  return out;
+  return { path, seconds, lufs, truePeak };
 }
 
 const SOURCE_WORDS = { user: "You chose", remembered: "Remembered from your preferences", request: "From your request" };
@@ -405,7 +402,7 @@ export async function measureTrack(path) {
   if (!AUDIO_EXT.has(extname(path).toLowerCase())) throw new Error("The track must be an audio file (wav, mp3, m4a, aac, flac, ogg or opus).");
   if (!existsSync(path) || !statSync(path).isFile()) throw new Error("The track was not found.");
   const probe = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "json", path]);
-  if (!probe.ok) throw new Error(probe.error?.code === "ENOENT" ? "ffprobe is not installed, so the track cannot be measured." : "ffprobe could not read the track.");
+  if (!probe.ok) throw new Error("ffprobe could not read the track.");
   const seconds = Number.parseFloat(JSON.parse(probe.stdout).format?.duration);
   const loud = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", path, "-af", "ebur128=peak=true", "-f", "null", "-"]);
   if (!loud.ok) throw new Error("ffmpeg could not measure the track's loudness.");
@@ -418,18 +415,17 @@ export async function measureTrack(path) {
 function args(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i++) {
-    const flag = /^--(launch|port|brief|home)$/.exec(argv[i]);
-    if (!flag || i + 1 >= argv.length) throw new Error(`Usage: server.mjs --launch <file> [--port n] [--brief file] [--home dir]`);
+    const flag = /^--(launch|home)$/.exec(argv[i]);
+    if (!flag || i + 1 >= argv.length) throw new Error("Usage: server.mjs --launch <file> [--home dir]");
     out[flag[1]] = argv[++i];
   }
-  if (!out.launch) throw new Error("Usage: server.mjs --launch <file> [--port n] [--brief file] [--home dir]");
+  if (!out.launch) throw new Error("Usage: server.mjs --launch <file> [--home dir]");
   return out;
 }
 
 // Starts the wizard for one launch file. Resolves with {url, port, close} once listening.
-export async function startWizard({ launch: launchPath, port = 0, brief: briefPath, home = homedir(), onComplete, log = () => {} }) {
+export async function startWizard({ launch: launchPath, home = homedir(), onComplete, log = () => {} }) {
   const info = libraryInfo(home);
-  if (!info.available) throw Object.assign(new Error(info.reason), { code: "LIBRARY_UNAVAILABLE" });
   const classification = loadClassification();
   const rules = classification.conflicts ?? [];
   const items = readItems(info.path);
@@ -450,7 +446,7 @@ export async function startWizard({ launch: launchPath, port = 0, brief: briefPa
   }
   const base = launchFile.replace(/(\.launch)?\.json$/i, "");
   const statePath = `${base}.state.json`;
-  const outPath = briefPath ? resolve(briefPath) : `${base}.brief.json`;
+  const outPath = `${base}.brief.json`;
   const previousPath = launch.previous ? resolve(dirname(launchFile), launch.previous) : null;
   const previous = previousPath ? readJsonFile(previousPath, "previous brief") : null;
   if (previous && previous.contract !== BRIEF_CONTRACT) throw new Error("The previous brief does not use the brief contract.");
@@ -585,7 +581,7 @@ export async function startWizard({ launch: launchPath, port = 0, brief: briefPa
     }
   });
 
-  await new Promise((done, fail) => { server.once("error", fail); server.listen(Number(port) || 0, "127.0.0.1", done); });
+  await new Promise((done, fail) => { server.once("error", fail); server.listen(0, "127.0.0.1", done); });
   actualPort = server.address().port;
   const url = `http://127.0.0.1:${actualPort}/?token=${token}`;
   log({ event: "ready", url, state: statePath, brief: outPath });

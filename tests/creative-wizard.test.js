@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { installOpenMotion, openmotionState } from "../lib/openmotion.js";
+import { installOpenMotion } from "../lib/openmotion.js";
 import { runCatalog } from "../wizard/catalog.mjs";
-import { classificationDigest, isPermissive, loadClassification, readItems, safeRead, writeIndexes } from "../wizard/library.mjs";
+import { isPermissive, loadClassification, readItems, safeRead, writeIndexes } from "../wizard/library.mjs";
 import { compileBrief, identityOption, initialState, measureTrack, startWizard, validateLaunch, validateState } from "../wizard/server.mjs";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -94,39 +94,19 @@ test("the library index keeps provenance and leaves out items without a permissi
   assert.equal(runCatalog(["search", "wipe", "--stage", "motion"], home).items[0].id, "openmotion:component/wipe-left");
 });
 
-test("an index built from an earlier classification at the same commit is rebuilt from the installed copy", (t) => {
+test("a failed fetch fails the install and keeps the previous copy; the pinned copy is indexed without a fetch", (t) => {
   const { home, root } = fixtureHome(t);
-  const pin = { repository: "https://github.com/nexu-io/openmotion", commit: COMMIT };
-  assert.equal(openmotionState(home, pin), "current");
-  const quiet = (fn) => { const { log, warn } = console; console.log = console.warn = () => {}; try { return fn(); } finally { Object.assign(console, { log, warn }); } };
-  const voiceOption = (base) => readItems(base).find((item) => item.field === "voice");
-
-  // An index written before an upgrade: options without their previews and a manifest without a classification record.
-  const earlier = structuredClone(loadClassification());
-  for (const item of earlier.cohortex) if (item.field) item.example = null;
-  writeIndexes(root, COMMIT, earlier);
-  const manifestPath = join(root, ".cohortex", "manifest.json");
-  const { classification, ...oldManifest } = JSON.parse(readFileSync(manifestPath, "utf8"));
-  writeFileSync(manifestPath, JSON.stringify(oldManifest));
-  assert.equal(voiceOption(root).example, null);
-  assert.equal(openmotionState(home, pin), "reindex");
-
-  // A failed rebuild keeps the previous indexes in use.
-  const catalogPath = join(root, "library", "templates", "catalog", "catalog.json");
-  const catalogBody = readFileSync(catalogPath, "utf8");
-  writeFileSync(catalogPath, "{");
-  assert.equal(quiet(() => installOpenMotion({ home, pin })), false);
-  assert.equal(voiceOption(root).example, null);
-  writeFileSync(catalogPath, catalogBody);
-
-  // The pin is not reachable here, so success shows the copy was reindexed rather than fetched again.
-  assert.equal(quiet(() => installOpenMotion({ home, pin })), true);
-  assert.ok(voiceOption(root).example);
-  assert.equal(JSON.parse(readFileSync(manifestPath, "utf8")).classification.digest, classificationDigest());
-  assert.equal(openmotionState(home, pin), "current");
-  assert.deepEqual(readdirSync(root).filter((entry) => entry.startsWith(".cohortex")), [".cohortex"]);
+  const quiet = (fn) => { const { log } = console; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
+  const unreachable = join(home, "no-such-repository");
+  const pointerFile = join(home, ".cohortex", "libraries", "openmotion.json");
+  const pointer = readFileSync(pointerFile, "utf8");
+  assert.throws(() => quiet(() => installOpenMotion({ home, pin: { repository: unreachable, commit: "f".repeat(40) } })),
+    /OpenMotion library install failed/);
+  assert.equal(readFileSync(pointerFile, "utf8"), pointer);
+  assert.deepEqual(readdirSync(join(home, ".cohortex", "libraries")).sort(), [`openmotion-${COMMIT}`, "openmotion.json"]);
+  quiet(() => installOpenMotion({ home, pin: { repository: unreachable, commit: COMMIT } }));
+  assert.equal(JSON.parse(readFileSync(join(root, ".cohortex", "manifest.json"), "utf8")).commit, COMMIT);
 });
-
 test("every Audio and Delivery option carries a shipped preview, and every sample names its license and source", () => {
   const publicDir = fileURLToPath(new URL("../wizard/public/", import.meta.url));
   const options = loadClassification().cohortex.filter((item) => item.field);
@@ -144,7 +124,7 @@ test("every Audio and Delivery option carries a shipped preview, and every sampl
   }
 });
 
-test("the four catalog calls read the local copy and report a missing library as unavailable", (t) => {
+test("the four catalog calls read the local copy", (t) => {
   const { home } = fixtureHome(t);
   const list = runCatalog(["openmotion_list_templates"], home);
   assert.equal(list.total, 2);
@@ -158,11 +138,7 @@ test("the four catalog calls read the local copy and report a missing library as
   assert.throws(() => runCatalog(["openmotion_get_template", "good-skill"], home), /Not a template ID/);
   assert.equal(runCatalog(["reference", "openmotion:design-system/mono"], home).document, "Use one typeface.\n");
 
-  const empty = mkdtempSync(join(tmpdir(), "cohortex-wizard-empty-"));
-  t.after(() => rmSync(empty, { recursive: true, force: true }));
-  assert.equal(runCatalog(["status"], empty).available, false);
-  put(empty, ".cohortex/libraries/openmotion.json", { path: join(empty, "partial"), commit: COMMIT });
-  assert.equal(runCatalog(["search", "x"], empty).available, false);
+
 });
 
 test("a launch offers every option the agent suggests, each from that stage, and offers the subject's identity without settling it", (t) => {
@@ -197,7 +173,7 @@ test("conflicting choices, foreign items and unknown sources are refused", (t) =
   const launch = validateLaunch(launchFor(), items);
   const base = { launch: "hash", stages: {} };
   assert.throws(() => validateState({ ...base, stages: { audio: { fields: {
-    voice: { source: "user", id: "cohortex:option/voice-none" }, narration: { source: "user", id: "cohortex:option/narration-steady" } } } } },
+    music: { source: "user", id: "cohortex:option/music-none" }, rhythm: { source: "user", id: "cohortex:option/rhythm-follow-music" } } } } },
   launch, items, rules), /cannot be combined/);
   assert.throws(() => validateState({ ...base, stages: { motion: { choices: ["openmotion:template/alpha"] },
     delivery: { fields: { format: { source: "user", id: "cohortex:option/format-portrait" } } } } }, launch, items, rules), /cannot be combined/);

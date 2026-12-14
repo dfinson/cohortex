@@ -28,18 +28,6 @@
 </head>
 <body>
 
-<section class="scene" id="captions">
-  <div class="title">No voice: captions carry the words</div>
-  <div class="box mono" style="left:140px;top:110px;width:1000px;height:500px;padding:32px;font-size:26px;background:#010409">
-    <div>$ cohortex install --dry-run</div>
-    <div id="cap-l1" style="color:#8b949e">Plan: 14 steps</div>
-    <div id="cap-l2" style="color:#8b949e">  write ~/.copilot/agents   (skipped, dry run)</div>
-    <div id="cap-l3" style="color:#3fb950">Nothing was written.</div>
-  </div>
-  <div class="caption" id="cap-text" style="top:540px"></div>
-  <div class="chip" style="left:140px;top:640px">No narration</div>
-</section>
-
 <section class="scene" id="rhythm-music">
   <div class="title">Cut to the music: shots change on the music's phrases</div>
   <div class="shot" id="rm-shot"></div>
@@ -112,7 +100,7 @@
 
 <script>
 (function () {
-  var ids = ["captions", "rhythm-music", "rhythm-narration", "rhythm-action", "format-landscape", "format-portrait",
+  var ids = ["rhythm-music", "rhythm-narration", "rhythm-action", "format-landscape", "format-portrait",
     "format-square", "viewing-sound-on", "viewing-muted"];
   var current = null;
   function $(id) { return document.getElementById(id); }
@@ -177,10 +165,6 @@
 
   var wave = null;
   var draw = {
-    "captions": function (t) {
-      $("cap-l1").style.opacity = clamp((t - 0.6) / 0.5); $("cap-l2").style.opacity = clamp((t - 2.6) / 0.5);
-      $("cap-l3").style.opacity = clamp((t - 5) / 0.5); $("cap-text").textContent = lineAt(t);
-    },
     "rhythm-music": timeline("rm", [[0, 2, "phrase"], [2, 4, "phrase"], [4, 6, "phrase"], [6, 8, "phrase"]], [2, 4, 6], "#2d333b"),
     "rhythm-narration": timeline("rn", [[0.3, 2.4, "The dry run prints the plan."], [2.7, 4.3, "It writes nothing."], [4.7, 7.2, "So you can read it first."]], [2.5, 4.5, 7.3], "#2d333b"),
     "rhythm-action": timeline("ra", [[1.1, 1.5, "command ends"], [3.4, 3.8, "page loads"], [5.6, 6.0, "click"]], [1.3, 3.6, 5.8], "#2d333b"),

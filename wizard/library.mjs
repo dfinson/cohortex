@@ -1,7 +1,6 @@
 // Reads the pinned OpenMotion creative library and the Cohortex classification. The installer builds the indexes with
 // this module, the wizard serves from it and the agent calls it through catalog.mjs, so all three apply the same rules:
 // IDs must match upstream's patterns, paths cannot leave the library, and items without a permissive license are absent.
-import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
@@ -58,18 +57,10 @@ export function loadClassification(path = classificationPath) {
   return readJson(path);
 }
 
-// Identifies the classification an index was built from, so an upgrade that changes it is reindexed.
-export const classificationDigest = (classification = loadClassification()) =>
-  createHash("sha256").update(JSON.stringify(classification)).digest("hex");
-
-// The installed library location, written by the installer once a verified copy is in place.
+// The installed library location and manifest, written by the installer.
 export function libraryInfo(home = homedir()) {
-  const pointer = pointerPath(home);
-  if (!existsSync(pointer)) return { available: false, reason: "The OpenMotion library is not installed. Run the Cohortex installer with the Technical Demo agent." };
-  const info = readJson(pointer);
-  const manifest = join(info.path, ".cohortex", "manifest.json");
-  if (!existsSync(manifest)) return { available: false, reason: `The OpenMotion library at ${info.path} is incomplete. Rerun the Cohortex installer.` };
-  return { available: true, ...info, manifest: readJson(manifest) };
+  const info = readJson(pointerPath(home));
+  return { ...info, manifest: readJson(join(info.path, ".cohortex", "manifest.json")) };
 }
 
 function text(root, rel) {
@@ -275,8 +266,9 @@ export function conflictBetween(a, b, rules) {
 
 const jsonl = (rows) => rows.map((row) => JSON.stringify(row)).join("\n") + (rows.length ? "\n" : "");
 
-// Writes the JSONL indexes and manifest under <root>/.cohortex, or another directory, and returns the manifest.
-export function writeIndexes(root, commit, classification = loadClassification(), out = join(root, ".cohortex")) {
+// Writes the JSONL indexes and manifest under <root>/.cohortex and returns the manifest.
+export function writeIndexes(root, commit, classification = loadClassification()) {
+  const out = join(root, ".cohortex");
   const library = readLibrary(root, classification);
   const items = buildItems(library, commit, classification);
   mkdirSync(out, { recursive: true });
@@ -291,8 +283,7 @@ export function writeIndexes(root, commit, classification = loadClassification()
   const counts = { templates: templateRows.length, skills: skillRows.length, brandkits: library.brandkits.length,
     designSystems: library.systems.length, components: library.components.length, items: items.length };
   const manifest = { schema: "cohortex.openmotion-library/1", commit, catalogVersion: library.version,
-    skillVersion: commit ? commit.slice(0, 12) : null,
-    classification: { version: classification.version, digest: classificationDigest(classification) }, counts, excluded: library.excluded };
+    skillVersion: commit ? commit.slice(0, 12) : null, counts, excluded: library.excluded };
   write("manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }
@@ -314,12 +305,6 @@ export function searchItems(items, { query = "", stage, kind, limit = 60, offset
 
 const indexPath = (root, name) => join(root, ".cohortex", name);
 
-function requireLibrary(home) {
-  const info = libraryInfo(home);
-  if (!info.available) throw new Error(info.reason);
-  return info;
-}
-
 function inventory(root, directory) {
   const out = [];
   const walk = (rel) => {
@@ -336,13 +321,13 @@ function inventory(root, directory) {
 // The four catalog calls. They mirror the shapes of upstream's openmotion_* MCP tools, read only the local copy and
 // never need OpenMotion's editing backend.
 export function listTemplates(home = homedir()) {
-  const info = requireLibrary(home);
+  const info = libraryInfo(home);
   return { indexPath: indexPath(info.path, "templates.jsonl"), total: info.manifest.counts.templates,
     catalogVersion: info.manifest.catalogVersion, source: { repository: info.repository, commit: info.commit } };
 }
 
 export function listSkills(home = homedir()) {
-  const info = requireLibrary(home);
+  const info = libraryInfo(home);
   return { indexPath: indexPath(info.path, "skills.jsonl"), total: info.manifest.counts.skills,
     skillVersion: info.manifest.skillVersion, source: { repository: info.repository, commit: info.commit } };
 }
@@ -351,7 +336,7 @@ export function getTemplate(templateId, home = homedir()) {
   if (typeof templateId !== "string" || !TEMPLATE_ID.test(templateId)) {
     throw new Error(`Not a template ID: ${JSON.stringify(templateId)}. Skills are read with openmotion_get_skill.`);
   }
-  const info = requireLibrary(home);
+  const info = libraryInfo(home);
   const directory = `library/templates/catalog/${templateId}`;
   const record = templateRecord(info.path, templateId);
   if (!record) throw new Error(`Unknown template: ${templateId}`);
@@ -369,7 +354,7 @@ export function getSkill(skillId, home = homedir()) {
   if (typeof skillId !== "string" || !SKILL_ID.test(skillId) || TEMPLATE_ID.test(skillId)) {
     throw new Error(`Not a skill ID: ${JSON.stringify(skillId)}. Templates are read with openmotion_get_template.`);
   }
-  const info = requireLibrary(home);
+  const info = libraryInfo(home);
   const listed = readFileSync(indexPath(info.path, "skills.jsonl"), "utf8").split("\n").filter(Boolean)
     .map((line) => JSON.parse(line)).find((row) => row.skillId === skillId);
   if (!listed) throw new Error(`Unknown or excluded skill: ${skillId}`);
@@ -386,7 +371,7 @@ export function getSkill(skillId, home = homedir()) {
 export function getItemReference(item, home = homedir()) {
   if (item.kind === "template") return getTemplate(item.sourceId, home);
   if (item.kind === "skill") return getSkill(item.sourceId, home);
-  const info = requireLibrary(home);
+  const info = libraryInfo(home);
   if (item.kind === "design-system") {
     return { id: item.id, license: item.license, use: item.use, document: text(info.path, `${item.reference}/DESIGN.md`), tokens: text(info.path, `${item.reference}/tokens.css`) };
   }
