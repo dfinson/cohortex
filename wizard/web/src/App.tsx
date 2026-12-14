@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, ArrowRight, Check, CircleAlert, Loader2, Pencil, Search, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Loader2, Pencil, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,6 @@ const STAGES = ["story", "visual", "evidence", "motion", "audio", "delivery"] as
 type Stage = (typeof STAGES)[number];
 const FIELD_STAGES: Stage[] = ["audio", "delivery"];
 const STEPS = [...STAGES, "summary"] as const;
-const MAX_CHOICES = 8;
 
 const LABEL: Record<Stage, string> = { story: "Story", visual: "Visual direction", evidence: "Evidence", motion: "Motion", audio: "Audio", delivery: "Delivery" };
 const QUESTION: Record<Stage, string> = {
@@ -27,8 +26,7 @@ const KIND_WORDS: Record<string, string> = {
   component: "Component", technique: "Technique",
 };
 const SOURCE_WORDS: Record<string, string> = {
-  user: "You chose", delegated: "Left to the agent", remembered: "Remembered from your preferences",
-  request: "From your request", subject: "Found in the subject",
+  user: "You chose", remembered: "Remembered from your preferences", request: "From your request",
 };
 
 type Example =
@@ -44,14 +42,20 @@ type Item = {
 };
 type Option = { id: string; reason?: string; recommended?: boolean; item: Item | null };
 type Measured = { path?: string; seconds?: number; lufs?: number; truePeak?: number };
-type FieldValue = { source: string; id?: string; value?: string; measured?: Measured };
+type FieldValue = { source: string; id?: string; value?: string; measured?: Measured; length?: string };
+type LengthPart = { label: string; seconds: number | null; words: number | null };
+type LengthOption = { id: string; covers: string; reason?: string; recommended?: boolean; parts: LengthPart[] };
+type Pace = { voice: string; wordsPerSecond: number; from?: string | null };
 type StageState = { settled?: boolean; source?: string; value?: string; choices?: string[]; custom?: string; fields?: Record<string, FieldValue>; unavailable?: string[] };
 type WizardState = { version: 1; launch: string; step: number; stages: Record<Stage, StageState> };
 type Preference = { stage: string; field?: string; value?: string; source: string; from?: string };
 type Session = {
   film: { title?: string } & Record<string, unknown>;
-  context: { intent?: string; audience?: string; preferences: Preference[] } & Record<string, unknown>;
-  stages: Record<Stage, { status: string; value: string | null; source: string | null; options: Option[] }>;
+  context: { intent?: string; audience?: string; preferences: Preference[]; paces?: Pace[] } & Record<string, unknown>;
+  stages: Record<Stage, {
+    status: string; value: string | null; source: string | null; options: Option[];
+    decision: Record<string, { name?: string } & Record<string, unknown>> | null; lengths: LengthOption[] | null;
+  }>;
   fields: Record<"audio" | "delivery", { name: string; label: string; options: Item[] }[]>;
   conflicts: { name: string; reason: string }[];
   state: WizardState;
@@ -184,30 +188,122 @@ function chosenIds(state: WizardState): string[] {
   const out: string[] = [];
   for (const stage of STAGES) {
     const s = state.stages[stage];
-    if (!s || s.settled || s.source === "delegated") continue;
+    if (!s || s.settled) continue;
     out.push(...(s.choices ?? []));
-    for (const f of Object.values(s.fields ?? {})) if (f.id && f.source !== "delegated") out.push(f.id);
+    for (const f of Object.values(s.fields ?? {})) if (f.id) out.push(f.id);
   }
   return out;
 }
 
-function undecided(stage: Stage, s: StageState): boolean {
-  if (!s || s.settled || s.source === "delegated" || s.custom) return false;
-  if (stage === "audio") return false;
-  if (stage === "delivery") return !Object.values(s.fields ?? {}).some((f) => f.source !== "delegated" && (f.id || f.value));
-  return !(s.choices?.length);
+// Picks in the order the wizard asks for them: stage by stage, and field by field within Audio and Delivery.
+type Pick = { stage: Stage; field?: string; id: string; rank: number };
+function picksInOrder(state: WizardState, fields: Session["fields"]): Pick[] {
+  const out: Pick[] = [];
+  STAGES.forEach((stage, si) => {
+    const s = state.stages[stage];
+    if (!s || s.settled) return;
+    for (const id of s.choices ?? []) out.push({ stage, id, rank: si * 100 });
+    if (FIELD_STAGES.includes(stage)) {
+      const order = (fields[stage as "audio" | "delivery"] ?? []).map((f) => f.name);
+      for (const [field, v] of Object.entries(s.fields ?? {})) {
+        if (v.id) out.push({ stage, field, id: v.id, rank: si * 100 + 1 + Math.max(0, order.indexOf(field)) });
+      }
+    }
+  });
+  return out.sort((a, b) => a.rank - b.rank);
 }
 
-function describe(stage: Stage, s: StageState, names: (id: string) => string, fields: Session["fields"]): string {
-  if (s.settled) return s.value ?? "";
-  if (s.source === "delegated") return "The agent decides";
+function rankOf(stage: Stage, field: string | undefined, fields: Session["fields"]): number {
+  const si = STAGES.indexOf(stage);
+  if (!field) return si * 100;
+  return si * 100 + 1 + Math.max(0, (fields[stage as "audio" | "delivery"] ?? []).findIndex((f) => f.name === field));
+}
+
+// Drops every pick that no longer fits a pick asked before it, and says which decision reopened and why.
+function reconcile(state: WizardState, known: Record<string, Item>, session: Session): { state: WizardState; notices: string[] } {
+  const accepted: Item[] = [];
+  const notices: string[] = [];
+  const stages = { ...state.stages };
+  for (const p of picksInOrder(state, session.fields)) {
+    const item = known[p.id];
+    if (!item) continue;
+    const clash = accepted.map((other) => ({ other, reason: conflictReason(item, other, session.conflicts) })).find((c) => c.reason);
+    if (!clash) { accepted.push(item); continue; }
+    const s = { ...stages[p.stage] };
+    if (p.field) {
+      const next = { ...(s.fields ?? {}) };
+      delete next[p.field];
+      s.fields = next;
+    } else {
+      s.choices = (s.choices ?? []).filter((id) => id !== p.id);
+      if (!s.choices.length && !s.custom) delete s.source;
+    }
+    stages[p.stage] = s;
+    const label = p.field ? session.fields[p.stage as "audio" | "delivery"]?.find((f) => f.name === p.field)?.label ?? p.field : LABEL[p.stage];
+    notices.push(`${label} reopened: ${item.name} no longer fits ${clash.other.name}. ${clash.reason}`);
+  }
+  return { state: { ...state, stages }, notices };
+}
+
+const filled = (f?: FieldValue) => Boolean(f && (f.id || f.value || f.length));
+
+// The labels of the decisions in a stage that are still open. Your own words for the whole stage close it.
+function openDecisions(stage: Stage, s: StageState, fields: Session["fields"]): string[] {
+  if (!s || s.settled || s.custom) return [];
   if (FIELD_STAGES.includes(stage)) {
-    const parts = (fields[stage as "audio" | "delivery"] ?? []).map((f) => {
+    return (fields[stage as "audio" | "delivery"] ?? []).filter((f) => !filled(s.fields?.[f.name])).map((f) => f.label);
+  }
+  return s.choices?.length ? [] : [LABEL[stage]];
+}
+
+// Mirrors the server: whole seconds per part, a total that is their sum, and a floor when narration is unmeasured.
+function lengthOf(option: LengthOption, wordsPerSecond: number | null) {
+  let total = 0;
+  let atLeast = false;
+  const parts = option.parts.map((part) => {
+    const raw = part.seconds ?? (part.words && wordsPerSecond ? part.words / wordsPerSecond : null);
+    if (raw === null) { atLeast = true; return { label: part.label, seconds: null as number | null }; }
+    const seconds = Math.max(1, Math.round(raw));
+    total += seconds;
+    return { label: part.label, seconds: seconds as number | null };
+  });
+  return { parts, total, atLeast, label: atLeast ? `At least ${total} s, plus narration not yet measured` : `${total} s` };
+}
+
+function paceFor(voice: string | null, paces: Pace[] | undefined): number | null {
+  if (!voice) return null;
+  const key = voice.trim().toLowerCase();
+  return (paces ?? []).find((p) => p.voice.trim().toLowerCase() === key)?.wordsPerSecond ?? null;
+}
+
+// The chosen voice's name, which selects its measured pace. Captions only has no voice and so no pace.
+function chosenVoice(session: Session, state: WizardState): string | null {
+  const audio = state.stages.audio;
+  if (audio?.settled) {
+    const carried = session.stages.audio.decision?.voice;
+    return typeof carried?.name === "string" ? carried.name : null;
+  }
+  const entry = audio?.fields?.voice;
+  if (!entry || entry.id === "cohortex:option/voice-none") return null;
+  if (entry.value) return entry.value;
+  if (entry.id === "cohortex:option/voice-remembered") {
+    return session.context.preferences.find((p) => p.stage === "audio" && p.field === "voice" && p.source === "remembered")?.value ?? null;
+  }
+  return null;
+}
+
+function describe(stage: Stage, s: StageState, names: (id: string) => string, session: Session, state: WizardState): string {
+  if (s.settled) return s.value ?? "";
+  if (FIELD_STAGES.includes(stage)) {
+    const parts = (session.fields[stage as "audio" | "delivery"] ?? []).map((f) => {
       const v = s.fields?.[f.name];
-      if (!v) return stage === "audio" ? `${f.label}: left to the agent` : null;
-      if (v.source === "delegated") return `${f.label}: left to the agent`;
-      const label = v.id ? names(v.id) : null;
-      return `${f.label}: ${label && v.value ? `${label}, ${v.value}` : v.value ?? label}`;
+      if (!filled(v)) return s.custom ? null : `${f.label}: still open`;
+      if (v!.length) {
+        const option = session.stages.delivery.lengths?.find((o) => o.id === v!.length);
+        if (option) return `${f.label}: ${option.covers}, ${lengthOf(option, paceFor(chosenVoice(session, state), session.context.paces)).label}`;
+      }
+      const label = v!.id ? names(v!.id) : null;
+      return `${f.label}: ${label && v!.value ? `${label}, ${v!.value}` : v!.value ?? label}`;
     }).filter(Boolean);
     return [s.custom, parts.join("; ")].filter(Boolean).join(". ");
   }
@@ -215,16 +311,18 @@ function describe(stage: Stage, s: StageState, names: (id: string) => string, fi
 }
 
 function sourceLine(stage: Stage, s: StageState, fields: Session["fields"]): string {
-  if (s.settled || s.source === "delegated" || !FIELD_STAGES.includes(stage)) {
+  if (s.settled || !FIELD_STAGES.includes(stage)) {
     const base = SOURCE_WORDS[s.source ?? (s.choices?.length || s.custom ? "user" : "")] ?? "";
-    return s.custom && !s.settled && s.source !== "delegated" && s.choices?.length ? `${base}, with your words` : base;
+    return s.custom && !s.settled && s.choices?.length ? `${base}, with your words` : base;
   }
   const bySource = new Map<string, string[]>();
   for (const f of fields[stage as "audio" | "delivery"] ?? []) {
-    const src = s.fields?.[f.name]?.source ?? "delegated";
-    bySource.set(src, [...(bySource.get(src) ?? []), f.label.toLowerCase()]);
+    const v = s.fields?.[f.name];
+    if (!filled(v)) continue;
+    bySource.set(v!.source, [...(bySource.get(v!.source) ?? []), f.label.toLowerCase()]);
   }
-  return [...bySource].map(([src, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[src] ?? src).toLowerCase()}`).join("; ");
+  const line = [...bySource].map(([src, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[src] ?? src).toLowerCase()}`).join("; ");
+  return s.custom ? [line, "with your words"].filter(Boolean).join("; ") : line;
 }
 
 function formatSeconds(seconds?: number) {
@@ -244,6 +342,7 @@ export function App() {
   const [done, setDone] = React.useState<{ summary: { stage: string; text: string; source: string }[] } | null>(null);
   const [completeError, setCompleteError] = React.useState<string | null>(null);
   const [completing, setCompleting] = React.useState(false);
+  const [notices, setNotices] = React.useState<string[]>([]);
   const saveTimer = React.useRef<number | undefined>(undefined);
   const latest = React.useRef<WizardState | null>(null);
 
@@ -318,7 +417,14 @@ export function App() {
     });
   }, [save]);
 
-  const setStage = (stage: Stage, value: StageState) => update((prev) => ({ ...prev, stages: { ...prev.stages, [stage]: value } }));
+  // A pick can make a later pick no longer fit; that later decision reopens and the reason is shown.
+  const setStage = (stage: Stage, value: StageState) => {
+    const base = latest.current ?? state;
+    if (!base || !session) return;
+    const { state: next, notices: reopened } = reconcile({ ...base, stages: { ...base.stages, [stage]: value } }, known, session);
+    update(() => next);
+    setNotices(reopened);
+  };
 
   if (loadError) {
     return (
@@ -344,11 +450,13 @@ export function App() {
     for (let i = from - 1; i >= 0; i--) if (!isSkipped(STEPS[i] as Stage)) return i;
     return from;
   };
-  const chosenItems = chosenIds(state).map((id) => known[id]).filter(Boolean) as Item[];
-  const blockedBy = (item: Item) => {
-    for (const other of chosenItems) {
-      const reason = conflictReason(item, other, session.conflicts);
-      if (reason) return `Cannot combine with ${other.name}: ${reason}`;
+  // An option is offered only when it fits every pick asked before it; a later pick it clashes with reopens instead.
+  const blockedBy = (item: Item, stage: Stage, field?: string) => {
+    const rank = rankOf(stage, field, session.fields);
+    for (const p of picksInOrder(state, session.fields)) {
+      if (p.id === item.id || p.rank >= rank) continue;
+      const reason = conflictReason(item, known[p.id], session.conflicts);
+      if (reason) return reason;
     }
     return null;
   };
@@ -374,7 +482,12 @@ export function App() {
       .finally(() => setCompleting(false));
   };
 
-  const open = STAGES.filter((s) => undecided(s, state.stages[s]));
+  const openByStage = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session.fields) })).filter((o) => o.labels.length);
+  const openText = openByStage.map((o) => (FIELD_STAGES.includes(o.stage) ? `${LABEL[o.stage]}: ${o.labels.join(", ")}` : LABEL[o.stage])).join("; ");
+  const untouched = (stage: Stage) => {
+    const s = state.stages[stage];
+    return !s || (!s.settled && !s.custom && !s.choices?.length && !Object.values(s.fields ?? {}).some(filled));
+  };
 
   return (
     <div className="mx-auto grid min-h-screen max-w-6xl gap-6 px-4 py-6 md:grid-cols-[15rem_1fr] md:px-6">
@@ -390,7 +503,7 @@ export function App() {
               const s = step === "summary" ? null : state.stages[step];
               const status = step === "summary" ? "Review and send"
                 : current ? "Choosing now"
-                : s && !undecided(step, s) ? `${describe(step, s, names, session.fields)}`
+                : s && !untouched(step) ? describe(step, s, names, session, state)
                 : "Not chosen yet";
               return (
                 <li key={step}>
@@ -414,6 +527,12 @@ export function App() {
       </aside>
 
       <main className="min-w-0 space-y-6 pb-24">
+        {notices.length ? (
+          <div role="status" className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-200">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" />
+            <ul className="space-y-1">{notices.map((n) => <li key={n}>{n}</li>)}</ul>
+          </div>
+        ) : null}
         {saveError ? (
           <p role="alert" className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300"><CircleAlert className="mt-0.5 size-4 shrink-0" />Not saved: {saveError}</p>
         ) : null}
@@ -422,7 +541,7 @@ export function App() {
           <section className="space-y-4">
             <h2 className="text-2xl font-semibold">Your creative direction</h2>
             <SummaryList
-              rows={STAGES.map((stage) => ({ stage, text: undecided(stage, state.stages[stage]) ? "Not decided yet" : describe(stage, state.stages[stage], names, session.fields), source: undecided(stage, state.stages[stage]) ? "" : sourceLine(stage, state.stages[stage], session.fields), open: undecided(stage, state.stages[stage]) }))}
+              rows={STAGES.map((stage) => ({ stage, text: untouched(stage) ? "Not decided yet" : describe(stage, state.stages[stage], names, session, state), source: untouched(stage) ? "" : sourceLine(stage, state.stages[stage], session.fields), open: openDecisions(stage, state.stages[stage], session.fields).length > 0 }))}
               onEdit={(stage) => {
                 const s = state.stages[stage];
                 if (s.settled) setStage(stage, FIELD_STAGES.includes(stage) ? { fields: {} } : { choices: [] });
@@ -435,7 +554,7 @@ export function App() {
               <Button
                 size="lg"
                 onClick={complete}
-                reason={open.length ? `Still undecided: ${open.map((s) => LABEL[s]).join(", ")}. Choose, write your own or leave it to the agent.` : completing ? "Sending" : null}
+                reason={openText ? `Still undecided: ${openText}. Choose an option or write your own.` : completing ? "Sending" : null}
               >
                 {completing ? <Loader2 className="animate-spin" /> : <Check />}Complete and send to Technical Demo
               </Button>
@@ -452,7 +571,7 @@ export function App() {
             known={known}
             remember={remember}
             blockedBy={blockedBy}
-            chosenCount={chosenIds(state).length}
+            state={state}
             footer={
               <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
                 <Button variant="outline" onClick={() => goto(prevStep(state.step))} reason={prevStep(state.step) === state.step ? "This is the first stage" : null}><ArrowLeft />Back</Button>
@@ -493,8 +612,8 @@ type StageProps = {
   names: (id: string) => string;
   known: Record<string, Item>;
   remember: (items: Item[]) => void;
-  blockedBy: (item: Item) => string | null;
-  chosenCount: number;
+  blockedBy: (item: Item, stage: Stage, field?: string) => string | null;
+  state: WizardState;
   footer: React.ReactNode;
 };
 
@@ -514,7 +633,6 @@ function StageView(props: StageProps) {
       </section>
     );
   }
-  const delegated = value.source === "delegated";
   return (
     <section className="space-y-5">
       <div className="space-y-1">
@@ -524,15 +642,8 @@ function StageView(props: StageProps) {
         ) : null}
         {unavailable && !FIELD_STAGES.includes(stage) ? <UnavailableNote /> : null}
       </div>
-      {delegated ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-500/40 bg-blue-500/10 px-4 py-3">
-          <span className="flex items-center gap-2"><Sparkles className="size-4 text-blue-300" />Left to the agent. It decides this stage from your other choices.</span>
-          <Button variant="outline" size="sm" onClick={() => onChange(FIELD_STAGES.includes(stage) ? { fields: {}, unavailable: value.unavailable } : { choices: [], unavailable: value.unavailable })}>Choose myself</Button>
-        </div>
-      ) : FIELD_STAGES.includes(stage) ? <FieldStage {...props} /> : <ChoiceStage {...props} />}
-      {!delegated ? (
-        <CustomAndDelegate stage={stage} value={value} onChange={onChange} />
-      ) : null}
+      {FIELD_STAGES.includes(stage) ? <FieldStage {...props} /> : <ChoiceStage {...props} />}
+      <CustomDirection stage={stage} value={value} onChange={onChange} />
       {footer}
     </section>
   );
@@ -546,7 +657,7 @@ function UnavailableNote() {
   );
 }
 
-function CustomAndDelegate({ stage, value, onChange }: { stage: Stage; value: StageState; onChange: (v: StageState) => void }) {
+function CustomDirection({ stage, value, onChange }: { stage: Stage; value: StageState; onChange: (v: StageState) => void }) {
   const [writing, setWriting] = React.useState(Boolean(value.custom));
   return (
     <div className="space-y-3">
@@ -566,19 +677,16 @@ function CustomAndDelegate({ stage, value, onChange }: { stage: Stage; value: St
         {!writing ? <Button variant="secondary" onClick={() => setWriting(true)}><Pencil />Write my own</Button> : (
           <Button variant="ghost" onClick={() => { setWriting(false); const { custom: _c, ...rest } = value; onChange(rest); }}><X />Remove my words</Button>
         )}
-        <Button variant="secondary" onClick={() => onChange({ source: "delegated", unavailable: value.unavailable, ...(FIELD_STAGES.includes(stage) ? { fields: {} } : { choices: [] }) })}>
-          <Sparkles />Let the agent decide
-        </Button>
       </div>
     </div>
   );
 }
 
-function OptionCard({ item, stage, assets, picked, recommended, reason, blocked, onToggle }: {
-  item: Item; stage: Stage; assets: string; picked: boolean; recommended?: boolean; reason?: string; blocked: string | null; onToggle: () => void;
+function OptionCard({ item, stage, assets, picked, recommended, reason, onToggle }: {
+  item: Item; stage: Stage; assets: string; picked: boolean; recommended?: boolean; reason?: string; onToggle: () => void;
 }) {
   return (
-    <li className={cn("overflow-hidden rounded-lg border bg-card transition-colors", picked ? "border-primary ring-1 ring-primary" : "", blocked && !picked ? "opacity-60" : "")}>
+    <li className={cn("overflow-hidden rounded-lg border bg-card transition-colors", picked ? "border-primary ring-1 ring-primary" : "")}>
       <ExampleView item={item} stage={stage} assets={assets} />
       <div className="space-y-2 p-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -593,7 +701,6 @@ function OptionCard({ item, stage, assets, picked, recommended, reason, blocked,
           size="sm"
           aria-pressed={picked}
           onClick={onToggle}
-          reason={!picked ? blocked : null}
         >
           {picked ? <><Check />Chosen</> : "Choose"}
         </Button>
@@ -602,7 +709,7 @@ function OptionCard({ item, stage, assets, picked, recommended, reason, blocked,
   );
 }
 
-function ChoiceStage({ stage, session, value, onChange, known, remember, blockedBy, chosenCount }: StageProps) {
+function ChoiceStage({ stage, session, value, onChange, known, remember, blockedBy }: StageProps) {
   const [browsing, setBrowsing] = React.useState(false);
   const options = session.stages[stage].options;
   const choices = value.choices ?? [];
@@ -611,28 +718,29 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
     const next = choices.includes(id) ? choices.filter((c) => c !== id) : [...choices, id];
     onChange({ ...value, choices: next, source: next.length || value.custom ? "user" : undefined });
   };
-  const full = chosenCount >= MAX_CHOICES ? `Up to ${MAX_CHOICES} choices in all` : null;
-  const block = (item: Item) => blockedBy(item) ?? full;
+  // Options that clash with an earlier pick are left out, not greyed out.
+  const fits = (item: Item, picked: boolean) => picked || !blockedBy(item, stage);
+  const shown = options.filter((o) => o.item && fits(o.item, choices.includes(o.id)));
   return (
     <>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {options.map((o) => o.item ? (
-          <OptionCard key={o.id} item={o.item} stage={stage} assets={session.assets} picked={choices.includes(o.id)} recommended={o.recommended} reason={o.reason} blocked={block(o.item)} onToggle={() => toggle(o.id)} />
-        ) : null)}
+        {shown.map((o) => (
+          <OptionCard key={o.id} item={o.item as Item} stage={stage} assets={session.assets} picked={choices.includes(o.id)} recommended={o.recommended} reason={o.reason} onToggle={() => toggle(o.id)} />
+        ))}
         {extra.map((item) => (
-          <OptionCard key={item.id} item={item} stage={stage} assets={session.assets} picked reason="From the library" blocked={null} onToggle={() => toggle(item.id)} />
+          <OptionCard key={item.id} item={item} stage={stage} assets={session.assets} picked reason="From the library" onToggle={() => toggle(item.id)} />
         ))}
       </ul>
-      {!options.length && !extra.length ? <Empty>No options were picked for this stage. Search the library, write your own or leave it to the agent.</Empty> : null}
+      {!shown.length && !extra.length ? <Empty>No options were picked for this stage. Search the library or write your own.</Empty> : null}
       <Button variant="outline" onClick={() => setBrowsing(true)}><Search />Search the whole {LIBRARY_NOUN[stage]} library</Button>
-      <LibrarySheet open={browsing} onOpenChange={setBrowsing} stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} block={block} />
+      <LibrarySheet open={browsing} onOpenChange={setBrowsing} stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} fits={(item) => fits(item, choices.includes(item.id))} />
     </>
   );
 }
 
-function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, remember, block }: {
+function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, remember, fits }: {
   open: boolean; onOpenChange: (v: boolean) => void; stage: Stage; session: Session; choices: string[];
-  onToggle: (id: string) => void; remember: (items: Item[]) => void; block: (item: Item) => string | null;
+  onToggle: (id: string) => void; remember: (items: Item[]) => void; fits: (item: Item) => boolean;
 }) {
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<{ total: number; items: Item[] } | null>(null);
@@ -667,7 +775,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
           {error ? <p role="alert" className="text-red-300">{error}</p> : null}
           <p className="text-sm text-muted-foreground" aria-live="polite">{loading ? "Searching" : results ? `${results.total} item${results.total === 1 ? "" : "s"}` : ""}</p>
           <ul className="grid gap-4 sm:grid-cols-2">
-            {(results?.items ?? []).map((item) => (
+            {(results?.items ?? []).filter(fits).map((item) => (
               <li key={item.id} className={cn("overflow-hidden rounded-lg border bg-background", choices.includes(item.id) && "border-primary ring-1 ring-primary")}>
                 <ExampleView item={item} stage={stage} assets={session.assets} />
                 <div className="space-y-2 p-3">
@@ -677,7 +785,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
                     {item.category ? <Badge>{item.category}</Badge> : null}
                   </div>
                   {item.description ? <p className="line-clamp-3 text-sm text-muted-foreground">{item.description}</p> : null}
-                  <Button size="sm" variant={choices.includes(item.id) ? "default" : "outline"} aria-pressed={choices.includes(item.id)} onClick={() => onToggle(item.id)} reason={!choices.includes(item.id) ? block(item) : null}>
+                  <Button size="sm" variant={choices.includes(item.id) ? "default" : "outline"} aria-pressed={choices.includes(item.id)} onClick={() => onToggle(item.id)}>
                     {choices.includes(item.id) ? <><Check />Chosen</> : "Choose"}
                   </Button>
                 </div>
@@ -694,13 +802,13 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   );
 }
 
-function FieldStage({ stage, session, value, onChange, blockedBy }: StageProps) {
+function FieldStage({ stage, session, value, onChange, blockedBy, state }: StageProps) {
   const fields = session.fields[stage as "audio" | "delivery"] ?? [];
   const prefs = session.context.preferences ?? [];
   const setField = (name: string, entry: FieldValue | null) => {
     const next = { ...(value.fields ?? {}) };
     if (entry) next[name] = entry; else delete next[name];
-    onChange({ ...value, fields: next, source: value.source === "delegated" ? undefined : value.source });
+    onChange({ ...value, fields: next });
   };
   return (
     <div className="space-y-5">
@@ -711,6 +819,12 @@ function FieldStage({ stage, session, value, onChange, blockedBy }: StageProps) 
         const current = value.fields?.[field.name];
         const pref = prefs.find((p) => p.stage === stage && p.field === field.name);
         const isUnavailable = (value.unavailable ?? []).includes(field.name);
+        if (stage === "delivery" && field.name === "duration") {
+          return (
+            <LengthField key={field.name} label={field.label} current={current} options={session.stages.delivery.lengths ?? []}
+              wordsPerSecond={paceFor(chosenVoice(session, state), session.context.paces)} onChange={(v) => setField(field.name, v)} />
+          );
+        }
         return (
           <fieldset key={field.name} className="space-y-2 rounded-lg border bg-card px-4 py-3">
             <legend className="sr-only">{field.label}</legend>
@@ -720,14 +834,14 @@ function FieldStage({ stage, session, value, onChange, blockedBy }: StageProps) 
                 <span className="text-sm text-muted-foreground">
                   {current.source === "remembered" && pref?.from ? `Remembered from ${pref.from}` : SOURCE_WORDS[current.source] ?? current.source}
                 </span>
-              ) : isUnavailable ? null : <span className="text-sm text-muted-foreground">{stage === "audio" ? "Left to the agent unless you choose" : "Not chosen yet"}</span>}
+              ) : isUnavailable ? null : <span className="text-sm text-muted-foreground">Not chosen yet</span>}
               {isUnavailable ? <UnavailableNote /> : null}
             </div>
             <div className="flex flex-wrap gap-2" role="group" aria-label={field.label}>
-              {current && !current.id && current.value && current.source !== "delegated" ? (
+              {current && !current.id && current.value ? (
                 <Button size="sm" aria-pressed variant="default"><Check />{current.value}</Button>
               ) : null}
-              {field.options.map((item) => {
+              {field.options.filter((item) => current?.id === item.id || !blockedBy(item, stage, field.name)).map((item) => {
                 const on = current?.id === item.id;
                 return (
                   <Button
@@ -736,21 +850,12 @@ function FieldStage({ stage, session, value, onChange, blockedBy }: StageProps) 
                     variant={on ? "default" : "outline"}
                     aria-pressed={on}
                     tip={item.description}
-                    reason={!on ? blockedBy(item) : null}
                     onClick={() => setField(field.name, on ? null : { source: "user", id: item.id })}
                   >
                     {on ? <Check /> : null}{item.name}
                   </Button>
                 );
               })}
-              <Button
-                size="sm"
-                variant={current?.source === "delegated" ? "default" : "ghost"}
-                aria-pressed={current?.source === "delegated"}
-                onClick={() => setField(field.name, current?.source === "delegated" ? null : { source: "delegated" })}
-              >
-                <Sparkles />Leave to the agent
-              </Button>
             </div>
             {field.options.filter((item) => item.example?.type === "script" && current?.id === item.id).map((item) => (
               <div key={item.id} className="overflow-hidden rounded-md border"><ExampleView item={item} stage={stage} assets={session.assets} /></div>
@@ -771,6 +876,53 @@ function FieldStage({ stage, session, value, onChange, blockedBy }: StageProps) 
         );
       })}
     </div>
+  );
+}
+
+// Lengths come from what the film must cover. Each card shows its parts and a total that is their sum; none is preselected.
+function LengthField({ label, current, options, wordsPerSecond, onChange }: {
+  label: string; current?: FieldValue; options: LengthOption[]; wordsPerSecond: number | null; onChange: (v: FieldValue | null) => void;
+}) {
+  const [writing, setWriting] = React.useState(Boolean(current && !current.length && current.value));
+  return (
+    <fieldset className="space-y-3 rounded-lg border bg-card px-4 py-3">
+      <legend className="sr-only">{label}</legend>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">{label}</span>
+        <span className="text-sm text-muted-foreground">{current ? SOURCE_WORDS[current.source] ?? current.source : "Not chosen yet"}</span>
+      </div>
+      <ul className="grid gap-3 md:grid-cols-2" role="group" aria-label={label}>
+        {options.map((option) => {
+          const on = current?.length === option.id;
+          const length = lengthOf(option, wordsPerSecond);
+          return (
+            <li key={option.id} className={cn("flex flex-col gap-2 rounded-lg border px-3 py-3", on ? "border-primary ring-1 ring-primary" : "")}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{option.covers}</span>
+                {option.recommended ? <Badge className="border-emerald-500/40 bg-emerald-500/15 text-emerald-200">Recommended</Badge> : null}
+              </div>
+              <ul className="space-y-0.5 text-sm text-muted-foreground">
+                {length.parts.map((part, i) => (
+                  <li key={`${part.label}-${i}`} className="flex justify-between gap-3"><span>{part.label}</span><span>{part.seconds === null ? "not yet measured" : `${part.seconds} s`}</span></li>
+                ))}
+              </ul>
+              <p className="text-sm font-medium">{length.label}</p>
+              {option.reason ? <p className="text-sm text-muted-foreground">{option.reason}</p> : null}
+              <Button size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="mt-auto self-start"
+                onClick={() => { setWriting(false); onChange(on ? null : { source: "user", length: option.id }); }}>
+                {on ? <Check /> : null}{on ? "Chosen" : "Choose"}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {writing ? (
+        <Input aria-label="Your own length" placeholder="Your own length, and what it should cover" maxLength={2000} value={current?.length ? "" : current?.value ?? ""}
+          onChange={(e) => onChange(e.target.value ? { source: "user", value: e.target.value } : null)} />
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => { setWriting(true); if (current?.length) onChange(null); }}><Pencil />Write my own length</Button>
+      )}
+    </fieldset>
   );
 }
 

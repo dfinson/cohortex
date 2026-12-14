@@ -17,7 +17,7 @@ The page never calls a model or the network.
 
 - `status`: whether the library is installed, its revision and counts. When
   it is missing, every command returns `{"available": false, "reason": ...}`;
-  use the prose comparison instead.
+  take the open decisions in chat instead, as the agent's Design step describes.
 - `search [terms] --stage <stage> [--kind <kind>] [--limit n] [--offset n]`:
   compact matches for one stage (`story`, `visual`, `evidence`, `motion`,
   `audio`, `delivery`). Use it to pick launch options.
@@ -48,11 +48,15 @@ Write `<film>.launch.json` in the film's workspace:
       { "stage": "audio", "field": "voice", "value": "...", "source": "remembered", "from": "..." },
       { "stage": "visual", "field": "identity", "value": "...", "source": "subject", "from": "..." },
       { "stage": "audio", "field": "music", "source": "unavailable" }
-    ]
+    ],
+    "paces": [{ "voice": "...", "wordsPerSecond": "<measured>", "from": "..." }]
   },
   "stages": {
     "story": { "status": "open", "options": [{ "id": "...", "reason": "...", "recommended": true }] },
-    "delivery": { "status": "settled", "value": "90 seconds, 16:9, laptop", "source": "request" }
+    "delivery": { "status": "open", "lengths": [
+      { "covers": "The plan output", "reason": "...", "recommended": true,
+        "parts": [{ "label": "Recorded dry run", "seconds": "<measured>" }, { "label": "Opening line, narration", "words": "<drafted count>" }] }
+    ] }
   },
   "previous": "dry-run-plan.brief.json"
 }
@@ -62,11 +66,26 @@ Write `<film>.launch.json` in the film's workspace:
   `unavailable`. Record `unavailable` when the store could not be read; the
   wizard says so and leaves that choice open. Never substitute a default.
 - A `subject` identity preference adds a "Derived from the subject" option to
-  Visual direction. It is offered, never preselected.
-- A choice stage takes at most four options, each from that stage. Audio
-  (voice, narration, music, rhythm, sound, mix) and delivery (duration,
-  format, viewing) are fields the page always shows; options for them are
-  optional.
+  Visual direction. It is offered, never preselected. A settled stage's
+  `source` is `remembered` or `request`; a launch that settles a stage from
+  something found in the subject is refused.
+- A choice stage takes every genuinely different option the agent suggests,
+  each from that stage, with no cap; one may be `recommended`, none is
+  preselected. Audio (voice, narration, music, rhythm, sound, mix) and
+  delivery (duration, format, viewing) are fields the page always shows.
+- Delivery's `lengths` are what the film could cover. Each lists its parts:
+  a recording with its measured `seconds`, or narration with the `words` of
+  its drafted lines. Narration is timed at the chosen voice's measured pace
+  from `context.paces`, a number the agent recorded after an earlier film in
+  that voice; without one the option
+  shows "At least N s, plus narration not yet measured" and no estimate. A
+  length option with no parts is refused. The user can also write their own
+  length.
+- Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
+- The user closes every open decision with an option, a library item or
+  their own words; Complete stays unavailable and names what is still open
+  until they have. Choosing "No voice, captions only" pairs with captions
+  only as the narration style.
 - `previous` names the earlier brief when reopening one stage; mark every
   other stage `settled` and the brief keeps their earlier decisions unchanged.
 
@@ -88,10 +107,11 @@ same launch file resumes where the user left off.
 `<film>.brief.json` (`cohortex.creative-brief/1`) carries the intent, scope,
 audience, objectives, constraints, evidence, preferences with their sources,
 one decision per stage, the references of chosen items and a readable
-`summary`. Each decision's `source` is `user`, `delegated`, `remembered`,
-`request` or `subject`; `recommended: true` marks an option the agent
-suggested, which stays the user's choice when picked. `custom` is the user's
-own words. A `delegated` decision is yours to make and record.
+`summary`. Each decision's `source` is `user`, `remembered` or `request`;
+`recommended: true` marks an option the agent suggested, which stays the
+user's choice when picked. `custom` is the user's own words. Delivery's
+duration carries the chosen length's parts, its total and whether that total
+is a floor because narration is not yet measured.
 
 Show the summary lines in the conversation, then add the brief's decisions,
 sources and references to the production notes. They are settled decisions:

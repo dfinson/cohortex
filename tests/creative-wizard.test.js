@@ -113,11 +113,13 @@ test("the four catalog calls read the local copy and report a missing library as
   assert.equal(runCatalog(["search", "x"], empty).available, false);
 });
 
-test("a launch offers at most four options per stage, each from that stage, and adds the subject's identity", (t) => {
+test("a launch offers every option the agent suggests, each from that stage, and offers the subject's identity without settling it", (t) => {
   const { items } = fixtureHome(t);
   const many = ["result-first", "failure-first", "mechanism-first", "question-first"].map((id) => ({ id: `cohortex:technique/${id}` }));
-  assert.doesNotThrow(() => validateLaunch(launchFor({ stages: { story: { options: many } } }), items));
-  assert.throws(() => validateLaunch(launchFor({ stages: { story: { options: [...many, { id: "openmotion:skill/good-skill" }] } } }), items), /more than 4/);
+  const five = validateLaunch(launchFor({ stages: { story: { options: [...many, { id: "openmotion:skill/good-skill" }] } } }), items);
+  assert.equal(five.stages.story.options.length, 5);
+  assert.throws(() => validateLaunch(launchFor({ stages: { visual: { status: "settled", value: "navy and Inter", source: "subject" } } }), items),
+    /cannot be settled by something found in the subject/);
   assert.throws(() => validateLaunch(launchFor({ stages: { story: { options: [{ id: "openmotion:component/wipe-left" }] } } }), items), /does not belong to story/);
   assert.throws(() => validateLaunch(launchFor({ stages: { story: { options: [{ id: "openmotion:skill/closed-skill" }] } } }), items), /Unknown option/);
 
@@ -149,31 +151,42 @@ test("conflicting choices, foreign items and unknown sources are refused", (t) =
     delivery: { fields: { format: { source: "user", id: "cohortex:option/format-portrait" } } } } }, launch, items, rules), /cannot be combined/);
   assert.throws(() => validateState({ ...base, stages: { story: { choices: ["openmotion:brandkit/acme"] } } }, launch, items, rules), /not an option for story/);
   assert.throws(() => validateState({ ...base, stages: { story: { source: "agent" } } }, launch, items, rules), /Unknown source/);
+  assert.throws(() => validateState({ ...base, stages: { story: { source: "delegated" } } }, launch, items, rules), /Unknown source/);
   assert.doesNotThrow(() => validateState({ ...base, stages: { motion: { choices: ["openmotion:template/alpha"] },
     delivery: { fields: { format: { source: "user", id: "cohortex:option/format-landscape" } } } } }, launch, items, rules));
 });
 
 test("the brief keeps each decision's source, lists chosen references and carries settled stages unchanged", (t) => {
   const { items } = fixtureHome(t);
-  const launch = validateLaunch(launchFor(), items);
+  const launch = validateLaunch(launchFor({ context: { ...launchFor().context, paces: [{ voice: "Ada", wordsPerSecond: 2 }] },
+    stages: { ...launchFor().stages, delivery: { lengths: [{ covers: "The plan output", recommended: true, reason: "The plan is the story",
+      parts: [{ label: "Terminal take", seconds: 12.4 }, { label: "Narration", words: 37 }] }] } } }), items);
+  const audio = { voice: { source: "user", id: "cohortex:option/voice-named", value: "Ada" },
+    narration: { source: "user", id: "cohortex:option/narration-steady" },
+    music: { source: "user", id: "cohortex:option/music-supplied", measured: { path: "/m/bed.wav", seconds: 61.2, lufs: -18, truePeak: -2 } },
+    rhythm: { source: "user", id: "cohortex:option/rhythm-follow-narration" }, sound: { source: "user", id: "cohortex:option/sound-none" },
+    mix: { source: "user", id: "cohortex:option/mix-narration-forward" } };
   const state = validateState({ launch: "hash", stages: {
     story: { source: "user", choices: ["cohortex:technique/result-first"] },
     visual: { source: "user", choices: ["openmotion:brandkit/acme"], custom: "Keep it quiet" },
-    evidence: { source: "delegated" },
+    evidence: { source: "user", custom: "The real terminal output of the dry run" },
     motion: { source: "user", choices: ["openmotion:template/alpha", "openmotion:component/wipe-left", "openmotion:component/dual-wipe"] },
-    audio: { fields: { voice: { source: "remembered", id: "cohortex:option/voice-remembered" },
-      music: { source: "user", id: "cohortex:option/music-supplied", measured: { path: "/m/bed.wav", seconds: 61.2, lufs: -18, truePeak: -2 } } } },
-    delivery: { fields: { duration: { source: "user", id: "cohortex:option/duration-60" }, format: { source: "user", id: "cohortex:option/format-landscape" } } },
+    audio: { fields: audio },
+    delivery: { fields: { duration: { source: "user", length: "length-1" }, format: { source: "user", id: "cohortex:option/format-landscape" },
+      viewing: { source: "user", id: "cohortex:option/viewing-sound-on" } } },
   } }, launch, items, rules);
   const library = { repository: "https://github.com/nexu-io/openmotion", commit: COMMIT, manifest: { catalogVersion: "0.9.7" } };
   const { brief } = compileBrief(launch, state, items, { library });
   assert.equal(brief.contract, "cohortex.creative-brief/1");
   assert.equal(brief.revision, 1);
   assert.deepEqual(brief.decisions.story, { source: "user", choices: [{ id: "cohortex:technique/result-first", recommended: true }] });
-  assert.deepEqual(brief.decisions.evidence, { source: "delegated" });
-  assert.equal(brief.decisions.audio.voice.source, "remembered");
-  assert.equal(brief.decisions.audio.mix.source, "delegated");
+  assert.deepEqual(brief.decisions.evidence, { source: "user", custom: "The real terminal output of the dry run" });
+  assert.equal(brief.decisions.audio.voice.name, "Ada");
   assert.equal(brief.decisions.audio.music.measured.seconds, 61.2);
+  // 12.4 s rounds to 12, 37 words at Ada's measured 2 words per second rounds to 19; the total is their sum.
+  assert.deepEqual(brief.decisions.delivery.duration.length.parts.map((part) => part.seconds), [12, 19]);
+  assert.equal(brief.decisions.delivery.duration.length.label, "31 s");
+  assert.ok(!JSON.stringify(brief).includes("delegated"));
   const references = Object.fromEntries(brief.references.map((entry) => [entry.id, entry]));
   assert.equal(references["openmotion:brandkit/acme"].use, "apply-palette-type");
   assert.equal(references["openmotion:template/alpha"].version, `0.9.7@${COMMIT.slice(0, 12)}`);
@@ -181,6 +194,19 @@ test("the brief keeps each decision's source, lists chosen references and carrie
   assert.equal(references["openmotion:component/dual-wipe"].license, "Apache-2.0 AND MIT");
   assert.ok(brief.summary.every((line) => line.text && line.source), JSON.stringify(brief.summary));
   assert.throws(() => compileBrief(launch, { stages: { ...state.stages, story: {} } }, items), /Still undecided: story/);
+  const { mix, ...untouchedMix } = audio;
+  const noMix = validateState({ launch: "hash", stages: { ...state.stages, audio: { fields: untouchedMix } } }, launch, items, rules);
+  assert.throws(() => compileBrief(launch, noMix, items), /Still undecided: audio\.mix\. Choose an option or write your own\./);
+
+  // With no measured pace for the chosen voice, the narration part is not estimated and the total is a floor.
+  const unmeasured = validateState({ launch: "hash", stages: { ...state.stages,
+    audio: { fields: { ...audio, voice: { source: "user", id: "cohortex:option/voice-named", value: "Brook" } } } } }, launch, items, rules);
+  const floor = compileBrief(launch, unmeasured, items).brief.decisions.delivery.duration.length;
+  assert.deepEqual(floor.parts.map((part) => part.seconds), [12, null]);
+  assert.equal(floor.label, "At least 12 s, plus narration not yet measured");
+  assert.throws(() => validateLaunch(launchFor({ stages: { delivery: { lengths: [{ covers: "Everything", parts: [] }] } } }), items), /lists no parts/);
+  assert.throws(() => validateState({ launch: "hash", stages: { delivery: { fields: { duration: { source: "user", length: "length-9" } } } } },
+    launch, items, rules), /not a length option/);
 
   // Reopen only Motion: every other stage is settled from the previous brief and comes back unchanged.
   const reopen = launchFor({ previous: "dry-run.brief.json", stages: Object.fromEntries(["story", "visual", "evidence", "audio", "delivery"]

@@ -15,11 +15,10 @@ import { STAGES, conflictBetween, libraryInfo, loadClassification, readItems, sa
 
 export const LAUNCH_CONTRACT = "cohortex.creative-wizard.launch/1";
 export const BRIEF_CONTRACT = "cohortex.creative-brief/1";
-export const SOURCES = ["user", "delegated", "remembered", "request", "subject"];
+export const SOURCES = ["user", "remembered", "request"];
 const FIELD_STAGES = ["audio", "delivery"];
 const MAX_BODY = 256 * 1024;
 const MAX_TEXT = 2000;
-const MAX_OPTIONS = 4;
 const FILM = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const here = dirname(fileURLToPath(import.meta.url));
 const publicDir = join(here, "public");
@@ -79,12 +78,19 @@ export function validateLaunch(launch, itemsById) {
     if (pref.source !== "unavailable" && !value) throw new Error(`Preference ${pref.stage}.${pref.field ?? ""} needs a value.`);
     return { stage: pref.stage, field: text(pref.field, 40), value, source: pref.source, from: text(pref.from, 300) };
   });
+  // Each voice's pace as measured on earlier films; a voice without one leaves its narration unmeasured.
+  const paces = (Array.isArray(context.paces) ? context.paces : []).filter(isObject).map((pace) => {
+    const voice = text(pace.voice, 300);
+    const wordsPerSecond = Number(pace.wordsPerSecond);
+    if (!voice || !Number.isFinite(wordsPerSecond) || wordsPerSecond <= 0) throw new Error("Each pace needs a voice and its measured words per second.");
+    return { voice, wordsPerSecond, from: text(pace.from, 300) };
+  });
   const normalized = {
     contract: LAUNCH_CONTRACT, film: launch.film,
     context: {
       intent: text(context.intent) ?? "", subject: text(context.subject) ?? "", audience: text(context.audience) ?? "",
       objectives: strings(context.objectives), scope: text(context.scope) ?? "", evidence: strings(context.evidence),
-      constraints: strings(context.constraints), preferences,
+      constraints: strings(context.constraints), preferences, paces,
     },
     stages: {}, previous: text(launch.previous, 1000),
   };
@@ -96,8 +102,12 @@ export function validateLaunch(launch, itemsById) {
     if (entry?.status === "settled") {
       const value = text(entry.value);
       if (!value && !isObject(entry.decision)) throw new Error(`Settled stage ${stage} needs a value.`);
-      normalized.stages[stage] = { status: "settled", value, source: SOURCES.includes(entry.source) ? entry.source : "request",
-        decision: isObject(entry.decision) ? entry.decision : null };
+      const source = entry.source ?? entry.decision?.source ?? (isObject(entry.decision) ? "user" : "request");
+      if (source === "subject") {
+        throw new Error(`Stage ${stage} cannot be settled by something found in the subject; offer it as an option for the user to pick.`);
+      }
+      if (!SOURCES.includes(source)) throw new Error(`Settled stage ${stage} has an unknown source: ${JSON.stringify(source)}`);
+      normalized.stages[stage] = { status: "settled", value, source, decision: isObject(entry.decision) ? entry.decision : null };
       continue;
     }
     const options = [];
@@ -111,12 +121,69 @@ export function validateLaunch(launch, itemsById) {
     if (stage === "visual" && identity && !options.some((option) => option.id === "cohortex:option/identity-derived")) {
       options.push({ id: "cohortex:option/identity-derived", reason: `Found in the subject: ${identity.value}`, recommended: false });
     }
-    if (!FIELD_STAGES.includes(stage) && options.length > MAX_OPTIONS + (identity && stage === "visual" ? 1 : 0)) {
-      throw new Error(`Stage ${stage} offers more than ${MAX_OPTIONS} options.`);
-    }
     normalized.stages[stage] = { status: "open", options };
+    if (stage === "delivery") normalized.stages[stage].lengths = validateLengths(entry?.lengths);
   }
   return normalized;
+}
+
+// Length options name what the film covers and list the parts it is built from. A recording part carries its
+// measured seconds; a narration part carries its drafted word count, timed at the chosen voice's measured pace.
+function validateLengths(raw) {
+  return (Array.isArray(raw) ? raw : []).map((option, index) => {
+    const covers = text(option?.covers, 300);
+    if (!covers) throw new Error(`Length option ${index + 1} needs to say what the film covers.`);
+    const parts = Array.isArray(option.parts) ? option.parts : [];
+    if (!parts.length) throw new Error(`Length option "${covers}" lists no parts, so its length cannot be worked out.`);
+    return {
+      id: `length-${index + 1}`, covers, reason: text(option.reason, 300) ?? "", recommended: option.recommended === true,
+      parts: parts.map((part) => {
+        const label = text(part?.label, 200);
+        if (!label) throw new Error(`Every part of "${covers}" needs a label.`);
+        const seconds = part.seconds ?? null;
+        const words = part.words ?? null;
+        if (seconds !== null && !(Number.isFinite(seconds) && seconds > 0)) throw new Error(`Part "${label}" has an invalid measured length.`);
+        if (words !== null && !(Number.isInteger(words) && words > 0)) throw new Error(`Part "${label}" has an invalid word count.`);
+        return { label, seconds, words };
+      }),
+    };
+  });
+}
+
+// Works out a length option from its parts. Parts show whole seconds and the total is their sum; a part with no
+// measured length makes the total a floor rather than a guess.
+export function lengthOf(option, wordsPerSecond = null) {
+  let total = 0;
+  let atLeast = false;
+  const parts = option.parts.map((part) => {
+    const raw = part.seconds ?? (part.words && wordsPerSecond ? part.words / wordsPerSecond : null);
+    if (raw === null) { atLeast = true; return { label: part.label, seconds: null }; }
+    const seconds = Math.max(1, Math.round(raw));
+    total += seconds;
+    return { label: part.label, seconds };
+  });
+  return { covers: option.covers, parts, total, atLeast,
+    label: atLeast ? `At least ${total} s, plus narration not yet measured` : `${total} s` };
+}
+
+// The measured pace of the chosen voice, or null when that voice has none recorded.
+export function paceFor(voice, paces) {
+  if (!voice) return null;
+  const key = voice.trim().toLowerCase();
+  return paces.find((pace) => pace.voice.trim().toLowerCase() === key)?.wordsPerSecond ?? null;
+}
+
+// The name of the voice a field entry chooses: the user's or remembered words, or the remembered preference
+// behind the "Remembered voice" option. Captions only and an unnamed choice have no name and so no pace.
+export function voiceName(entry, launch) {
+  if (!entry) return null;
+  if (entry.name) return entry.name;
+  if (entry.id === "cohortex:option/voice-none") return null;
+  if (entry.value) return entry.value;
+  if (entry.id === "cohortex:option/voice-remembered") {
+    return launch.context.preferences.find((pref) => pref.stage === "audio" && pref.field === "voice" && pref.source === "remembered")?.value ?? null;
+  }
+  return null;
 }
 
 // The first state for a launch: remembered and requested preferences arrive filled in with their source; an
@@ -182,12 +249,19 @@ export function validateState(state, launch, itemsById, rules) {
           entry.value = custom;
         }
         if (isObject(value.measured)) entry.measured = measuredOnly(value.measured);
-        if (entry.source !== "delegated" && !entry.id && !entry.value) continue;
+        if (value.length !== undefined && value.length !== null) {
+          const lengths = launch.stages[stage].lengths ?? [];
+          if (stage !== "delivery" || field !== "duration" || !lengths.some((option) => option.id === value.length)) {
+            throw new Error(`${JSON.stringify(value.length)} is not a length option for this film.`);
+          }
+          entry.length = value.length;
+        }
+        if (!entry.id && !entry.value && !entry.length) continue;
         stageOut.fields[field] = entry;
       }
     } else {
       stageOut.choices = [];
-      for (const choice of Array.isArray(input.choices) ? input.choices.slice(0, 8) : []) {
+      for (const choice of Array.isArray(input.choices) ? input.choices : []) {
         const item = pick(isObject(choice) ? choice.id : choice, stage);
         if (!stageOut.choices.includes(item.id)) stageOut.choices.push(item.id);
       }
@@ -210,10 +284,7 @@ function measuredOnly(measured) {
   return out;
 }
 
-const SOURCE_WORDS = {
-  user: "You chose", delegated: "Left to the agent", remembered: "Remembered from your preferences",
-  request: "From your request", subject: "Found in the subject",
-};
+const SOURCE_WORDS = { user: "You chose", remembered: "Remembered from your preferences", request: "From your request" };
 
 // Turns the completed state into the versioned brief. Settled stages carried from a previous brief keep that
 // brief's decision unchanged, so reopening one stage replaces only that stage.
@@ -233,53 +304,47 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
       const carried = launchStage.decision ?? previous?.decisions?.[stage];
       decisions[stage] = carried ?? { source: entry.source, value: entry.value };
       summary.push({ stage, text: entry.value ?? describeDecision(decisions[stage], nameOf, stage),
-        source: carried && stage === "audio" ? sourceLine(carried, stage) : SOURCE_WORDS[entry.source] ?? entry.source });
+        source: carried && FIELD_STAGES.includes(stage) ? sourceLine(carried, stage) : SOURCE_WORDS[entry.source] ?? entry.source });
       collectIds(decisions[stage], chosenIds);
       continue;
     }
     if (FIELD_STAGES.includes(stage)) {
       const fields = classification.fields[stage].map((field) => field.name);
-      if (entry.source === "delegated") {
-        decisions[stage] = stage === "delivery" ? { source: "delegated" } : Object.fromEntries(fields.map((field) => [field, { source: "delegated" }]));
-      } else if (stage === "delivery") {
-        const parts = fields.map((field) => entry.fields?.[field]).filter((field) => field && field.source !== "delegated");
-        const value = entry.custom ?? parts.map((part) => part.value ?? nameOf(part.id)).join(", ");
-        if (!value) missing.push(stage);
-        const ids = parts.map((part) => part.id).filter(Boolean);
-        const sources = new Set(parts.map((part) => part.source));
-        decisions.delivery = { source: entry.custom ? (entry.source ?? "user") : sources.size === 1 ? [...sources][0] : "user", value };
-        if (ids.length) decisions.delivery.choices = ids.map((id) => ({ id }));
-        chosenIds.push(...ids);
-      } else {
-        decisions.audio = {};
-        for (const field of fields) {
-          const value = entry.fields?.[field];
-          if (!value) { decisions.audio[field] = { source: "delegated" }; continue; }
-          const out = { source: value.source };
-          if (value.id) { out.id = value.id; chosenIds.push(value.id); if (recommended(stage, value.id)) out.recommended = true; }
-          const label = value.id ? nameOf(value.id) : null;
-          if (value.value || label) out.value = value.value && label ? `${label}: ${value.value}` : value.value ?? label;
-          if (value.measured) out.measured = value.measured;
-          decisions.audio[field] = out;
+      const decision = {};
+      for (const field of fields) {
+        const value = entry.fields?.[field];
+        if (!value) { if (!entry.custom) missing.push(`${stage}.${field}`); continue; }
+        const out = { source: value.source };
+        if (value.id) { out.id = value.id; chosenIds.push(value.id); if (recommended(stage, value.id)) out.recommended = true; }
+        const label = value.id ? nameOf(value.id) : null;
+        if (value.value || label) out.value = value.value && label ? `${label}: ${value.value}` : value.value ?? label;
+        if (value.measured) out.measured = value.measured;
+        if (stage === "audio" && field === "voice") {
+          const name = voiceName(value, launch);
+          if (name) out.name = name;
         }
-        if (entry.custom) decisions.audio.custom = entry.custom;
+        if (value.length) {
+          const option = launchStage.lengths.find((candidate) => candidate.id === value.length);
+          out.length = lengthOf(option, paceFor(voiceName(decisions.audio?.voice, launch), launch.context.paces));
+          out.value = `${option.covers}, ${out.length.label}`;
+          if (option.recommended) out.recommended = true;
+        }
+        decision[field] = out;
       }
-      summary.push({ stage, text: describeDecision(decisions[stage], nameOf, stage), source: sourceLine(decisions[stage], stage) });
+      if (entry.custom) decision.custom = entry.custom;
+      decisions[stage] = decision;
+      summary.push({ stage, text: describeDecision(decision, nameOf, stage), source: sourceLine(decision, stage) });
       continue;
     }
-    const decision = { source: entry.source ?? (entry.choices?.length || entry.custom ? "user" : null) };
-    if (decision.source === "delegated") {
-      decisions[stage] = { source: "delegated" };
-    } else {
-      if (entry.choices?.length) decision.choices = entry.choices.map((id) => (recommended(stage, id) ? { id, recommended: true } : { id }));
-      if (entry.custom) decision.custom = entry.custom;
-      if (!decision.choices && !decision.custom) { missing.push(stage); continue; }
-      decisions[stage] = decision;
-      chosenIds.push(...(entry.choices ?? []));
-    }
-    summary.push({ stage, text: describeDecision(decisions[stage], nameOf), source: SOURCE_WORDS[decisions[stage].source] ?? decisions[stage].source });
+    const decision = { source: entry.source ?? "user" };
+    if (entry.choices?.length) decision.choices = entry.choices.map((id) => (recommended(stage, id) ? { id, recommended: true } : { id }));
+    if (entry.custom) decision.custom = entry.custom;
+    if (!decision.choices && !decision.custom) { missing.push(stage); continue; }
+    decisions[stage] = decision;
+    chosenIds.push(...(entry.choices ?? []));
+    summary.push({ stage, text: describeDecision(decision, nameOf), source: SOURCE_WORDS[decision.source] ?? decision.source });
   }
-  if (missing.length) throw new Error(`Still undecided: ${missing.join(", ")}. Choose, write your own or leave it to the agent.`);
+  if (missing.length) throw new Error(`Still undecided: ${missing.join(", ")}. Choose an option or write your own.`);
   const references = [];
   for (const id of new Set(chosenIds)) {
     const item = itemsById.get(id);
@@ -308,18 +373,17 @@ function collectIds(decision, out) {
 
 function describeDecision(decision, nameOf, stage) {
   if (!decision) return "";
-  if (stage === "audio") {
+  if (FIELD_STAGES.includes(stage) && !decision.source) {
     const parts = Object.entries(decision).filter(([key, value]) => key !== "custom" && isObject(value))
-      .map(([key, value]) => `${key}: ${value.source === "delegated" ? "left to the agent" : value.value ?? nameOf(value.id)}`);
+      .map(([key, value]) => `${key}: ${value.value ?? nameOf(value.id)}`);
     return [decision.custom, parts.join("; ")].filter(Boolean).join(". ");
   }
-  if (decision.source === "delegated") return "The agent decides";
   const names = (decision.choices ?? []).map((choice) => nameOf(choice.id));
   return [names.join(" with "), decision.custom].filter(Boolean).join(". ") || decision.value || "";
 }
 
 function sourceLine(decision, stage) {
-  if (stage !== "audio") return SOURCE_WORDS[decision.source] ?? decision.source;
+  if (!FIELD_STAGES.includes(stage) || decision.source) return SOURCE_WORDS[decision.source] ?? decision.source;
   const bySource = new Map();
   for (const [key, value] of Object.entries(decision)) {
     if (!isObject(value)) continue;
@@ -476,6 +540,7 @@ export async function startWizard({ launch: launchPath, port = 0, brief: briefPa
         return send(res, 200, {
           film: launch.film, context: launch.context, stages: Object.fromEntries(STAGES.map((stage) => [stage, {
             status: launch.stages[stage].status, value: launch.stages[stage].value ?? null, source: launch.stages[stage].source ?? null,
+            decision: launch.stages[stage].decision ?? null, lengths: launch.stages[stage].lengths ?? null,
             options: options[stage] }])),
           fields: fieldOptions, conflicts: rules.map(({ name, reason }) => ({ name, reason })), state, revision: (previous?.revision ?? 0) + 1,
           assets: `/t/${token}/`, library: { commit: info.commit, catalogVersion: info.manifest.catalogVersion },

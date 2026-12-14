@@ -1,8 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import type { Tone } from "@/lib/model";
 import { Tip } from "./tooltip";
-
-export type Tone = "red" | "amber" | "blue" | "emerald" | "muted";
 
 const TONES: Record<Tone, string> = {
   red: "border-red-500/40 bg-red-500/15 text-red-300",
@@ -19,3 +18,12 @@ export const Badge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTML
   return tip ? <Tip content={tip}>{node}</Tip> : node;
 });
 Badge.displayName = "Badge";
+
+export function Count({ n, tone = "muted", className, tip }: { n: number; tone?: Tone; className?: string; tip?: React.ReactNode }) {
+  const node = (
+    <span tabIndex={tip ? 0 : undefined} className={cn("inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-sm font-semibold tabular-nums", tone === "red" ? "bg-red-500/20 text-red-300" : "bg-secondary text-muted-foreground", className)}>
+      {n}
+    </span>
+  );
+  return tip ? <Tip content={tip}>{node}</Tip> : node;
+}
