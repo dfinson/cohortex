@@ -6,7 +6,7 @@
 //   node server.mjs --launch <film.launch.json> [--home <dir>]
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
@@ -35,7 +35,10 @@ const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe
 const SANDBOX_CSP = "sandbox allow-scripts; default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';"
   + " img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'";
 const DEMO_PATH = /^library\/templates\/catalog\/motion-[a-z0-9][a-z0-9-]{0,80}\/source\/(demos|assets)\/[A-Za-z0-9._-]+$/;
-const AUDIO_EXT = new Set([".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".opus"]);
+const AUDIO_TYPES = { ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac",
+  ".ogg": "audio/ogg", ".opus": "audio/ogg" };
+const AUDIO_EXT = new Set(Object.keys(AUDIO_TYPES));
+const SUNO = "cohortex:option/music-suno";
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value, max = MAX_TEXT) => typeof value === "string" && value.trim() && value.length <= max ? value.trim() : null;
@@ -85,12 +88,19 @@ export function validateLaunch(launch, itemsById) {
     if (!voice || !Number.isFinite(wordsPerSecond) || wordsPerSecond <= 0) throw new Error("Each pace needs a voice and its measured words per second.");
     return { voice, wordsPerSecond, from: text(pace.from, 300) };
   });
+  // Music tracks the user supplied with the request; the wizard measures them and plays them back.
+  const tracks = (Array.isArray(context.tracks) ? context.tracks : []).map((path) => {
+    if (typeof path !== "string" || !isAbsolute(path) || !AUDIO_EXT.has(extname(path).toLowerCase())) {
+      throw new Error(`Each track must be the full path of an audio file: ${JSON.stringify(path)}`);
+    }
+    return path;
+  });
   const normalized = {
     contract: LAUNCH_CONTRACT, film: launch.film,
     context: {
       intent: text(context.intent) ?? "", subject: text(context.subject) ?? "", audience: text(context.audience) ?? "",
       objectives: strings(context.objectives), scope: text(context.scope) ?? "", evidence: strings(context.evidence),
-      constraints: strings(context.constraints), preferences, paces,
+      constraints: strings(context.constraints), preferences, paces, musicPrompt: text(context.musicPrompt), tracks,
     },
     stages: {}, previous: text(launch.previous, 1000),
   };
@@ -173,16 +183,9 @@ export function paceFor(voice, paces) {
   return paces.find((pace) => pace.voice.trim().toLowerCase() === key)?.wordsPerSecond ?? null;
 }
 
-// The name of the voice a field entry chooses: the user's or remembered words, or the remembered preference
-// behind the "Remembered voice" option. An unnamed choice has no name and so no pace.
-export function voiceName(entry, launch) {
-  if (!entry) return null;
-  if (entry.name) return entry.name;
-  if (entry.value) return entry.value;
-  if (entry.id === "cohortex:option/voice-remembered") {
-    return launch.context.preferences.find((pref) => pref.stage === "audio" && pref.field === "voice" && pref.source === "remembered")?.value ?? null;
-  }
-  return null;
+// The name of the voice a field entry chooses: the user's or remembered words. An unnamed choice has no pace.
+export function voiceName(entry) {
+  return entry?.name || entry?.value || null;
 }
 
 // The first state for a launch: remembered and requested preferences arrive filled in with their source; an
@@ -317,12 +320,12 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
         if (value.value || label) out.value = value.value && label ? `${label}: ${value.value}` : value.value ?? label;
         if (value.measured) out.measured = value.measured;
         if (stage === "audio" && field === "voice") {
-          const name = voiceName(value, launch);
+          const name = voiceName(value);
           if (name) out.name = name;
         }
         if (value.length) {
           const option = launchStage.lengths.find((candidate) => candidate.id === value.length);
-          out.length = lengthOf(option, paceFor(voiceName(decisions.audio?.voice, launch), launch.context.paces));
+          out.length = lengthOf(option, paceFor(voiceName(decisions.audio?.voice), launch.context.paces));
           out.value = `${option.covers}, ${out.length.label}`;
           if (option.recommended) out.recommended = true;
         }
@@ -439,6 +442,9 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
   const identity = (raw.context?.preferences ?? []).find?.((pref) => pref?.stage === "visual" && pref?.field === "identity" && pref?.source === "subject");
   if (identity) itemsById.set("cohortex:option/identity-derived", identityOption(identity));
   const launch = validateLaunch(raw, itemsById);
+  launch.context.tracks = await Promise.all(launch.context.tracks.map(measureTrack));
+  // Only tracks the user supplied, at launch or measured in the wizard, can be played back.
+  const playable = new Set(launch.context.tracks.map((track) => track.path));
   // A stage settled from a previous brief carries its decision; show it to the user in words.
   for (const stage of STAGES) {
     const entry = launch.stages[stage];
@@ -489,6 +495,7 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
   const itemView = (item) => item && ({
     id: item.id, kind: item.kind, source: item.source, name: item.name, description: item.description, category: item.category,
     tags: item.tags, stages: item.stages, field: item.field, needsText: item.needsText, needsTrack: item.needsTrack,
+    defaultText: item.id === SUNO ? launch.context.musicPrompt ?? item.defaultText : item.defaultText,
     license: item.license, use: item.use, version: item.version, example: item.example, format: item.format, conflicts: item.conflicts,
   });
 
@@ -560,7 +567,26 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
       }
       if (url.pathname === "/api/measure" && req.method === "POST") {
         const request = await body(req);
-        return send(res, 200, await measureTrack(request.path));
+        const measured = await measureTrack(request.path);
+        playable.add(measured.path);
+        return send(res, 200, measured);
+      }
+      if (url.pathname === "/api/track" && req.method === "GET") {
+        const path = url.searchParams.get("path") ?? "";
+        if (!playable.has(path)) return send(res, 404, { error: "Not found" });
+        const size = statSync(path).size;
+        const headers = { "Content-Type": AUDIO_TYPES[extname(path).toLowerCase()], "Accept-Ranges": "bytes", "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff" };
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+        if (range && (range[1] || range[2])) {
+          const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+          const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+          if (start > end) { res.writeHead(416, { "Content-Range": `bytes */${size}` }); return res.end(); }
+          res.writeHead(206, { ...headers, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
+          return createReadStream(path, { start, end }).pipe(res);
+        }
+        res.writeHead(200, { ...headers, "Content-Length": size });
+        return createReadStream(path).pipe(res);
       }
       if (url.pathname === "/api/complete" && req.method === "POST") {
         if (finished) return send(res, 409, { error: "Already completed" });

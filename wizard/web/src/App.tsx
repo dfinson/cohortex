@@ -29,17 +29,19 @@ const SOURCE_WORDS: Record<string, string> = {
   user: "You chose", remembered: "Remembered from your preferences", request: "From your request",
 };
 
+const SUPPLIED_TRACK = "cohortex:option/music-supplied";
+const trackSrc = (path: string) => `/api/track?path=${encodeURIComponent(path)}`;
+const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+
 type Example =
   | { type: "demo"; path: string; still?: string | null }
   | { type: "still"; path: string }
   | { type: "palette"; style: Record<string, string>; palette: string[] }
   | { type: "swatches"; swatches: string[] }
-  | { type: "script"; text: string }
-  | { type: "audio"; path: string; text?: string; license: string; source: string }
-  | { type: "note"; text: string };
+  | { type: "script"; text: string };
 type Item = {
   id: string; kind: string; source?: string; name: string; description?: string; category?: string; tags?: string[]; stages?: string[];
-  field?: string; needsText?: boolean; needsTrack?: boolean; license?: string; use?: string; version?: string; example?: Example | null;
+  field?: string; needsText?: boolean; needsTrack?: boolean; defaultText?: string; license?: string; use?: string; version?: string; example?: Example | null;
   format?: string; conflicts?: { rule: string; side: number }[];
 };
 type Option = { id: string; reason?: string; recommended?: boolean; item: Item | null };
@@ -53,7 +55,7 @@ type WizardState = { version: 1; launch: string; step: number; stages: Record<St
 type Preference = { stage: string; field?: string; value?: string; source: string; from?: string };
 type Session = {
   film: { title?: string } & Record<string, unknown>;
-  context: { intent?: string; audience?: string; preferences: Preference[]; paces?: Pace[] } & Record<string, unknown>;
+  context: { intent?: string; audience?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
   stages: Record<Stage, {
     status: string; value: string | null; source: string | null; options: Option[];
     decision: Record<string, { name?: string } & Record<string, unknown>> | null; lengths: LengthOption[] | null;
@@ -130,13 +132,7 @@ function DemoFrame({ src, title }: { src: string; title: string }) {
 
 function ExampleView({ item, stage, assets }: { item: Item; stage: Stage; assets: string }) {
   const ex = item.example;
-  if (!ex) {
-    return (
-      <div className="flex aspect-video w-full items-center justify-center bg-secondary/60 px-4 text-center text-sm text-muted-foreground">
-        {item.category ?? item.kind}
-      </div>
-    );
-  }
+  if (!ex) return null;
   if (ex.type === "demo") {
     const stillFirst = (stage === "visual" || stage === "story") && ex.still;
     if (stillFirst) return <img src={`${assets}lib/${ex.still}`} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
@@ -174,24 +170,6 @@ function ExampleView({ item, stage, assets }: { item: Item; stage: Stage; assets
         ))}
       </ol>
     );
-  }
-  if (ex.type === "audio") {
-    return (
-      <div className="flex w-full flex-col gap-2 bg-secondary/60 p-3 text-sm">
-        {ex.text && (
-          <ol className="flex flex-col gap-1">
-            {ex.text.split("|").map((beat, i) => (
-              <li key={i} className="flex gap-2"><span className="tabular-nums text-muted-foreground">{i + 1}</span><span>{beat.trim()}</span></li>
-            ))}
-          </ol>
-        )}
-        <audio controls preload="none" src={`${assets}${ex.path}`} aria-label={`${item.name} sample`} className="w-full" />
-        <p className="text-xs text-muted-foreground">{ex.license}. {ex.source}.</p>
-      </div>
-    );
-  }
-  if (ex.type === "note") {
-    return <p className="w-full bg-secondary/60 p-3 text-sm text-muted-foreground">{ex.text}</p>;
   }
   return null;
 }
@@ -303,13 +281,7 @@ function chosenVoice(session: Session, state: WizardState): string | null {
     const carried = session.stages.audio.decision?.voice;
     return typeof carried?.name === "string" ? carried.name : null;
   }
-  const entry = audio?.fields?.voice;
-  if (!entry) return null;
-  if (entry.value) return entry.value;
-  if (entry.id === "cohortex:option/voice-remembered") {
-    return session.context.preferences.find((p) => p.stage === "audio" && p.field === "voice" && p.source === "remembered")?.value ?? null;
-  }
-  return null;
+  return audio?.fields?.voice?.value || null;
 }
 
 function describe(stage: Stage, s: StageState, names: (id: string) => string, session: Session, state: WizardState): string {
@@ -675,11 +647,7 @@ function StageView(props: StageProps) {
 }
 
 function UnavailableNote() {
-  return (
-    <Badge tone="amber" tip="Your remembered preferences could not be read, so nothing was filled in here. Choose for this film.">
-      <CircleAlert />Preference unavailable
-    </Badge>
-  );
+  return <p className="text-sm text-muted-foreground">Your saved preference couldn't be read. Choose one here.</p>;
 }
 
 function CustomDirection({ stage, value, onChange }: { stage: Stage; value: StageState; onChange: (v: StageState) => void }) {
@@ -850,6 +818,9 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
         const current = value.fields?.[field.name];
         const pref = prefs.find((p) => p.stage === stage && p.field === field.name);
         const isUnavailable = (value.unavailable ?? []).includes(field.name);
+        const launched = field.name === "music" ? session.context.tracks ?? [] : [];
+        const launchedPick = current?.id === SUPPLIED_TRACK && launched.some((t) => t.path === current.value);
+        const pickedItem = launchedPick ? undefined : field.options.find((i) => i.id === current?.id);
         if (stage === "delivery" && field.name === "duration") {
           return (
             <LengthField key={field.name} label={field.label} current={current} options={session.stages.delivery.lengths ?? []}
@@ -859,44 +830,31 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
         return (
           <fieldset key={field.name} className="space-y-2 rounded-lg border bg-card px-4 py-3">
             <legend className="sr-only">{field.label}</legend>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold">{field.label}</span>
-              {current ? (
+            <p className="font-semibold">{field.label}</p>
+            {isUnavailable ? <UnavailableNote /> : null}
+            {current && !current.id && current.value ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="rounded-md border border-primary px-2.5 py-1 font-medium">{current.value}</span>
                 <span className="text-sm text-muted-foreground">
-                  {current.source === "remembered" && pref?.from ? `Remembered from ${pref.from}` : SOURCE_WORDS[current.source] ?? current.source}
+                  {current.source === "remembered" ? `Remembered from ${pref?.from ?? "your project preferences"}` : SOURCE_WORDS[current.source] ?? current.source}
                 </span>
-              ) : isUnavailable ? null : <span className="text-sm text-muted-foreground">Not chosen yet</span>}
-              {isUnavailable ? <UnavailableNote /> : null}
-            </div>
-            <div className="flex flex-wrap gap-2" role="group" aria-label={field.label}>
-              {current && !current.id && current.value ? (
-                <Button size="sm" aria-pressed variant="default"><Check />{current.value}</Button>
-              ) : null}
-              {field.options.filter((item) => current?.id === item.id || !blockedBy(item, stage, field.name)).map((item) => {
-                const on = current?.id === item.id;
-                return (
-                  <Button
-                    key={item.id}
-                    size="sm"
-                    variant={on ? "default" : "outline"}
-                    aria-pressed={on}
-                    tip={item.description}
-                    onClick={() => setField(field.name, on ? null : { source: "user", id: item.id })}
-                  >
-                    {on ? <Check /> : null}{item.name}
-                  </Button>
-                );
-              })}
-            </div>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label={`${field.label} examples`}>
-              {field.options.filter((item) => item.example && (current?.id === item.id || !blockedBy(item, stage, field.name))).map((item) => (
-                <li key={item.id} data-preview={item.id} className={cn("overflow-hidden rounded-md border", current?.id === item.id && "border-primary ring-1 ring-primary")}>
-                  <p className="border-b px-3 py-1.5 text-sm font-medium">{item.name}</p>
-                  <ExampleView item={item} stage={stage} assets={session.assets} />
-                </li>
-              ))}
-            </ul>
-            {current?.id && field.options.find((i) => i.id === current.id)?.needsText ? (
+                <Button size="sm" variant="outline" onClick={() => setField(field.name, null)}><Pencil />Change</Button>
+              </div>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="group" aria-label={field.label}>
+                {launched.map((track) => (
+                  <SuppliedTrack key={track.path} track={track} picked={launchedPick && current?.value === track.path}
+                    onToggle={() => setField(field.name, launchedPick && current?.value === track.path ? null
+                      : { source: "user", id: SUPPLIED_TRACK, value: track.path, measured: track })} />
+                ))}
+                {field.options.filter((item) => pickedItem?.id === item.id || !blockedBy(item, stage, field.name)).map((item) => (
+                  <OptionCard key={item.id} item={item} stage={stage} assets={session.assets} picked={pickedItem?.id === item.id}
+                    onToggle={() => setField(field.name, pickedItem?.id === item.id ? null
+                      : { source: "user", id: item.id, ...(item.defaultText ? { value: item.defaultText } : {}) })} />
+                ))}
+              </ul>
+            )}
+            {current && pickedItem?.needsText ? (
               <Input
                 aria-label={`${field.label} details`}
                 value={current.value ?? ""}
@@ -905,7 +863,7 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
                 onChange={(e) => setField(field.name, { ...current, value: e.target.value })}
               />
             ) : null}
-            {current?.id && field.options.find((i) => i.id === current.id)?.needsTrack ? (
+            {current && pickedItem?.needsTrack ? (
               <TrackInput value={current} onChange={(v) => setField(field.name, v)} />
             ) : null}
           </fieldset>
@@ -962,6 +920,24 @@ function LengthField({ label, current, options, wordsPerSecond, onChange }: {
   );
 }
 
+function trackFacts(m: Measured) {
+  return `Length ${formatSeconds(m.seconds)}, loudness ${m.lufs !== undefined && m.lufs !== null ? `${m.lufs.toFixed(1)} LUFS` : "unknown"}, true peak ${m.truePeak !== undefined && m.truePeak !== null ? `${m.truePeak.toFixed(1)} dBTP` : "unknown"}`;
+}
+
+function SuppliedTrack({ track, picked, onToggle }: { track: Measured; picked: boolean; onToggle: () => void }) {
+  const path = track.path ?? "";
+  return (
+    <li className={cn("space-y-2 rounded-lg border bg-card p-3", picked ? "border-primary ring-1 ring-primary" : "")}>
+      <p className="break-all font-semibold">{fileName(path)}</p>
+      <audio controls preload="metadata" src={trackSrc(path)} aria-label={`Play ${fileName(path)}`} className="w-full" />
+      <p className="text-sm text-muted-foreground">{trackFacts(track)}</p>
+      <Button variant={picked ? "default" : "outline"} size="sm" aria-pressed={picked} onClick={onToggle}>
+        {picked ? <><Check />Chosen</> : "Choose"}
+      </Button>
+    </li>
+  );
+}
+
 function TrackInput({ value, onChange }: { value: FieldValue; onChange: (v: FieldValue) => void }) {
   const [path, setPath] = React.useState(value.value ?? "");
   const [busy, setBusy] = React.useState(false);
@@ -985,10 +961,11 @@ function TrackInput({ value, onChange }: { value: FieldValue; onChange: (v: Fiel
         </Button>
       </div>
       {error ? <p role="alert" className="text-sm text-red-300">{error}</p> : null}
-      {m ? (
-        <p className="text-sm">
-          Length {formatSeconds(m.seconds)}, loudness {m.lufs !== undefined ? `${m.lufs.toFixed(1)} LUFS` : "unknown"}, true peak {m.truePeak !== undefined ? `${m.truePeak.toFixed(1)} dBTP` : "unknown"}
-        </p>
+      {m?.path ? (
+        <>
+          <audio controls preload="metadata" src={trackSrc(m.path)} aria-label={`Play ${fileName(m.path)}`} className="w-full" />
+          <p className="text-sm">{trackFacts(m)}</p>
+        </>
       ) : null}
     </div>
   );

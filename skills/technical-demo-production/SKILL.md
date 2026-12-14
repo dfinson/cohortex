@@ -19,7 +19,7 @@ Reuse the approved stills' source as the starting point for the matching scenes.
 
 ## Make the soundtrack
 
-Follow the brief's audio decisions. Use the installed `media-use` skill for music, sound effects and the mix, with narration forward and music ducked beneath it. A supplied track arrives measured for length and loudness. A service that needs a paid account or sign-in is used only when the user chose it.
+Follow the brief's audio decisions. Use the installed `media-use` skill for music, sound effects and the mix, with narration forward and music ducked beneath it. A supplied track arrives measured for length and loudness. A Suno choice carries its prompt; generate the soundtrack in Suno from it.
 
 ## Overlap only independent work
 

@@ -45,7 +45,9 @@ Write `<film>.launch.json` in the film's workspace:
       { "stage": "visual", "field": "identity", "value": "...", "source": "subject", "from": "..." },
       { "stage": "audio", "field": "music", "source": "unavailable" }
     ],
-    "paces": [{ "voice": "...", "wordsPerSecond": "<measured>", "from": "..." }]
+    "paces": [{ "voice": "...", "wordsPerSecond": "<measured>", "from": "..." }],
+    "musicPrompt": "...",
+    "tracks": ["/absolute/path/to/track.wav"]
   },
   "stages": {
     "story": { "status": "open", "options": [{ "id": "...", "reason": "...", "recommended": true }] },
@@ -78,6 +80,12 @@ Write `<film>.launch.json` in the film's workspace:
   length option with no parts is refused. The user can also write their own
   length.
 - Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
+- Music offers no music, a Suno soundtrack prompt, a track the user supplies
+  and Other in the user's words. `musicPrompt` is the Suno prompt written for
+  this film; it prefills that option and the user edits it. `tracks` are the
+  absolute paths of audio files the user already gave; each is measured and
+  playable on the page, and choosing one makes it the film's music. The user
+  can also add a track by its full path.
 - The user closes every open decision with an option, a library item or
   their own words; Complete stays unavailable and names what is still open
   until they have.
@@ -113,4 +121,5 @@ sources and references to the production notes. They are settled decisions:
 later revisions keep them unless that stage is reopened.
 
 A supplied music track arrives with `measured` length, integrated loudness and
-true peak. Use its length when planning runtime.
+true peak. Use its length when planning runtime. A Suno choice carries the
+prompt as its `value`; generate the track in Suno from it.

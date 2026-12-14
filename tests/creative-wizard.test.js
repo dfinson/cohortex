@@ -107,20 +107,15 @@ test("a failed fetch fails the install and keeps the previous copy; the pinned c
   quiet(() => installOpenMotion({ home, pin: { repository: unreachable, commit: COMMIT } }));
   assert.equal(JSON.parse(readFileSync(join(root, ".cohortex", "manifest.json"), "utf8")).commit, COMMIT);
 });
-test("every Audio and Delivery option carries a shipped preview, and every sample names its license and source", () => {
+test("only format options carry a shipped demo; Audio and Delivery options carry no stand-in preview", () => {
   const publicDir = fileURLToPath(new URL("../wizard/public/", import.meta.url));
   const options = loadClassification().cohortex.filter((item) => item.field);
   assert.ok(options.length > 0);
   for (const item of options) {
     const ex = item.example;
-    assert.ok(ex, item.id);
-    if (ex.type === "note") { assert.ok(ex.text, item.id); continue; }
-    assert.ok(["audio", "demo"].includes(ex.type), item.id);
+    if (item.field !== "format") { assert.ok(!ex, item.id); continue; }
+    assert.equal(ex.type, "demo", item.id);
     assert.ok(existsSync(join(publicDir, ex.path.split("#")[0])), `${item.id} ${ex.path}`);
-    if (ex.type === "audio") {
-      assert.ok(isPermissive(ex.license), item.id);
-      assert.ok(ex.source, item.id);
-    }
   }
 });
 
