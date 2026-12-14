@@ -511,6 +511,19 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
   }
   state ??= initialState(launch, launchHash);
   state.launch = launchHash;
+  // A track the user added in an earlier run of this launch is measured again, so it still plays after a relaunch;
+  // one that is gone or no longer readable loses its stale measurement.
+  for (const stage of FIELD_STAGES) {
+    for (const entry of Object.values(state.stages[stage]?.fields ?? {})) {
+      if (!entry.measured) continue;
+      try {
+        entry.measured = measuredOnly(await measureTrack(entry.measured.path));
+        playable.add(entry.measured.path);
+      } catch {
+        delete entry.measured;
+      }
+    }
+  }
   writeAtomic(statePath, state);
 
   const token = randomBytes(24).toString("base64url");
