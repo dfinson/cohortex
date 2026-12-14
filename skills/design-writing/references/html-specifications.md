@@ -101,8 +101,8 @@ and component by whether it shortens that path.
   and the approval request carry them.
 
 Content, opening and order come from spec-delivery's
-[template](../../spec-delivery/references/spec-template.md): the product
-context under the title, the opening above the first section heading, the
+[template](../../spec-delivery/references/spec-template.md): product context
+and proposal combined in one opening above the first section heading, the
 [small-change](../../spec-delivery/references/spec-template.md#small-change-shape)
 or [full](../../spec-delivery/references/spec-template.md#full-shape) shape,
 the screens today beside the proposed screens, the opportunity catalogue
@@ -132,11 +132,10 @@ through a data array still count. Check the built pages, not only the
 sources, for any visible or linked code.
 Structure must explain the content without a color legend.
 
-Each section answers one reader question. Place its figure beside a short
-explanation of what to notice and why it matters, followed by the exact
-requirements or acceptance it clarifies. Keep comparable views at comparable
-scales. Use several readable views, or one diagram revealed step by step,
-instead of a crowded master diagram.
+Each section answers one reader question. Adjacent text adds only rules or
+reasoning the figure cannot establish, linking rather than repeating rules
+elsewhere. Keep comparable views at comparable scales. Use several readable
+views, or one diagram revealed step by step, instead of a crowded master diagram.
 
 Restructure text walls rather than wrapping them in cards, shrinking fonts,
 turning paragraphs into images or hiding the contract behind toggles. No word
@@ -229,10 +228,11 @@ Every component has keyboard operation, visible focus, accessible names and a
 reduced-motion mode. Print and no-JS rendering show every step, branch, screen,
 state and option expanded.
 
-Keep prose next to a component to two sentences on what to notice. A paragraph
-over about four lines on screen, or one enumerating more cases, options,
-steps, states or variants than a single sentence holds, is a defect to
-convert. A narrative user journey becomes a screen journey.
+Remove repetition and separate independently assessable rules before choosing
+components. Cards group comparable choices or bounded concepts, not every
+requirement. More than about four rendered lines signals a content inspection,
+not automatic conversion to a component. For repeated stages, use the
+template's shared-state views rather than duplicating screens.
 
 Condensing never hides the contract. The one-sentence statement of every
 requirement, real fork and acceptance item stays visible without
