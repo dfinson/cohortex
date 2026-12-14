@@ -17,7 +17,7 @@ Admin merge requires an explicit user request for this run. Invoking the skill a
 
 ## Reinstall
 
-Load `rulesync-publishing` before any local reinstall and follow its dependency preflight, inventory, recovery, content-only preview and readback procedure. Refresh from the verified merged source without overwriting unrelated work. Missing checkout dependencies do not require installation: reuse compatible installed Cohortex private dependencies only after the skill's exact-version and runtime-resolution checks, while running merged publisher code from disposable external staging. If neither dependency tree is compatible, report the specific mismatch without installing dependencies or writing native content.
+Load `rulesync-publishing` before any local reinstall. Pack the verified merged package content, install that tarball globally, and refresh content using the global package's publisher and dependencies. No checkout dependency installation, copied runtime or dependency links are needed.
 
 Preserve existing agent definitions, custom content and ordered rule registrations. A repository-only skill stays in this checkout and is not globally published. A content-only refresh does not invoke the full installer, supporting tool installation, memory-service setup, dashboards or hook registration. Do not substitute an npm release or wider setup for the authorized refresh.
 
