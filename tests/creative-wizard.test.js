@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { installOpenMotion, openmotionState } from "../lib/openmotion.js";
 import { runCatalog } from "../wizard/catalog.mjs";
-import { isPermissive, loadClassification, readItems, safeRead, writeIndexes } from "../wizard/library.mjs";
+import { classificationDigest, isPermissive, loadClassification, readItems, safeRead, writeIndexes } from "../wizard/library.mjs";
 import { compileBrief, identityOption, initialState, measureTrack, startWizard, validateLaunch, validateState } from "../wizard/server.mjs";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -91,6 +92,39 @@ test("the library index keeps provenance and leaves out items without a permissi
   assert.throws(() => safeRead(root, "library/templates/catalog/motion-beta/source/assets/reference-1.webp"), /LFS pointer/);
   assert.throws(() => safeRead(root, "library/../../outside"), /Rejected path/);
   assert.equal(runCatalog(["search", "wipe", "--stage", "motion"], home).items[0].id, "openmotion:component/wipe-left");
+});
+
+test("an index built from an earlier classification at the same commit is rebuilt from the installed copy", (t) => {
+  const { home, root } = fixtureHome(t);
+  const pin = { repository: "https://github.com/nexu-io/openmotion", commit: COMMIT };
+  assert.equal(openmotionState(home, pin), "current");
+  const quiet = (fn) => { const { log, warn } = console; console.log = console.warn = () => {}; try { return fn(); } finally { Object.assign(console, { log, warn }); } };
+  const voiceOption = (base) => readItems(base).find((item) => item.field === "voice");
+
+  // An index written before an upgrade: options without their previews and a manifest without a classification record.
+  const earlier = structuredClone(loadClassification());
+  for (const item of earlier.cohortex) if (item.field) item.example = null;
+  writeIndexes(root, COMMIT, earlier);
+  const manifestPath = join(root, ".cohortex", "manifest.json");
+  const { classification, ...oldManifest } = JSON.parse(readFileSync(manifestPath, "utf8"));
+  writeFileSync(manifestPath, JSON.stringify(oldManifest));
+  assert.equal(voiceOption(root).example, null);
+  assert.equal(openmotionState(home, pin), "reindex");
+
+  // A failed rebuild keeps the previous indexes in use.
+  const catalogPath = join(root, "library", "templates", "catalog", "catalog.json");
+  const catalogBody = readFileSync(catalogPath, "utf8");
+  writeFileSync(catalogPath, "{");
+  assert.equal(quiet(() => installOpenMotion({ home, pin })), false);
+  assert.equal(voiceOption(root).example, null);
+  writeFileSync(catalogPath, catalogBody);
+
+  // The pin is not reachable here, so success shows the copy was reindexed rather than fetched again.
+  assert.equal(quiet(() => installOpenMotion({ home, pin })), true);
+  assert.ok(voiceOption(root).example);
+  assert.equal(JSON.parse(readFileSync(manifestPath, "utf8")).classification.digest, classificationDigest());
+  assert.equal(openmotionState(home, pin), "current");
+  assert.deepEqual(readdirSync(root).filter((entry) => entry.startsWith(".cohortex")), [".cohortex"]);
 });
 
 test("every Audio and Delivery option carries a shipped preview, and every sample names its license and source", () => {

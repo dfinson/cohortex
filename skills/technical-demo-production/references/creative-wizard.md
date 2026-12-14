@@ -9,6 +9,8 @@ permissive are left out: a component keeps its own SPDX license (for example
 `Apache-2.0 AND MIT`) and is offered only when every part is permissive, so
 components carrying OFL-1.1 font files are excluded. At the pinned revision
 upstream ships 287 templates; the specification's count of 286 was one short.
+When a Cohortex upgrade changes the classification but not the pin, the
+installer rebuilds the index from the installed copy without fetching it again.
 The page never calls a model or the network.
 
 ## Search the library

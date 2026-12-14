@@ -1,6 +1,7 @@
 // Reads the pinned OpenMotion creative library and the Cohortex classification. The installer builds the indexes with
 // this module, the wizard serves from it and the agent calls it through catalog.mjs, so all three apply the same rules:
 // IDs must match upstream's patterns, paths cannot leave the library, and items without a permissive license are absent.
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
@@ -56,6 +57,10 @@ const words = (text) => String(text ?? "").split(/[,\uFF0C\u3001;\uFF1B/]+/).map
 export function loadClassification(path = classificationPath) {
   return readJson(path);
 }
+
+// Identifies the classification an index was built from, so an upgrade that changes it is reindexed.
+export const classificationDigest = (classification = loadClassification()) =>
+  createHash("sha256").update(JSON.stringify(classification)).digest("hex");
 
 // The installed library location, written by the installer once a verified copy is in place.
 export function libraryInfo(home = homedir()) {
@@ -270,11 +275,10 @@ export function conflictBetween(a, b, rules) {
 
 const jsonl = (rows) => rows.map((row) => JSON.stringify(row)).join("\n") + (rows.length ? "\n" : "");
 
-// Writes the JSONL indexes and manifest under <root>/.cohortex and returns the manifest.
-export function writeIndexes(root, commit, classification = loadClassification()) {
+// Writes the JSONL indexes and manifest under <root>/.cohortex, or another directory, and returns the manifest.
+export function writeIndexes(root, commit, classification = loadClassification(), out = join(root, ".cohortex")) {
   const library = readLibrary(root, classification);
   const items = buildItems(library, commit, classification);
-  const out = join(root, ".cohortex");
   mkdirSync(out, { recursive: true });
   const templateRows = library.templates.map(({ templateId, name, summary, category, tags, duration, kind, localSource }) =>
     ({ templateId, name, summary, category, tags, duration, kind, localSource }));
@@ -287,7 +291,8 @@ export function writeIndexes(root, commit, classification = loadClassification()
   const counts = { templates: templateRows.length, skills: skillRows.length, brandkits: library.brandkits.length,
     designSystems: library.systems.length, components: library.components.length, items: items.length };
   const manifest = { schema: "cohortex.openmotion-library/1", commit, catalogVersion: library.version,
-    skillVersion: commit ? commit.slice(0, 12) : null, counts, excluded: library.excluded };
+    skillVersion: commit ? commit.slice(0, 12) : null,
+    classification: { version: classification.version, digest: classificationDigest(classification) }, counts, excluded: library.excluded };
   write("manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }
