@@ -56,7 +56,7 @@ Follow the brief's audio decisions. Use the installed `media-use` skill for musi
 
 ## Overlap only independent work
 
-After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Synthesize narration with an accepted voice as soon as the beat spec exists, in parallel batches of lines, and time the beats from the measured line lengths. Start the preview server and render browser while the script is being written, so neither waits on the other. Scenes built from separate beat spec entries are independent and can be built in parallel, each in its own file. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
+After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Synthesize narration with an accepted voice as soon as the beat spec passes its checks, in parallel batches of lines, and time the beats from the measured line lengths. Start the preview server and render browser while the script is being written, so neither waits on the other. Scenes built from separate beat spec entries are independent and can be built in parallel, each in its own file. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
 
 Use separate output locations and browser sessions for independent operations. Avoid simultaneous writers to a composition or shared capture session. Budget CPU, memory and browser workers across the host. A synchronous tool need not block unrelated preparation, but parallelism does not waive the user's voice and cost decisions or justify more directors.
 

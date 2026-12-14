@@ -22,7 +22,7 @@ Never put production-origin disclaimers in the picture, narration or captions ("
 - **Pull request or diff:** `pr-video` for change discovery and story order.
 - **Authored film or hybrid:** the full flow below.
 
-Invoke `technical-demo-production` for the production notes, the phase budget and rendering support. On continuation, read the notes, carry settled decisions forward, and enter the earliest affected stage. Work in one production workspace with one integration owner. Overlap independent asset preparation, capture setup and scaffolding once their inputs are settled.
+Invoke `technical-demo-production` for the production notes, the measured phase times and rendering support. On continuation, read the notes, carry settled decisions forward, and enter the earliest affected stage. Work in one production workspace with one integration owner. Overlap independent asset preparation, capture setup and scaffolding once their inputs are settled.
 
 Time goes to serial turns, not to rendering. Read each source once, write whole artifacts in one pass, batch independent tool calls and record each phase's measured time in the notes.
 
@@ -55,7 +55,7 @@ Classify each decisive claim as primary-source behavior, observed output or a re
 
 For authored films and hybrids use the installer's pinned upstream `hyperframes` skill: its story, look, storyboard, motion and review references and its registry. Derive the look from the subject and audience through `look.md`, within the brief's decisions when there is one: its chosen design documents and motion recipes inform the treatment, and chosen components are reused like registry blocks. A frame preset is for a deck or when the user names one. Use paid or restricted parts (`reverse-any-video`, HeyGen-hosted services) only when the user selects them. Use Remotion only when the user selects it, through `technical-demo-production`'s Remotion reference. Never mix the two. The route's motion rules bind; follow a reference the user supplies where the route allows, and use `animation-principles` for timing no rule quantifies.
 
-The picture proves, compares, exposes or traces. The voice supplies the reasoning and significance. Never paste narration into panels and read it. Storyboard before full narration: for each beat name the evidence object, its visible change, the decisive native-resolution region and the attention move into the next beat. A beat that adds neither an observation nor an inference goes. Keep one focal object; state what dims or leaves.
+The picture proves, compares, exposes or traces. The voice supplies the reasoning and significance. Never paste narration into panels and read it. In the beat spec, each beat names the evidence object, its visible change, the decisive native-resolution region and the attention move into the next beat. A beat that adds neither an observation nor an inference goes. Keep one focal object; state what dims or leaves.
 
 Write the full script and the storyboard together, in one pass, as the beat spec `technical-demo-production` defines, from the brief and the evidence already read. Do not draft beat by beat with a fresh read between beats. Scenes are later built from the beat spec alone.
 
