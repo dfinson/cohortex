@@ -11,11 +11,44 @@ The director owns the story, treatment, user decisions and delivery. This skill 
 
 Keep one short production note beside the shot list, not a competing brief or tracker: the creative brief's decisions with their sources and references when the [creative direction wizard](references/creative-wizard.md) ran, the accepted decisions and the user's own words for each, source locators and revisions, selected voice and settings, libraries with their versions and licenses, measured asset durations, working commands, and the final artifact path. Retrieve it at continuation instead of rediscovering. Reopen a decision only when its inputs change or evidence disproves it, and resume at the affected stage. Accepted decisions survive later edits.
 
+## Spend time where it is measured to go
+
+One 158 second film took 6 h 23 min from the brief to the MP4. Rendering was 11 minutes of that. The rest was serial turns: 819 tool calls at about 10.3 s each, 135 context compactions totalling 116.6 min, 31 min writing the script beat by beat, 103 min capturing and recapturing a subject that moved under the capture, 100 min building scenes one at a time and 122 min idle after a model error. The fixes are in the order of that time: pin the subject, write the beat spec in one pass, build scenes from it in parallel, synthesize speech as soon as the script exists, and render the full film once. Record each phase's measured time in the notes so the next film can compare.
+
+## Write the beat spec
+
+The script and storyboard are one file, written in one pass. Each beat gives:
+
+- id, start and length in seconds, the length taken from measured speech once it exists
+- the exact narration lines
+- the evidence object, its source locator at the pinned revision and its visible change
+- the decisive region at native resolution, the focal object and what dims or leaves
+- the seam out: transition kind, the on-screen cause and the overlap in seconds
+
+A scene is built from its entry alone, so a subagent can build it without the conversation.
+
+## Post the outline card
+
+As production starts, post a short card in chat: the governing claim, the hook line, one line per beat (time, what is shown, the seam into the next), the payoff and the planned length. It previews the structure and does not wait for a reply.
+
 ## Compose before coding
 
 On the HyperFrames route, take the look from the director's `look.md` and the brief's chosen items (`catalog.mjs reference <id>` for each), search the registry (`npx hyperframes catalog`) before writing a scene, then follow the `hyperframes` skill's composition contract. When no registry block or runtime adapter provides the behavior, read [the library reference](references/libraries.md) and use a listed library at its pinned revision, with its license and notices, in the production workspace. Write a new block only when the approved visual behavior is still missing, and check every library shot with that reference's frame-equality check before accepting it.
 
 A simulated terminal or chat is illustration, not proof of execution.
+
+## Build the seams
+
+Build each seam the beat spec plans, choosing the kind from the `hyperframes` skill's `references/motion.md` "Transitions with a cause" or a registry transition rather than redefining it here. On the HyperFrames route, these rules held in practice:
+
+- Extend only the outgoing scene host by the overlap. The incoming scene and every audio start keep their times, so narration sync does not move.
+- Put the incoming scene on top, except where the outgoing object is carried across into it.
+- Tween children of the scene, never the `.clip` host, with `immediateRender: false` on tweens that start later.
+- Put every initial hidden state in CSS. A `fromTo` with `immediateRender: false` shows the element's CSS state until its tween starts: one scene showed its full end layout for its opening frames because of this.
+- Give a camera move at least 6 frames. Shorter moves read as a jump.
+- A dip to black followed by a cut counts as a hard cut toward the one third limit.
+
+Check the joins with `npx hyperframes snapshot --review`, whose `review-seam-NN.jpg` strips show five frames around every cut, and fix what reads as a jump. A scene-change score gives a number for the same question: `ffmpeg -i <film> -an -vf "scale=640:-2,select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=<scores>.txt" -f null -`, then read the peak score within 0.7 s of each seam. Planning the seams took one film's worst seam peak from 0.261 to 0.155, and its seams with a frame over 0.1 from 6 of 9 to 2, both of them planned dips.
 
 ## Make the soundtrack
 
@@ -23,7 +56,7 @@ Follow the brief's audio decisions. Use the installed `media-use` skill for musi
 
 ## Overlap only independent work
 
-After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Synthesis with an accepted voice can overlap independent capture preparation. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
+After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Synthesize narration with an accepted voice as soon as the beat spec exists, in parallel batches of lines, and time the beats from the measured line lengths. Start the preview server and render browser while the script is being written, so neither waits on the other. Scenes built from separate beat spec entries are independent and can be built in parallel, each in its own file. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
 
 Use separate output locations and browser sessions for independent operations. Avoid simultaneous writers to a composition or shared capture session. Budget CPU, memory and browser workers across the host. A synchronous tool need not block unrelated preparation, but parallelism does not waive the user's voice and cost decisions or justify more directors.
 
@@ -31,7 +64,9 @@ Use separate output locations and browser sessions for independent operations. A
 
 Once the director's script and storyboard pass their checks, build one complete previewable composition containing the recorded media, authored scenes and actual soundtrack. Use HyperFrames preview or Studio for moving review before encoding. Selected native stills can support that review; they are not an approval step. Do not build an overlay-image export and per-frame FFmpeg compositing loop for ordinary footage, crops, highlights or transitions. Final media assembly, unchanged-audio muxing and the loudness master pass below remain valid FFmpeg uses.
 
-Follow the `hyperframes` skill's `references/review.md`: run `npx hyperframes check --json` and resolve its craft warnings, review `snapshot --review` sheets, render with the HyperFrames CLI, then run `npx hyperframes audio <rendered file> --json` on the output and resolve what it reports. Measure the encoded file against `cue-synced-demo`'s target: -14 LUFS integrated within 1 LU, true peak at or below -1 dBTP. Only when it misses, master it as the `media-use` skill's `references/operations.md` "Publish loudness" describes and measure again.
+Follow the `hyperframes` skill's `references/review.md`: run `npx hyperframes check --json` and resolve its craft warnings, review `snapshot --review` sheets, render with the HyperFrames CLI, then run `npx hyperframes audio <rendered file> --json` on the output and resolve what it reports. Measure the encoded file against `cue-synced-demo`'s target: -14 LUFS integrated within 1 LU, true peak at or below -1 dBTP. Only when it misses, master it as the `media-use` skill's `references/operations.md` "Publish loudness" describes and measure again. A HyperFrames render measured about -20.5 LUFS, so expect to master. A two-pass loudnorm aimed at -1 dBTP measured -0.8 dBTP after AAC encoding. Aiming at -1.5 dBTP measured -1.1.
+
+Render in tiers. Check seams with the review strips, check a section with `npx hyperframes render --quality draft --start <s> --end <s>` and render the whole film at delivery quality once the sections hold. A full 158 second render took 4 min 24 s, of which frame capture was 3 min 18 s.
 
 Render each cut to a new versioned filename, such as `demo-v3.mp4`. Never render over a file a player or another process may hold open: on Windows, an open player locks the file and the final rename fails after every frame is encoded. Stream progress live and never pipe render output through truncation, which hides a stall until the command exits. Treat 120 seconds without advancement as a starting stall threshold. Record failures instead of silently retrying an entire film.
 

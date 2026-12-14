@@ -22,11 +22,15 @@ Never put production-origin disclaimers in the picture, narration or captions ("
 - **Pull request or diff:** `pr-video` for change discovery and story order.
 - **Authored film or hybrid:** the full flow below.
 
-Invoke `technical-demo-production` for the production notes and rendering support. On continuation, read the notes, carry settled decisions forward, and enter the earliest affected stage. Work in one production workspace with one integration owner. Overlap independent asset preparation, capture setup and scaffolding once their inputs are settled.
+Invoke `technical-demo-production` for the production notes, the phase budget and rendering support. On continuation, read the notes, carry settled decisions forward, and enter the earliest affected stage. Work in one production workspace with one integration owner. Overlap independent asset preparation, capture setup and scaffolding once their inputs are settled.
+
+Time goes to serial turns, not to rendering. Read each source once, write whole artifacts in one pass, batch independent tool calls and record each phase's measured time in the notes.
 
 ## 1. Discover
 
 Establish the audience, the problem, why it matters, the promised outcome and the required proof. Read the exact source ranges behind each claim and the contracts around them. Descriptions, README summaries and notes are indexes, not evidence. Use source to explain implementation and actual execution to prove behavior. Never substitute animation for required runtime evidence. For an instruction repository, its behavior is what an assistant produces with it: show a real run or recorded output.
+
+Pin the subject to one commit or build when discovery starts and record it in the notes. Capture and quote from that pin. When the subject moves during production, retake only the sections whose shown evidence changed, and only when the change is visible or alters a claim.
 
 Map the subject's problems and components internally, then select what this audience needs. Discovery breadth does not impose screen time. Quote commands, output, messages and code exactly as the evidence has them, in source order: a paraphrase or reflow is a changed claim.
 
@@ -53,6 +57,10 @@ For authored films and hybrids use the installer's pinned upstream `hyperframes`
 
 The picture proves, compares, exposes or traces. The voice supplies the reasoning and significance. Never paste narration into panels and read it. Storyboard before full narration: for each beat name the evidence object, its visible change, the decisive native-resolution region and the attention move into the next beat. A beat that adds neither an observation nor an inference goes. Keep one focal object; state what dims or leaves.
 
+Write the full script and the storyboard together, in one pass, as the beat spec `technical-demo-production` defines, from the brief and the evidence already read. Do not draft beat by beat with a fresh read between beats. Scenes are later built from the beat spec alone.
+
+Plan every seam between beats in the beat spec. Name its transition from the `hyperframes` skill's `references/motion.md` "Transitions with a cause" or a registry transition (`npx hyperframes catalog --tag transition --json`), and the on-screen object or action that causes it. Use 3 to 5 kinds in a film, with at most a third of the seams as hard cuts. A seam left unplanned becomes a hard cut, which is how jarring joins reach the render.
+
 Choose the surface for each observation:
 
 - Real capture for behavior, interactions and produced artifacts. Route browser and editor capture through `cue-synced-demo`.
@@ -69,6 +77,8 @@ Check every claim against its exact source passage; for comparisons, verify both
 
 Then go straight to production. There is no script, beat or still sign-off: the creative brief, or the decisions the user took in chat, settles the direction, and the user judges the playable film in Review and revise. Do not render preview stills or stop to ask for approval of the script.
 
+Post the outline card that `technical-demo-production` defines in chat as production starts, and keep working. It previews the structure and content without gating it. A reply that changes the structure is a revision of the affected beats, made before their scenes are built when it arrives in time. As soon as the first 30 seconds play with their narration, share a draft-quality render of them for the same purpose.
+
 ## 4. Produce
 
 The cohortex installer owns the toolchain (Python, Node.js, Playwright CLI and browser, HyperFrames, FFmpeg, diff2html, VS Code with Demo Time, vscode-playwright, Word or LibreOffice, Poppler). If a tool fails or is missing, report its exact error and direct the user to rerun the installer. Never replace real evidence with slides because setup failed.
@@ -77,11 +87,13 @@ Search the registry (`npx hyperframes catalog`) before writing a scene. When no 
 
 Make the complete playable timeline with the real soundtrack the first production target, in the route's existing preview. For runtime evidence use real capture through `cue-synced-demo`; after privacy and readiness checks the first authorized run is the take, and only affected sections are retaken. For synthetic speech invoke `tts-setup`; voice, provider, private-text transfer and cost are user decisions, and a recorded default voice or listening acceptance comes before full synthesis, as `tts-setup` defines. Measure the synthesized narration's words per second and record it with the voice preference, so later films can time their narration. Produce music, sound effects and the mix from the brief's audio decisions as `technical-demo-production` describes.
 
+Delegate only bounded production jobs to subagents, such as one capture journey, one scene built from its beat spec entry or a speech batch. Give each exactly its inputs, its output path and its check, not the conversation. Keep the script, the seam plan and integration in this session.
+
 ## 5. Review and revise
 
 Review the encoded file once, issue-driven: watch and listen through it, check joins, legibility, focus and narration-muted intelligibility, and scan for notifications and personal data. Fix blocking defects, recheck only what changed, and stop when no blocking defect remains.
 
-For feedback, name the claim, beat or visual it touches, revise the smallest sample that shows it, show that before a new full render, and recheck neighbouring transitions. Reuse unchanged evidence, script and audio. Render from originals after timing changes.
+For feedback, name the claim, beat or visual it touches, revise the smallest sample that shows it, show that before a new full render, and recheck neighbouring transitions. Reuse unchanged evidence, script and audio. Render from originals after timing changes. Check a revision with a draft render of its range and neighbouring seams (`render --quality draft --start <s> --end <s>`), and render the full film at delivery quality once, after the revisions settle.
 
 When creative feedback changes a wizard stage (story, visual direction, evidence, motion, audio or delivery), relaunch the wizard with the previous brief and only that stage open, every other stage settled from the brief. Change only the scenes that stage affects. A narrow fix skips the wizard.
 
