@@ -89,18 +89,13 @@ For writing-only work:
    the request or ticket specifies (attachments, Figma links, frame names
    cited in the code). Use what exists; when nothing turns up, build from the
    product's real styles without asking in chat.
-   Follow spec-template.md's opening and order in either shape: the product
-   context directly under the header, which survives every trim, including a
-   revision that shortens the page; then who saw what happen, the proposal,
-   the decision sought and the alternatives considered (with any real fork
-   and its recommended answer), each said once and all above the first
-   section heading. A change to visible behavior shows the screen today
-   beside the proposed screen, including each newly reachable state, and that
-   comparison also survives every trim. The page ends at acceptance and the
-   discussion, with no closing line. State each fact once, name everything in
+   Follow spec-template.md's opening, content roles and state comparisons in
+   either shape, preserving required context and comparisons through trims.
+   The page ends at acceptance and discussion, with no closing line.
+   State each fact once, name everything in
    descriptive words (never codes such as R1 or AC-3, including in ids and
    anchors) and define each internal term where it first appears.
-   Each selected rule keeps its observable behavior and acceptance. Use
+   Each selected rule keeps its observable behavior and verification. Use
    examples to unpack interacting rules, not to replace them. Do not drop a
    requirement of the selected outcome to reduce length, and do not add one
    to look complete.
