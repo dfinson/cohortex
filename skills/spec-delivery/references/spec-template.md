@@ -23,20 +23,21 @@ requested), selected implementation contract,
 optional experiments and policy choices distinct. A request for comprehensive
 understanding does not select every discovered opportunity for delivery.
 The main reading path must make the referent of "implement it" unmistakable.
-Open every specification, in either shape, with a product context directly
-under the title, before any cause, code or mechanism: two to four
-plain sentences saying what the product is, who uses it, what this change
-means for them and why it matters to the business. Write it for this change
-in the product's own words, without code identifiers or a product tour. It is
-never cut as background and survives every trim, including a revision that
-shortens the page, and nothing after it restates it. A change to visible
-behavior also shows the screen as it is today beside the proposed screen,
-true to form, including each state the change makes newly reachable. That
-comparison survives every trim too, in either shape. Then, top down in plain
-sentences that name who acts and use everyday words, state who saw what
-happen, the proposal, the decision sought and the alternatives considered,
-with any real fork and its recommended answer, in the opening, above the first
-section heading. The page does not repeat them in a closing line. Define each
+Open every specification with one compact orientation under the title:
+what the product does for the affected people, what fails or is missing today,
+the proposed change and why it matters, and what the reader is asked to
+approve. Combine these functions rather than writing separate context,
+problem, outcome, proposal and scope summaries. Supply the product background
+this audience needs, not a product tour or a fixed sentence count. This
+orientation survives every trim. Name a material exclusion or real fork here
+when it changes the approval boundary. Explain alternatives beside the choice
+they justify, not in another opening inventory.
+A change to visible behavior also shows the screen today beside the proposed
+screen, true to form. Account for every newly reachable state. Stages sharing
+an interaction pattern can reuse one representative view with their distinct
+content, actions and outcomes visible beside it. Give materially different
+states their own views. Preserve this comparison in either shape.
+The page does not repeat the opening in a closing line. Define each
 internal term where it first appears, or replace it with what the user sees. Name
 revisions by number; a hash never appears in visible text. Name commands,
 agents, files and settings in words: visible text carries no inline code,
@@ -153,12 +154,15 @@ design-writing's HTML specification guidance maps to that shape. Prose
 connects and explains them. A list of one-line rules carries a small change's
 cases without one.
 
-Describe the selected mechanism under How. Present distinct necessary tasks as
-labeled steps, cards or short blocks within it. Give one its own h2 only when
-it is a reader question worth jumping to, never one heading per research
-topic. Names describe behavior, such as "Preserve zero-valued
-report amounts", not lane codes or slogans. Explain actual relationships.
-Explain the experience and reasoning at guide level. Add reference-level
+Explain experience and reasoning at guide level. The opening orients,
+Experience owns behavior, How adds mechanisms and tradeoffs, and Acceptance
+identifies evidence. Merge or omit sections with no distinct job. Give each
+rule one canonical home, retaining only enough context for a standalone check.
+
+Under How, explain relationships, not a fresh problem/proposal/rationale
+for each task. Use an h2 only for a reader question worth jumping to,
+not each research topic. Name behavior, such as "Preserve zero-valued report
+amounts", not lane codes or slogans. Add reference-level
 detail only for a public contract the reader approves, such as a signature,
 compatibility rule or schema that consumers outside the change rely on, and
 keep it precise. A failure condition stays a product-level rule. Connect that
@@ -177,7 +181,7 @@ dependency stays unknown rather than being invented.
 
 ### Small-change shape
 
-After the product context, each rule is one short sentence. A small change
+After the opening, each rule is one short sentence. A small change
 has no table of contents: leave the right-hand list off as every
 specification does (no `toc: true`), and also hide the left sidebar
 (`sidebar: { hide: true }` in the page's front matter). Its only figures are,
@@ -195,17 +199,17 @@ decision section.
 <Only the template's Share control sits above the context: no status,
 revision, owner or review-round line.>
 
-<Product context, with no heading of its own: two to four sentences on the
-product, its users, what this change means for them and the business
-reason.>
+<One compact orientation, with no heading of its own: the needed product
+context, today's problem, the proposed change, why it matters and the
+approval sought. No separate summary.>
 
 ## The change
 
-For a bug: what the user sees, where, how to reproduce it, and the product
-rule it breaks (not a code location). For a small feature: what the user
-cannot do today and will be able to do. Then the expected behavior. For a
-visible change, show the screen today beside the proposed screen, including
-each state the change makes newly reachable.
+For a visible change, show the screen today beside the proposed screen and
+every newly reachable state, using shared views where the pattern repeats.
+Add only reproduction or experience detail the opening and screens do not
+already establish. Omit this heading when the opening carries the whole
+change and no comparison is needed.
 
 ## Rules
 
@@ -235,34 +239,27 @@ opening already states the decision and any real fork.>
 <Only the template's Share control sits above the context: no status,
 revision, owner or review-round line.>
 
-<Product context, with no heading of its own: two to four sentences on the
-product, its users, what this change means for them and the business reason.>
+<One compact orientation, with no heading of its own: the needed product
+context, today's problem, the proposed change, why it matters and the
+approval sought. Name a material exclusion or real fork when it changes that
+approval. No separate outcome, moves or scope inventory.>
 
-<Opening, with no heading of its own, in plain sentences that name who acts:
-the problem, the proposal and the decision sought, then a compact in-scope
-and out-of-scope pair with the reason for each material exclusion. This is
-the only overview. Nothing below repeats it.>
+## Experience
 
-## Why
+Use a descriptive heading for the reader's question. Show the changed
+experience, with today's screen beside the proposed one and every newly
+reachable state accounted for. Reuse a shared frame or journey for repeated
+stage layouts, keeping their distinct content, actions and outcomes visible.
+Give a state its own view when it exposes an action, consequence or failure
+that the shared view cannot explain.
 
-Build on the product context without restating it. Describe the concrete
-current situation, the specific users or cases that encounter it, its
-consequence, and why changing it now matters. Identify the observed problem
-separately from broader optimization opportunities. Ticket links can support
-this explanation but cannot replace it.
-
-## What
-
-Show the intended experience and scope as a screen journey or simulated
-terminal the reader steps through, with each changed screen today beside its
-proposed version. Add a scenario switcher only when several
-interacting cases change the outcome and one-line rules cannot carry them.
-State what changes and the preserved behavior a reviewer needs in order to
-trust it, retaining exact business values and constraints. Do not enumerate
-unchanged cases nobody would expect to change. When the change makes a state
-newly reachable, show what the user sees there. State the bounded
-implementation being recommended and why it
-is sufficient. Distinguish observed failures from proposals.
+Keep the behavioral contract here, organized around the user's flow or
+meaningful groups of rules. State each independently assessable rule once,
+with its trigger and outcome. Keep exact business values, constraints and
+preserved behavior the reviewer could reasonably fear this change breaks.
+Let screens carry visible layout and interaction, with text supplying rules
+they cannot establish. Do not narrate controls already visible.
+Distinguish observed failures from proposals.
 
 ## Decisions
 
@@ -272,8 +269,8 @@ and selecting it shows its concrete consequence in the shared frame. Explain
 the supported recommendation, alternatives that matter, and what depends on
 the answer.
 Keep recommendations distinct from agreements.
-A choice settled by its recommended default is a rule in What or How, not a
-decision. Omit this section when there is no real fork.
+A settled choice belongs with its behavior or design rationale, not in a
+"settled decisions" inventory. Omit this section when there is no real fork.
 
 ## How
 
@@ -286,18 +283,15 @@ Reuse current functionality before introducing new abstractions or services.
 One coherent change normally stays in one reviewable patch. Describe a delivery
 split only when its independent outcome, risk or dependency justifies it.
 
-For each selected mechanism or necessary task, as a labeled step or card:
-start with current behavior, the concrete proposed change, why it addresses the
-problem and what the user will experience. State settled choices as rules and
-keep only a real fork conditional on its decision.
-State what it changes and preserves, which genuine prerequisites or decisions
-it depends on, and its independently verifiable completion conditions, in
-product terms rather than files, functions or fields.
+Keep only rationale, genuine prerequisites, constraints and failure guarantees
+not already specified in Experience. Explain settled consequential choices
+where they belong. Do not repeat the user journey, scope, unchanged behavior
+or completion conditions for each component.
 
-Where a task changes a public contract, add that contract in the same block:
+Where the change affects a public contract, add that contract in the same block:
 the interface, exact rules and failure behavior, through the preceding
 examples. State one independently assessable behavior at a time, with its
-trigger and outcome, as a visible one-sentence requirement. Use a switcher or
+trigger and outcome, without duplicating Experience rules. Use a switcher or
 playground only for interacting cases that one-line rules cannot carry.
 Preserve existing scenarios and constraints when revising. This is a precise
 behavioral contract, not a command list, file walkthrough or implementation
@@ -305,12 +299,15 @@ recipe.
 
 ## Acceptance
 
-Acceptance is the acceptance criteria as verifiable outcomes, followed by a
-**Risky paths** list: each item a predicted defect and the path, from the
-real entry point to an observable result, that would expose it. Show no
-status line; delivery and review choose and run journeys from the risky
-paths under acceptance-journeys and record results in their reports. Do not
-repeat the page's rules as acceptance cards or codes. Keep planned checks
+Use decisive observable checks against the contract above, not a second
+requirements catalogue. A check names what evidence establishes success and
+may cover related rules while keeping distinct pass conditions explicit.
+Follow with **Risky paths** for failures that need a real flow to expose them:
+name the predicted defect, real entry point and observable result, not a
+click-by-click script or a compound inventory of every edge case. Preserve
+exact boundaries and meaningful failure distinctions.
+Show no status line. Delivery and review expand these into journeys under
+acceptance-journeys and record results in their reports. Keep planned checks
 distinct from results, and do not let acceptance silently require a new
 coordination, metrics or evidence framework outside the selected change.
 
@@ -344,8 +341,9 @@ understand and judge, nor leave a requirement, constraint or acceptance
 condition of the selected outcome unstated. Repeating a stated fact does not
 aid understanding. Investigation evidence, implementation detail, edge cases
 no reviewer would fear, a list of unaffected cases, an unrequested catalogue
-and a recap usually fail it. The product context always passes: without it a
-reader outside the code cannot judge why the change matters. For a visible
+and a recap usually fail it. Needed product context passes, not every
+background sentence: the reader must be able to judge why the change matters.
+For a visible
 change, the screens today and proposed always pass too: without them the
 reader cannot see what changes. There is no word
 limit in either direction: a large multi-component change keeps every block
