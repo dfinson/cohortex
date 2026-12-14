@@ -59,12 +59,29 @@ function readJsonFile(path, label) {
   }
 }
 
+const COLOR = /^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab)\([0-9.,%\s/+-]+\))$/;
+const FONT = /^[A-Za-z0-9 ,'"-]{1,120}$/;
+const COLOR_TOKENS = ["bg", "fg", "accent", "accentOn", "surface", "border", "muted"];
+
+// The colors and fonts research read from the subject's own sources, drawn as a specimen. Null without a background and text color.
+function identitySpecimen(preference) {
+  const raw = isObject(preference.tokens) ? preference.tokens : {};
+  const tokens = {};
+  for (const key of COLOR_TOKENS) if (typeof raw[key] === "string" && COLOR.test(raw[key].trim())) tokens[key] = raw[key].trim();
+  for (const key of ["fontDisplay", "fontBody", "fontMono"]) if (typeof raw[key] === "string" && FONT.test(raw[key].trim())) tokens[key] = raw[key].trim();
+  if (typeof raw.radius === "string" && /^[0-9.]{1,5}(px|rem|em)$/.test(raw.radius.trim())) tokens.radius = raw.radius.trim();
+  if (!tokens.bg || !tokens.fg) return null;
+  const listed = (Array.isArray(preference.swatches) ? preference.swatches : []).filter((c) => typeof c === "string" && COLOR.test(c.trim())).map((c) => c.trim());
+  const swatches = (listed.length ? listed : COLOR_TOKENS.map((key) => tokens[key]).filter(Boolean)).slice(0, 8);
+  return { type: "specimen", tokens, swatches };
+}
+
 // The option offered when research found identity material in the subject's own sources. Never preselected.
 export function identityOption(preference) {
   return {
     id: "cohortex:option/identity-derived", source: "cohortex", kind: "option", field: "identity", name: "Derived from the subject",
     description: `Use the identity found in the subject's own sources: ${preference.value}`, category: "Identity", tags: ["identity"],
-    stages: ["visual"], license: "Apache-2.0", use: "apply-palette-type", reference: null, example: null, conflicts: [],
+    stages: ["visual"], license: "Apache-2.0", use: "apply-palette-type", reference: null, example: identitySpecimen(preference), conflicts: [],
     derivedFrom: preference.from ?? null,
   };
 }
@@ -126,11 +143,12 @@ export function validateLaunch(launch, itemsById) {
       if (!item) throw new Error(`Unknown option for ${stage}: ${JSON.stringify(option?.id)}`);
       if (!item.stages?.includes(stage)) throw new Error(`${option.id} does not belong to ${stage}.`);
       // A shortlisted direction must be seen, not only described; options without a preview stay in the library browser.
-      if (!item.field && !item.example) throw new Error(`${option.id} has no preview, so it cannot be shortlisted for ${stage}.`);
+      if (!item.example && !(item.field && FIELD_STAGES.includes(stage))) throw new Error(`${option.id} has no preview, so it cannot be shortlisted for ${stage}.`);
       if (options.some((seen) => seen.id === item.id)) continue;
       options.push({ id: item.id, reason: text(option.reason, 300) ?? "", recommended: option.recommended === true });
     }
-    if (stage === "visual" && identity && !options.some((option) => option.id === "cohortex:option/identity-derived")) {
+    // Offered only when its specimen can be drawn from the subject's own colors and fonts.
+    if (stage === "visual" && identity && itemsById.get("cohortex:option/identity-derived")?.example && !options.some((option) => option.id === "cohortex:option/identity-derived")) {
       options.push({ id: "cohortex:option/identity-derived", reason: `Found in the subject: ${identity.value}`, recommended: false });
     }
     normalized.stages[stage] = { status: "open", options };

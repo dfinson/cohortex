@@ -42,7 +42,8 @@ Write `<film>.launch.json` in the film's workspace:
     "objectives": ["..."], "evidence": ["..."], "constraints": ["..."],
     "preferences": [
       { "stage": "audio", "field": "voice", "value": "...", "source": "remembered", "from": "..." },
-      { "stage": "visual", "field": "identity", "value": "...", "source": "subject", "from": "..." },
+      { "stage": "visual", "field": "identity", "value": "...", "source": "subject", "from": "...",
+        "tokens": { "bg": "#...", "fg": "#...", "accent": "#...", "fontDisplay": "...", "fontBody": "..." } },
       { "stage": "audio", "field": "music", "source": "unavailable" }
     ],
     "paces": [{ "voice": "...", "wordsPerSecond": "<measured>", "from": "..." }],
@@ -64,7 +65,14 @@ Write `<film>.launch.json` in the film's workspace:
   `unavailable`. Record `unavailable` when the store could not be read; the
   wizard says so and leaves that choice open. Never substitute a default.
 - A `subject` identity preference adds a "Derived from the subject" option to
-  Visual direction. It is offered, never preselected. A settled stage's
+  Visual direction, previewed as a specimen drawn from its `tokens`: the
+  colors (`bg`, `fg`, `accent`, `accentOn`, `surface`, `border`, `muted`) and
+  fonts (`fontDisplay`, `fontBody`, `fontMono`) read from the subject's own
+  sources, plus optional `radius` and `swatches`. Colors are hex, `rgb()`,
+  `hsl()`, `oklch()` or `oklab()` values copied from those sources, never
+  guessed. Without at least `bg` and `fg` there is nothing to show, so the
+  option is not offered. It is offered,
+  never preselected. A settled stage's
   `source` is `remembered` or `request`; a launch that settles a stage from
   something found in the subject is refused.
 - A choice stage takes every genuinely different option the agent suggests,

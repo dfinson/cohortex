@@ -148,7 +148,8 @@ test("a launch offers every option the agent suggests, each from that stage, and
   assert.throws(() => validateLaunch(launchFor({ stages: { story: { options: [{ id: "openmotion:component/wipe-left" }] } } }), items), /does not belong to story/);
   assert.throws(() => validateLaunch(launchFor({ stages: { story: { options: [{ id: "openmotion:skill/closed-skill" }] } } }), items), /Unknown option/);
 
-  const identity = { stage: "visual", field: "identity", value: "navy and Inter from the app header", source: "subject", from: "app/header.css" };
+  const identity = { stage: "visual", field: "identity", value: "navy and Inter from the app header", source: "subject", from: "app/header.css",
+    tokens: { bg: "#0b1f3a", fg: "#ffffff", accent: "#3b82f6", fontBody: "Inter" } };
   const unavailable = { stage: "audio", field: "voice", source: "unavailable", from: "memory store unreachable" };
   const remembered = { stage: "audio", field: "narration", value: "Steady explainer", source: "remembered", from: "project notes" };
   const withIdentity = new Map(items).set("cohortex:option/identity-derived", identityOption(identity));
