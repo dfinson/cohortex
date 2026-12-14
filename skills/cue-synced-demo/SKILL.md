@@ -5,7 +5,7 @@ description: 'Record real browser or editor events and assemble approved per-lin
 
 # Cue-Synced Demo
 
-Use approved story and evidence from the director and narration from `reasoning-first-narration`. Synthetic speech setup and voice acceptance belong to `tts-setup`. This skill owns event-bound footage and narration timing. It supplies practice, not a recorder or assembler: build on the capture specialists below, and write glue code only for a step they cannot express, never in this skill or the cohortex repository.
+Use the settled story and evidence from the director and narration from `reasoning-first-narration`. Synthetic speech setup and voice acceptance belong to `tts-setup`. This skill owns event-bound footage and narration timing. It supplies practice, not a recorder or assembler: build on the capture specialists below, and write glue code only for a step they cannot express, never in this skill or the cohortex repository.
 
 ## Capture specialists
 

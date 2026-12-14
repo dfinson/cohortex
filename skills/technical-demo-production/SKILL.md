@@ -5,17 +5,17 @@ description: 'Production support for the Technical Demo agent: production notes,
 
 # Technical Demo Production
 
-The director owns the story, treatment, approvals and delivery. This skill supplies execution support, not another workflow or review owner. Use the upstream tools directly, with task-specific commands or ad hoc production code in the authorized external workspace. Read [the Remotion route](references/remotion.md) only when the user explicitly selects Remotion.
+The director owns the story, treatment, user decisions and delivery. This skill supplies execution support, not another workflow or review owner. Use the upstream tools directly, with task-specific commands or ad hoc production code in the authorized external workspace. Read [the Remotion route](references/remotion.md) only when the user explicitly selects Remotion.
 
 ## Keep production notes
 
-Keep one short production note beside the shot list, not a competing brief or tracker: the creative brief's decisions with their sources and references when the [creative direction wizard](references/creative-wizard.md) ran, the accepted decisions and the user's approval words, source locators and revisions, selected voice and settings, libraries with their versions and licenses, measured asset durations, working commands, and the final artifact path. Retrieve it at continuation instead of rediscovering. Reopen a decision only when its inputs change or evidence disproves it, and resume at the affected stage. Accepted decisions survive later edits.
+Keep one short production note beside the shot list, not a competing brief or tracker: the creative brief's decisions with their sources and references when the [creative direction wizard](references/creative-wizard.md) ran, the accepted decisions and the user's own words for each, source locators and revisions, selected voice and settings, libraries with their versions and licenses, measured asset durations, working commands, and the final artifact path. Retrieve it at continuation instead of rediscovering. Reopen a decision only when its inputs change or evidence disproves it, and resume at the affected stage. Accepted decisions survive later edits.
 
 ## Compose before coding
 
 On the HyperFrames route, take the look from the director's `look.md` and the brief's chosen items (`catalog.mjs reference <id>` for each), search the registry (`npx hyperframes catalog`) before writing a scene, then follow the `hyperframes` skill's composition contract. When no registry block or runtime adapter provides the behavior, read [the library reference](references/libraries.md) and use a listed library at its pinned revision, with its license and notices, in the production workspace. Write a new block only when the approved visual behavior is still missing, and check every library shot with that reference's frame-equality check before accepting it.
 
-Reuse the approved stills' source as the starting point for the matching scenes. A simulated terminal or chat is illustration, not proof of execution.
+A simulated terminal or chat is illustration, not proof of execution.
 
 ## Make the soundtrack
 
@@ -23,13 +23,13 @@ Follow the brief's audio decisions. Use the installed `media-use` skill for musi
 
 ## Overlap only independent work
 
-After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Approved synthesis can overlap independent capture preparation. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the approved inputs and complete timeline.
+After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Synthesis with an accepted voice can overlap independent capture preparation. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
 
-Use separate output locations and browser sessions for independent operations. Avoid simultaneous writers to a composition or shared capture session. Budget CPU, memory and browser workers across the host. A synchronous tool need not block unrelated preparation, but parallelism does not waive approvals or justify more directors.
+Use separate output locations and browser sessions for independent operations. Avoid simultaneous writers to a composition or shared capture session. Budget CPU, memory and browser workers across the host. A synchronous tool need not block unrelated preparation, but parallelism does not waive the user's voice and cost decisions or justify more directors.
 
 ## Render and verify
 
-After the director's script-and-still approval, build one complete previewable composition containing the recorded media, authored scenes and actual soundtrack. Use HyperFrames preview or Studio for moving review before encoding. Later selected native stills support that review without adding another exhaustive approval phase. Do not build an overlay-image export and per-frame FFmpeg compositing loop for ordinary footage, crops, highlights or transitions. Final media assembly, unchanged-audio muxing and the loudness master pass below remain valid FFmpeg uses.
+Once the director's script and storyboard pass their checks, build one complete previewable composition containing the recorded media, authored scenes and actual soundtrack. Use HyperFrames preview or Studio for moving review before encoding. Selected native stills can support that review; they are not an approval step. Do not build an overlay-image export and per-frame FFmpeg compositing loop for ordinary footage, crops, highlights or transitions. Final media assembly, unchanged-audio muxing and the loudness master pass below remain valid FFmpeg uses.
 
 Follow the `hyperframes` skill's `references/review.md`: run `npx hyperframes check --json` and resolve its craft warnings, review `snapshot --review` sheets, render with the HyperFrames CLI, then run `npx hyperframes audio <rendered file> --json` on the output and resolve what it reports. Measure the encoded file against `cue-synced-demo`'s target: -14 LUFS integrated within 1 LU, true peak at or below -1 dBTP. Only when it misses, master it as the `media-use` skill's `references/operations.md` "Publish loudness" describes and measure again.
 

@@ -16,13 +16,13 @@ Never put production-origin disclaimers in the picture, narration or captions ("
 ## Pick the lightest path that fits
 
 - **Text-only request:** write words meant to be spoken for the requested length, opening on the specific result the evidence shows. Quote messages and output exactly. Claim only what the evidence shows, including causes and intent. No production.
-- **Template repeat or "just make it":** reuse the prior notes, look, voice and composition. Skip approval when there are no new claims or treatment.
+- **Template repeat or "just make it":** reuse the prior notes, look, voice and composition.
 - **Narrow revision:** change the smallest affected part (see Review and revise).
 - **Plain recording of a real app:** `cue-synced-demo` directly.
 - **Pull request or diff:** `pr-video` for change discovery and story order.
 - **Authored film or hybrid:** the full flow below.
 
-Invoke `technical-demo-production` for the production notes and rendering support. On continuation, read the notes, carry settled decisions and valid approvals forward, and enter the earliest affected stage. Work in one production workspace with one integration owner. Overlap independent asset preparation, capture setup and scaffolding once their inputs are settled.
+Invoke `technical-demo-production` for the production notes and rendering support. On continuation, read the notes, carry settled decisions forward, and enter the earliest affected stage. Work in one production workspace with one integration owner. Overlap independent asset preparation, capture setup and scaffolding once their inputs are settled.
 
 ## 1. Discover
 
@@ -63,13 +63,11 @@ Choose the surface for each observation:
 
 Carry a recognizable evidence object and its spatial anchors through a sequence instead of removing and reintroducing it. When captured text is too small, present a readable verbatim excerpt tied to its visible source region. Give every hold a specific thing to read or watch. For current versus proposed UI, follow `technical-illustration`'s comparison guidance.
 
-## 3. Approve
+## 3. Check
 
 Check every claim against its exact source passage; for comparisons, verify both inputs and both outcomes. Run `reasoning-first-narration` on the full script, including the first-listen check against the planned screen sequence. Budget the spoken script near the middle of any requested word range.
 
-Render 2 or 3 representative content stills with `technical-illustration` (real concept, type, layout and evidence density, not a title card) and inspect them. When the look is still open, make them distinct treatments of the same consequential moment. Do not synthesize narration, build the timeline or render video for this.
-
-Ask for approval in one chat message: the governing claim and treatment in a few sentences, the beat list, the full spoken script, and the stills beside the beats they show. Only clear user approval counts; feedback, questions, coordinator or autopilot permission do not. A material change later re-asks only the affected part. Continue independent preparation while waiting. Production permission is not voice approval.
+Then go straight to production. There is no script, beat or still sign-off: the creative brief, or the decisions the user took in chat, settles the direction, and the user judges the playable film in Review and revise. Do not render preview stills or stop to ask for approval of the script.
 
 ## 4. Produce
 
@@ -85,10 +83,10 @@ Review the encoded file once, issue-driven: watch and listen through it, check j
 
 For feedback, name the claim, beat or visual it touches, revise the smallest sample that shows it, show that before a new full render, and recheck neighbouring transitions. Reuse unchanged evidence, script and audio. Render from originals after timing changes.
 
-When creative feedback changes a wizard stage (story, visual direction, evidence, motion, audio or delivery), relaunch the wizard with the previous brief and only that stage open, every other stage settled from the brief. Change only the scenes that stage affects, and take a material change back through approval for the affected part only. A narrow fix skips the wizard.
+When creative feedback changes a wizard stage (story, visual direction, evidence, motion, audio or delivery), relaunch the wizard with the previous brief and only that stage open, every other stage settled from the brief. Change only the scenes that stage affects. A narrow fix skips the wizard.
 
 ## 6. Deliver
 
-Provide the reviewed video, the approved script and the notes path. A film counts as accepted only after a person watches and listens to the exact final file; present it as a request for that review, without negative qualifiers. Rendering success and mechanical checks are not acceptance. PR videos need the same watch; `pr-video` then governs attaching.
+Provide the reviewed video, the final script and the notes path. A film counts as accepted only after a person watches and listens to the exact final file; present it as a request for that review, without negative qualifiers. Rendering success and mechanical checks are not acceptance. PR videos need the same watch; `pr-video` then governs attaching.
 
 Keep secrets, private data, unrelated windows, account details and notifications out of recordings and service requests. Capture the intended viewport at native size; never upscale. Stop on failed required evidence and obtain approval before material scope or quality compromises.

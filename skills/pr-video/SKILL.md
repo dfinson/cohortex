@@ -5,7 +5,7 @@ description: 'Turn a pull request or diff into a short narrated video that expla
 
 # PR Video
 
-A PR video explains a change to someone who has not read it. Review findings and verdicts belong to review tools such as The Nitcracker; this video builds understanding. The `technical-demo` agent owns audience, story, approval and acceptance when installed. The pinned `hyperframes` skill's `references/film.md` ("From a pull request") owns author credit, versions, length, hunk sizing, the code registry blocks and diff paging; do not restate them here.
+A PR video explains a change to someone who has not read it. Review findings and verdicts belong to review tools such as The Nitcracker; this video builds understanding. The `technical-demo` agent owns audience, story and acceptance when installed. The pinned `hyperframes` skill's `references/film.md` ("From a pull request") owns author credit, versions, length, hunk sizing, the code registry blocks and diff paging; do not restate them here.
 
 ## Read the change
 
