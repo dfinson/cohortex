@@ -31,7 +31,12 @@ const SOURCE_WORDS: Record<string, string> = {
 
 const SUPPLIED_TRACK = "cohortex:option/music-supplied";
 const trackSrc = (path: string) => `/api/track?path=${encodeURIComponent(path)}`;
-const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+// An uploaded track is stored in the launch's .tracks folder with a content hash added to its name; show the name the user chose.
+const fileName = (path: string) => {
+  const parts = path.split(/[\\/]/);
+  const name = parts.pop() ?? path;
+  return parts.pop()?.endsWith(".tracks") ? name.replace(/-[0-9a-f]{12}(\.[^.]+)$/, "$1") : name;
+};
 
 // What each kind of library entry is, for people who have not met OpenMotion's or HyperFrames' terms before.
 const KIND_TIPS: Record<string, string> = {
@@ -376,8 +381,9 @@ function sourceLine(stage: Stage, s: StageState, fields: Session["fields"]): str
 
 function formatSeconds(seconds?: number) {
   if (seconds === undefined) return "unknown length";
-  const m = Math.floor(seconds / 60);
-  const s = Math.round(seconds % 60);
+  const total = Math.round(seconds);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 

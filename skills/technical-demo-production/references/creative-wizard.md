@@ -98,7 +98,7 @@ Write `<film>.launch.json` in the film's workspace:
   length.
 - Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
 - Music offers no music, an original track from Suno, a track the user
-  supplies and Other in the user's words. Choosing Suno decides the source
+  supplies and Write my own. Choosing Suno decides the source
   only: its prompt is written later, from the timed cut (see below). If the
   user already has a Suno track, they can add it there, but they do not have
   to. `tracks` are the absolute paths of audio files the user already gave;
