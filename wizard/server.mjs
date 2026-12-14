@@ -411,11 +411,17 @@ function collectIds(decision, out) {
   for (const value of Object.values(decision)) if (isObject(value) && typeof value.id === "string") out.push(value.id);
 }
 
+let fieldLabels = null;
+function fieldLabel(stage, key) {
+  fieldLabels ??= loadClassification().fields;
+  return fieldLabels[stage]?.find((field) => field.name === key)?.label ?? key;
+}
+
 function describeDecision(decision, nameOf, stage) {
   if (!decision) return "";
   if (FIELD_STAGES.includes(stage) && !decision.source) {
     const parts = Object.entries(decision).filter(([key, value]) => key !== "custom" && isObject(value))
-      .map(([key, value]) => `${key}: ${value.value ?? nameOf(value.id)}`);
+      .map(([key, value]) => `${fieldLabel(stage, key)}: ${value.value ?? nameOf(value.id)}`);
     return [decision.custom, parts.join("; ")].filter(Boolean).join(". ");
   }
   const names = (decision.choices ?? []).map((choice) => nameOf(choice.id));
@@ -427,7 +433,7 @@ function sourceLine(decision, stage) {
   const bySource = new Map();
   for (const [key, value] of Object.entries(decision)) {
     if (!isObject(value)) continue;
-    bySource.set(value.source, [...(bySource.get(value.source) ?? []), key]);
+    bySource.set(value.source, [...(bySource.get(value.source) ?? []), fieldLabel(stage, key)]);
   }
   return [...bySource].map(([source, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[source] ?? source).toLowerCase()}`).join("; ");
 }

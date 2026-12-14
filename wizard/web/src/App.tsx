@@ -381,7 +381,8 @@ function sourceLine(stage: Stage, s: StageState, fields: Session["fields"]): str
 
 function formatSeconds(seconds?: number) {
   if (seconds === undefined) return "unknown length";
-  const total = Math.round(seconds);
+  // Floor like the browser's audio player, so the card and player show the same length.
+  const total = Math.floor(seconds);
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
