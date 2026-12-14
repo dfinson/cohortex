@@ -34,7 +34,9 @@ type Example =
   | { type: "still"; path: string }
   | { type: "palette"; style: Record<string, string>; palette: string[] }
   | { type: "swatches"; swatches: string[] }
-  | { type: "script"; text: string };
+  | { type: "script"; text: string }
+  | { type: "audio"; path: string; text?: string; license: string; source: string }
+  | { type: "note"; text: string };
 type Item = {
   id: string; kind: string; source?: string; name: string; description?: string; category?: string; tags?: string[]; stages?: string[];
   field?: string; needsText?: boolean; needsTrack?: boolean; license?: string; use?: string; version?: string; example?: Example | null;
@@ -138,7 +140,7 @@ function ExampleView({ item, stage, assets }: { item: Item; stage: Stage; assets
   if (ex.type === "demo") {
     const stillFirst = (stage === "visual" || stage === "story") && ex.still;
     if (stillFirst) return <img src={`${assets}lib/${ex.still}`} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
-    const src = item.kind === "technique" ? `${assets}${ex.path}` : `${assets}lib/${ex.path}`;
+    const src = item.kind === "technique" || ex.path.startsWith("examples/") ? `${assets}${ex.path}` : `${assets}lib/${ex.path}`;
     return <DemoFrame src={src} title={item.name} />;
   }
   if (ex.type === "still") return <img src={`${assets}lib/${ex.path}`} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
@@ -152,15 +154,15 @@ function ExampleView({ item, stage, assets }: { item: Item; stage: Stage; assets
         </div>
         <div className="flex items-end justify-between gap-2">
           <span className="rounded px-2 py-1 text-xs font-medium" style={{ background: s.primary, color: s.onPrimary, borderRadius: s.radius }}>Action</span>
-          <span className="flex gap-1">{(ex.palette ?? []).slice(0, 6).map((c) => <span key={c} className="size-4 rounded-sm border border-black/20" style={{ background: c }} />)}</span>
+          <span className="flex flex-wrap justify-end gap-1">{(ex.palette ?? []).map((c, i) => <span key={`${c}-${i}`} className="size-4 rounded-sm border border-black/20" style={{ background: c }} />)}</span>
         </div>
       </div>
     );
   }
   if (ex.type === "swatches") {
     return (
-      <div className="grid aspect-video w-full" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(ex.swatches.length, 8))}, 1fr)` }}>
-        {ex.swatches.slice(0, 8).map((c, i) => <span key={`${c}-${i}`} style={{ background: c }} />)}
+      <div className="flex aspect-video w-full flex-wrap">
+        {ex.swatches.map((c, i) => <span key={`${c}-${i}`} className="min-h-8 min-w-12 flex-1" style={{ background: c }} />)}
       </div>
     );
   }
@@ -172,6 +174,24 @@ function ExampleView({ item, stage, assets }: { item: Item; stage: Stage; assets
         ))}
       </ol>
     );
+  }
+  if (ex.type === "audio") {
+    return (
+      <div className="flex w-full flex-col gap-2 bg-secondary/60 p-3 text-sm">
+        {ex.text && (
+          <ol className="flex flex-col gap-1">
+            {ex.text.split("|").map((beat, i) => (
+              <li key={i} className="flex gap-2"><span className="tabular-nums text-muted-foreground">{i + 1}</span><span>{beat.trim()}</span></li>
+            ))}
+          </ol>
+        )}
+        <audio controls preload="none" src={`${assets}${ex.path}`} aria-label={`${item.name} sample`} className="w-full" />
+        <p className="text-xs text-muted-foreground">{ex.license}. {ex.source}.</p>
+      </div>
+    );
+  }
+  if (ex.type === "note") {
+    return <p className="w-full bg-secondary/60 p-3 text-sm text-muted-foreground">{ex.text}</p>;
   }
   return null;
 }
@@ -319,7 +339,7 @@ function sourceLine(stage: Stage, s: StageState, fields: Session["fields"]): str
   for (const f of fields[stage as "audio" | "delivery"] ?? []) {
     const v = s.fields?.[f.name];
     if (!filled(v)) continue;
-    bySource.set(v!.source, [...(bySource.get(v!.source) ?? []), f.label.toLowerCase()]);
+    bySource.set(v!.source, [...(bySource.get(v!.source) ?? []), f.label]);
   }
   const line = [...bySource].map(([src, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[src] ?? src).toLowerCase()}`).join("; ");
   return s.custom ? [line, "with your words"].filter(Boolean).join("; ") : line;
@@ -642,6 +662,12 @@ function StageView(props: StageProps) {
         ) : null}
         {unavailable && !FIELD_STAGES.includes(stage) ? <UnavailableNote /> : null}
       </div>
+      {launch.status === "settled" && launch.value ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3" data-earlier>
+          <p className="min-w-0 flex-1"><span className="text-muted-foreground">Earlier ({(SOURCE_WORDS[launch.source ?? "request"] ?? launch.source ?? "").toLowerCase()}): </span>{launch.value}</p>
+          <Button variant="outline" size="sm" onClick={() => onChange({ settled: true, source: launch.source ?? "request", value: launch.value ?? "" })}><Check />Keep it</Button>
+        </div>
+      ) : null}
       {FIELD_STAGES.includes(stage) ? <FieldStage {...props} /> : <ChoiceStage {...props} />}
       <CustomDirection stage={stage} value={value} onChange={onChange} />
       {footer}
@@ -738,6 +764,14 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
   );
 }
 
+// Items that clash with an earlier pick are hidden, so they leave the count too and are named separately.
+function libraryCount(results: { total: number; items: Item[] }, fits: (item: Item) => boolean) {
+  const hidden = results.items.length - results.items.filter(fits).length;
+  const count = results.total - hidden;
+  const words = `${count} item${count === 1 ? "" : "s"}`;
+  return hidden ? `${words}, ${hidden} hidden because ${hidden === 1 ? "it clashes" : "they clash"} with an earlier pick` : words;
+}
+
 function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, remember, fits }: {
   open: boolean; onOpenChange: (v: boolean) => void; stage: Stage; session: Session; choices: string[];
   onToggle: (id: string) => void; remember: (items: Item[]) => void; fits: (item: Item) => boolean;
@@ -773,7 +807,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
         <div className="space-y-4">
           <Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search, for example: kinetic type" aria-label="Search the library" maxLength={200} />
           {error ? <p role="alert" className="text-red-300">{error}</p> : null}
-          <p className="text-sm text-muted-foreground" aria-live="polite">{loading ? "Searching" : results ? `${results.total} item${results.total === 1 ? "" : "s"}` : ""}</p>
+          <p className="text-sm text-muted-foreground" aria-live="polite">{loading ? "Searching" : results ? libraryCount(results, fits) : ""}</p>
           <ul className="grid gap-4 sm:grid-cols-2">
             {(results?.items ?? []).filter(fits).map((item) => (
               <li key={item.id} className={cn("overflow-hidden rounded-lg border bg-background", choices.includes(item.id) && "border-primary ring-1 ring-primary")}>
@@ -857,9 +891,14 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
                 );
               })}
             </div>
-            {field.options.filter((item) => item.example?.type === "script" && current?.id === item.id).map((item) => (
-              <div key={item.id} className="overflow-hidden rounded-md border"><ExampleView item={item} stage={stage} assets={session.assets} /></div>
-            ))}
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label={`${field.label} examples`}>
+              {field.options.filter((item) => item.example && (current?.id === item.id || !blockedBy(item, stage, field.name))).map((item) => (
+                <li key={item.id} data-preview={item.id} className={cn("overflow-hidden rounded-md border", current?.id === item.id && "border-primary ring-1 ring-primary")}>
+                  <p className="border-b px-3 py-1.5 text-sm font-medium">{item.name}</p>
+                  <ExampleView item={item} stage={stage} assets={session.assets} />
+                </li>
+              ))}
+            </ul>
             {current?.id && field.options.find((i) => i.id === current.id)?.needsText ? (
               <Input
                 aria-label={`${field.label} details`}

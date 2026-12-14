@@ -5,6 +5,7 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { runCatalog } from "../wizard/catalog.mjs";
 import { isPermissive, loadClassification, readItems, safeRead, writeIndexes } from "../wizard/library.mjs";
 import { compileBrief, identityOption, initialState, measureTrack, startWizard, validateLaunch, validateState } from "../wizard/server.mjs";
@@ -90,6 +91,23 @@ test("the library index keeps provenance and leaves out items without a permissi
   assert.throws(() => safeRead(root, "library/templates/catalog/motion-beta/source/assets/reference-1.webp"), /LFS pointer/);
   assert.throws(() => safeRead(root, "library/../../outside"), /Rejected path/);
   assert.equal(runCatalog(["search", "wipe", "--stage", "motion"], home).items[0].id, "openmotion:component/wipe-left");
+});
+
+test("every Audio and Delivery option carries a shipped preview, and every sample names its license and source", () => {
+  const publicDir = fileURLToPath(new URL("../wizard/public/", import.meta.url));
+  const options = loadClassification().cohortex.filter((item) => item.field);
+  assert.ok(options.length > 0);
+  for (const item of options) {
+    const ex = item.example;
+    assert.ok(ex, item.id);
+    if (ex.type === "note") { assert.ok(ex.text, item.id); continue; }
+    assert.ok(["audio", "demo"].includes(ex.type), item.id);
+    assert.ok(existsSync(join(publicDir, ex.path.split("#")[0])), `${item.id} ${ex.path}`);
+    if (ex.type === "audio") {
+      assert.ok(isPermissive(ex.license), item.id);
+      assert.ok(ex.source, item.id);
+    }
+  }
 });
 
 test("the four catalog calls read the local copy and report a missing library as unavailable", (t) => {

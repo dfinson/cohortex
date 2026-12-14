@@ -1,0 +1,74 @@
+{
+  "narration-steady": {
+    "file": "narration-steady.mp3",
+    "bytes": 43092,
+    "seconds": 5.32,
+    "ebur128": "Summary: Integrated loudness: I: -15.3 LUFS Threshold: -26.0 LUFS Loudness range: LRA: 0.7 LU Threshold: -35.9 LUFS LRA low: -16.4 LUFS LRA high: -15.7 LUFS True peak: Peak: 0.3 dBFS [out#0/null @ 0x55be037ef280] video:0KiB audio:458KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:05.31 bitrate=N/A speed= 195x"
+  },
+  "narration-conversational": {
+    "file": "narration-conversational.mp3",
+    "bytes": 49989,
+    "seconds": 6.17,
+    "ebur128": "Summary: Integrated loudness: I: -15.4 LUFS Threshold: -25.9 LUFS Loudness range: LRA: 1.8 LU Threshold: -35.8 LUFS LRA low: -16.9 LUFS LRA high: -15.1 LUFS True peak: Peak: -1.6 dBFS [out#0/null @ 0x56194ff43280] video:0KiB audio:531KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:06.17 bitrate=N/A speed= 203x"
+  },
+  "narration-energetic": {
+    "file": "narration-energetic.mp3",
+    "bytes": 33897,
+    "seconds": 4.17,
+    "ebur128": "Summary: Integrated loudness: I: -15.7 LUFS Threshold: -26.2 LUFS Loudness range: LRA: 1.4 LU Threshold: -36.1 LUFS LRA low: -17.0 LUFS LRA high: -15.6 LUFS True peak: Peak: -1.4 dBFS [out#0/null @ 0x55b54c399280] video:0KiB audio:359KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:04.16 bitrate=N/A speed= 171x"
+  },
+  "narration-documentary": {
+    "file": "narration-documentary.mp3",
+    "bytes": 50616,
+    "seconds": 6.26,
+    "ebur128": "Summary: Integrated loudness: I: -15.4 LUFS Threshold: -25.9 LUFS Loudness range: LRA: 2.7 LU Threshold: -36.8 LUFS LRA low: -18.5 LUFS LRA high: -15.8 LUFS True peak: Peak: -1.4 dBFS [out#0/null @ 0x55bb47ce4280] video:0KiB audio:539KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:06.26 bitrate=N/A speed= 158x"
+  },
+  "voice-named": {
+    "file": "voice-named.mp3",
+    "bytes": 155314,
+    "seconds": 19.34,
+    "ebur128": "Summary: Integrated loudness: I: -15.7 LUFS Threshold: -26.2 LUFS Loudness range: LRA: 3.1 LU Threshold: -36.4 LUFS LRA low: -18.0 LUFS LRA high: -14.9 LUFS True peak: Peak: -1.5 dBFS [out#0/null @ 0x564770ae1280] video:0KiB audio:1666KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:19.34 bitrate=N/A speed= 194x"
+  },
+  "voice-only": {
+    "file": "voice-only.mp3",
+    "bytes": 55840,
+    "seconds": 6.92,
+    "ebur128": "Summary: Integrated loudness: I: -15.5 LUFS Threshold: -26.3 LUFS Loudness range: LRA: 2.5 LU Threshold: -36.7 LUFS LRA low: -18.5 LUFS LRA high: -16.0 LUFS True peak: Peak: -1.1 dBFS [out#0/null @ 0x55c3a0d302c0] video:0KiB audio:596KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:06.91 bitrate=N/A speed= 146x"
+  },
+  "music-bed": {
+    "file": "music-bed.mp3",
+    "bytes": 64617,
+    "seconds": 8.0,
+    "ebur128": "Summary: Integrated loudness: I: -14.5 LUFS Threshold: -24.5 LUFS Loudness range: LRA: 0.5 LU Threshold: -34.3 LUFS LRA low: -14.5 LUFS LRA high: -14.0 LUFS True peak: Peak: -3.1 dBFS [out#0/null @ 0x564774a542c0] video:0KiB audio:689KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:08.00 bitrate=N/A speed= 198x"
+  },
+  "voice-bed": {
+    "file": "voice-bed.mp3",
+    "bytes": 55840,
+    "seconds": 6.92,
+    "ebur128": "Summary: Integrated loudness: I: -16.5 LUFS Threshold: -27.0 LUFS Loudness range: LRA: 1.6 LU Threshold: -36.5 LUFS LRA low: -17.6 LUFS LRA high: -16.0 LUFS True peak: Peak: -1.0 dBFS [out#0/null @ 0x55dafe8ac2c0] video:0KiB audio:596KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:06.91 bitrate=N/A speed= 251x"
+  },
+  "voice-bed-ui": {
+    "file": "voice-bed-ui.mp3",
+    "bytes": 55840,
+    "seconds": 6.92,
+    "ebur128": "Summary: Integrated loudness: I: -16.6 LUFS Threshold: -26.7 LUFS Loudness range: LRA: 1.5 LU Threshold: -36.3 LUFS LRA low: -17.0 LUFS LRA high: -15.5 LUFS True peak: Peak: -1.0 dBFS [out#0/null @ 0x560b62066280] video:0KiB audio:596KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:06.91 bitrate=N/A speed= 163x"
+  },
+  "mix-narration-forward": {
+    "file": "mix-narration-forward.mp3",
+    "bytes": 55840,
+    "seconds": 6.92,
+    "ebur128": "Summary: Integrated loudness: I: -16.5 LUFS Threshold: -27.0 LUFS Loudness range: LRA: 1.6 LU Threshold: -36.5 LUFS LRA low: -17.6 LUFS LRA high: -16.0 LUFS True peak: Peak: -1.0 dBFS [out#0/null @ 0x561af7730280] video:0KiB audio:596KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:06.91 bitrate=N/A speed= 176x"
+  },
+  "mix-level": {
+    "file": "mix-level.mp3",
+    "bytes": 55840,
+    "seconds": 6.92,
+    "ebur128": "Summary: Integrated loudness: I: -16.3 LUFS Threshold: -27.3 LUFS Loudness range: LRA: 2.2 LU Threshold: -36.5 LUFS LRA low: -17.8 LUFS LRA high: -15.6 LUFS True peak: Peak: -1.0 dBFS [out#0/null @ 0x55668d2912c0] video:0KiB audio:596KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:06.91 bitrate=N/A speed= 212x"
+  },
+  "mix-music-forward": {
+    "file": "mix-music-forward.mp3",
+    "bytes": 55840,
+    "seconds": 6.92,
+    "ebur128": "Summary: Integrated loudness: I: -14.6 LUFS Threshold: -24.6 LUFS Loudness range: LRA: 1.1 LU Threshold: -34.3 LUFS LRA low: -15.0 LUFS LRA high: -13.9 LUFS True peak: Peak: -1.7 dBFS [out#0/null @ 0x55614ee55280] video:0KiB audio:596KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown size=N/A time=00:00:06.91 bitrate=N/A speed= 245x"
+  }
+}
