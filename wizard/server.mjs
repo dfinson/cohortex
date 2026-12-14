@@ -80,7 +80,7 @@ function identitySpecimen(preference) {
 export function identityOption(preference) {
   return {
     id: "cohortex:option/identity-derived", source: "cohortex", kind: "option", field: "identity", name: "Derived from the subject",
-    description: `Use the identity found in the subject's own sources: ${preference.value}`, category: "Identity", tags: ["identity"],
+    description: "Keep the colors and type the subject already uses, as drawn in the specimen.", category: "Identity", tags: ["identity"],
     stages: ["visual"], license: "Apache-2.0", use: "apply-palette-type", reference: null, example: identitySpecimen(preference), conflicts: [],
     derivedFrom: preference.from ?? null,
   };
@@ -149,7 +149,7 @@ export function validateLaunch(launch, itemsById) {
     }
     // Offered only when its specimen can be drawn from the subject's own colors and fonts.
     if (stage === "visual" && identity && itemsById.get("cohortex:option/identity-derived")?.example && !options.some((option) => option.id === "cohortex:option/identity-derived")) {
-      options.push({ id: "cohortex:option/identity-derived", reason: `Found in the subject: ${identity.value}`, recommended: false });
+      options.push({ id: "cohortex:option/identity-derived", reason: identity.from ? `${identity.value} (read from ${identity.from})` : identity.value, recommended: false });
     }
     normalized.stages[stage] = { status: "open", options };
     if (FIELD_STAGES.includes(stage)) normalized.stages[stage].fieldReasons = validateFieldReasons(entry?.fieldReasons, stage, itemsById);
