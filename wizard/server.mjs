@@ -453,10 +453,8 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
   const launchHash = sha(launchBody);
   let state = null;
   if (existsSync(statePath)) {
-    try {
-      const saved = JSON.parse(readFileSync(statePath, "utf8"));
-      if (saved.launch === launchHash) state = validateState(saved, launch, itemsById, rules);
-    } catch { state = null; }
+    const saved = readJsonFile(statePath, "saved session");
+    if (saved.launch === launchHash) state = validateState(saved, launch, itemsById, rules);
   }
   state ??= initialState(launch, launchHash);
   state.launch = launchHash;

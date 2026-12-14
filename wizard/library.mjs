@@ -102,9 +102,7 @@ export function parseSkillCards(source) {
 }
 
 function templateRecord(root, id) {
-  const raw = text(root, `library/templates/catalog/${id}/template.json`);
-  if (!raw) return null;
-  const data = JSON.parse(raw);
+  const data = JSON.parse(safeRead(root, `library/templates/catalog/${id}/template.json`).toString("utf8"));
   const entry = data.entry ?? {};
   const original = data.locales?.en?.original ?? entry.original ?? {};
   const dir = `library/templates/catalog/${id}`;
@@ -137,17 +135,16 @@ export function readLibrary(root, classification = loadClassification()) {
   const templates = [];
   for (const id of catalog.templateIds ?? []) {
     if (!TEMPLATE_ID.test(id)) continue;
-    const record = templateRecord(root, id);
-    if (record) templates.push(record);
+    templates.push(templateRecord(root, id));
   }
 
-  const cards = parseSkillCards(text(root, "studio/src/motion/skillCatalog.ts"));
+  const cards = parseSkillCards(safeRead(root, "studio/src/motion/skillCatalog.ts").toString("utf8"));
   const skills = [];
   const excluded = [];
   const skillsDir = join(root, "library", "skills");
-  for (const dir of existsSync(skillsDir) ? readdirSync(skillsDir).sort() : []) {
+  for (const dir of readdirSync(skillsDir).sort()) {
     if (!SKILL_ID.test(dir) || !existsSync(join(skillsDir, dir, "SKILL.md"))) continue;
-    const meta = frontmatter(text(root, `library/skills/${dir}/SKILL.md`));
+    const meta = frontmatter(safeRead(root, `library/skills/${dir}/SKILL.md`).toString("utf8"));
     const card = cards.get(dir);
     const fallback = classification.uncardedSkills?.[dir];
     const license = card ? card.license : (fallback?.license ?? null);
