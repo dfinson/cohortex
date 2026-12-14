@@ -27,6 +27,16 @@ const buttonVariants = cva(
   },
 );
 
+// A locked button keeps its resting look on hover, so its label stays readable.
+const lockedHover: Record<NonNullable<VariantProps<typeof buttonVariants>["variant"]>, string> = {
+  default: "hover:bg-primary",
+  destructive: "hover:bg-destructive",
+  outline: "hover:bg-transparent hover:text-inherit",
+  secondary: "hover:bg-secondary",
+  ghost: "hover:bg-transparent hover:text-inherit",
+  link: "hover:no-underline",
+};
+
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
   /** Why the button cannot be used now. A button with a reason stays focusable, does nothing and explains itself. */
@@ -44,7 +54,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ classN
       type={asChild ? undefined : (type ?? "button")}
       aria-disabled={off || undefined}
       data-disabled={off ? "" : undefined}
-      className={cn(buttonVariants({ variant, size }), off && "cursor-not-allowed opacity-50 hover:bg-inherit", className)}
+      className={cn(buttonVariants({ variant, size }), off && cn("cursor-not-allowed opacity-50", lockedHover[variant ?? "default"]), className)}
       onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
         if (off) {
           e.preventDefault();
