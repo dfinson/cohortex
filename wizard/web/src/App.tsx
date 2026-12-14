@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, ArrowRight, Check, CircleAlert, Loader2, Pencil, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Loader2, Pencil, Search, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,15 +33,33 @@ const SUPPLIED_TRACK = "cohortex:option/music-supplied";
 const trackSrc = (path: string) => `/api/track?path=${encodeURIComponent(path)}`;
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+// What each kind of library entry is, for people who have not met OpenMotion's or HyperFrames' terms before.
+const KIND_TIPS: Record<string, string> = {
+  template: "A complete OpenMotion video design, with its own scenes, look and motion. The preview is its real demo. The agent rebuilds this film in that style.",
+  skill: "A written OpenMotion method or recipe for one effect or look, not a finished clip. The preview shows what following it produces. The agent follows the method in this film.",
+  brandkit: "A real product's colours and type, collected by OpenMotion. The film borrows the palette and fonts, not the product's logo or content.",
+  "design-system": "A full OpenMotion style document: colours, type, spacing, corners and shadows that every scene of the film follows.",
+  component: "A HyperFrames building block: working code for one animated element, such as a caption style or a transition. The agent adapts its code into the film.",
+  technique: "A Cohortex method for telling the story or showing the evidence, such as a real terminal capture or a traced diagram. It shapes what is on screen, not the styling.",
+};
+const KIND_TIPS_EXTRA: Record<string, string> = {
+  block: "A HyperFrames block is a whole ready-made scene, larger than a component, which is one element inside a scene.",
+};
+const kindTip = (item: Item) => [KIND_TIPS[item.kind], item.kind === "component" && item.category === "block" ? KIND_TIPS_EXTRA.block : null]
+  .filter(Boolean).join(" ") || undefined;
+
 type Example =
   | { type: "demo"; path: string; still?: string | null }
   | { type: "still"; path: string }
-  | { type: "palette"; style: Record<string, string>; palette: string[] }
+  | { type: "clip"; video: string; poster?: string | null }
+  | { type: "image"; file: string }
+  | { type: "palette"; style: Record<string, string>; palette: string[]; cover?: string }
+  | { type: "specimen"; tokens: Record<string, string>; swatches: string[]; cover?: string }
   | { type: "swatches"; swatches: string[] }
   | { type: "script"; text: string };
 type Item = {
   id: string; kind: string; source?: string; name: string; description?: string; category?: string; tags?: string[]; stages?: string[];
-  field?: string; needsText?: boolean; needsTrack?: boolean; defaultText?: string; license?: string; use?: string; version?: string; example?: Example | null;
+  field?: string; needsText?: boolean; needsTrack?: boolean; trackOptional?: boolean; license?: string; use?: string; version?: string; example?: Example | null;
   format?: string; conflicts?: { rule: string; side: number }[];
 };
 type Option = { id: string; reason?: string; recommended?: boolean; item: Item | null };
@@ -59,6 +77,7 @@ type Session = {
   stages: Record<Stage, {
     status: string; value: string | null; source: string | null; options: Option[];
     decision: Record<string, { name?: string } & Record<string, unknown>> | null; lengths: LengthOption[] | null;
+    fieldReasons?: Record<string, string>;
   }>;
   fields: Record<"audio" | "delivery", { name: string; label: string; options: Item[] }[]>;
   conflicts: { name: string; reason: string }[];
@@ -130,9 +149,44 @@ function DemoFrame({ src, title }: { src: string; title: string }) {
   );
 }
 
+// Plays a short preview clip only while it is on screen; with reduced motion only its poster shows.
+function ClipView({ src, poster }: { src: string; poster?: string }) {
+  const video = React.useRef<HTMLVideoElement>(null);
+  const still = reducedMotion();
+  React.useEffect(() => {
+    const el = video.current;
+    if (!el || still) return;
+    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) el.play().catch(() => {}); else el.pause(); }, { threshold: 0.2 });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [still]);
+  if (still && poster) return <img src={poster} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
+  return <video ref={video} src={src} poster={poster} muted loop playsInline preload="metadata" aria-hidden="true" className="aspect-video w-full bg-black object-cover" />;
+}
+
 function ExampleView({ item, stage, assets }: { item: Item; stage: Stage; assets: string }) {
   const ex = item.example;
   if (!ex) return null;
+  const media = (file: string) => `${assets}media/${file}`;
+  if (ex.type === "clip") return <ClipView src={media(ex.video)} poster={ex.poster ? media(ex.poster) : undefined} />;
+  if (ex.type === "image") return <img src={media(ex.file)} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
+  if (ex.type === "specimen") {
+    if (ex.cover) return <img src={media(ex.cover)} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
+    const t = ex.tokens ?? {};
+    return (
+      <div className="flex aspect-video w-full flex-col justify-between gap-2 p-3" style={{ background: t.bg, color: t.fg, fontFamily: t.fontBody }}>
+        <p className="text-lg font-semibold leading-tight" style={{ fontFamily: t.fontDisplay }}>Headline set in this system</p>
+        <div className="flex flex-1 items-stretch gap-2">
+          <div className="flex flex-1 flex-col justify-between border p-2 text-xs" style={{ background: t.surface ?? t.bg, borderColor: t.border, borderRadius: t.radius, boxShadow: t.shadow }}>
+            <span style={{ color: t.fg2 ?? t.fg }}>A card on its surface</span>
+            <code className="text-[10px]" style={{ fontFamily: t.fontMono, color: t.muted ?? t.fg }}>render(frame)</code>
+          </div>
+          <span className="self-end px-2 py-1 text-xs font-medium" style={{ background: t.accent, color: t.accentOn ?? t.bg, borderRadius: t.radius }}>Accent</span>
+        </div>
+        <span className="flex gap-1">{(ex.swatches ?? []).map((c, i) => <span key={`${c}-${i}`} className="h-2 flex-1 rounded-sm" style={{ background: c }} />)}</span>
+      </div>
+    );
+  }
   if (ex.type === "demo") {
     const stillFirst = (stage === "visual" || stage === "story") && ex.still;
     if (stillFirst) return <img src={`${assets}lib/${ex.still}`} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
@@ -141,9 +195,11 @@ function ExampleView({ item, stage, assets }: { item: Item; stage: Stage; assets
   }
   if (ex.type === "still") return <img src={`${assets}lib/${ex.path}`} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
   if (ex.type === "palette") {
+    if (ex.cover) return <img src={media(ex.cover)} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
     const s = ex.style ?? {};
+    const gradient = s.gradient && s.gradient !== "none" ? s.gradient : null;
     return (
-      <div className="flex aspect-video w-full flex-col justify-between p-4" style={{ background: s.gradient || s.background, color: s.foreground }}>
+      <div className="flex aspect-video w-full flex-col justify-between p-4" style={{ background: gradient || s.background, color: s.foreground }}>
         <div>
           <p className="text-lg font-semibold leading-tight" style={{ fontFamily: s.headingFont }}>Headline in this kit</p>
           <p className="mt-1 text-sm opacity-80" style={{ fontFamily: s.bodyFont }}>Body text and captions</p>
@@ -254,24 +310,25 @@ function openDecisions(stage: Stage, s: StageState, fields: Session["fields"]): 
   return s.choices?.length ? [] : [LABEL[stage]];
 }
 
-// Mirrors the server: whole seconds per part, a total that is their sum, and a floor when narration is unmeasured.
-function lengthOf(option: LengthOption, wordsPerSecond: number | null) {
+// Mirrors the server: whole seconds per part and a total that is their sum. Narration drafted as words is timed at a
+// measured pace, which launch validation guarantees exists, and the label names whose pace that is.
+function lengthOf(option: LengthOption, pace: Pace | null) {
   let total = 0;
-  let atLeast = false;
+  let words = 0;
   const parts = option.parts.map((part) => {
-    const raw = part.seconds ?? (part.words && wordsPerSecond ? part.words / wordsPerSecond : null);
-    if (raw === null) { atLeast = true; return { label: part.label, seconds: null as number | null }; }
-    const seconds = Math.max(1, Math.round(raw));
-    total += seconds;
-    return { label: part.label, seconds: seconds as number | null };
+    if (part.words) words += part.words;
+    const raw = part.seconds ?? (part.words && pace ? part.words / pace.wordsPerSecond : null);
+    const seconds = raw === null ? null : Math.max(1, Math.round(raw));
+    if (seconds !== null) total += seconds;
+    return { label: part.label, seconds, words: part.words };
   });
-  return { parts, total, atLeast, label: atLeast ? `At least ${total} s, plus narration not yet measured` : `${total} s` };
+  return { parts, total, label: words && pace ? `${total} s, narration timed at ${pace.voice}'s measured pace` : `${total} s` };
 }
 
-function paceFor(voice: string | null, paces: Pace[] | undefined): number | null {
-  if (!voice) return null;
-  const key = voice.trim().toLowerCase();
-  return (paces ?? []).find((p) => p.voice.trim().toLowerCase() === key)?.wordsPerSecond ?? null;
+function paceFor(voice: string | null, paces: Pace[] | undefined): Pace | null {
+  if (!paces?.length) return null;
+  const key = voice?.trim().toLowerCase();
+  return paces.find((p) => p.voice.trim().toLowerCase() === key) ?? paces[0];
 }
 
 // The chosen voice's name, which selects its measured pace.
@@ -398,6 +455,12 @@ export function App() {
     document.addEventListener("visibilitychange", onVisibility);
     return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onVisibility); };
   }, []);
+
+  // Every step opens at its top, whether reached by Next, Back or the stage list.
+  const step = state?.step;
+  React.useEffect(() => {
+    if (step !== undefined) window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [step]);
 
   const update = React.useCallback((fn: (draft: WizardState) => WizardState) => {
     setState((prev) => {
@@ -684,7 +747,7 @@ function OptionCard({ item, stage, assets, picked, recommended, reason, onToggle
       <div className="space-y-2 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">{item.name}</span>
-          {KIND_WORDS[item.kind] ? <Badge>{KIND_WORDS[item.kind]}</Badge> : null}
+          {KIND_WORDS[item.kind] ? <Badge tip={kindTip(item)}>{KIND_WORDS[item.kind]}</Badge> : null}
           {recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
         </div>
         {reason ? <p className="text-sm">{reason}</p> : null}
@@ -721,7 +784,7 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
           <OptionCard key={o.id} item={o.item as Item} stage={stage} assets={session.assets} picked={choices.includes(o.id)} recommended={o.recommended} reason={o.reason} onToggle={() => toggle(o.id)} />
         ))}
         {extra.map((item) => (
-          <OptionCard key={item.id} item={item} stage={stage} assets={session.assets} picked reason="From the library" onToggle={() => toggle(item.id)} />
+          <OptionCard key={item.id} item={item} stage={stage} assets={session.assets} picked onToggle={() => toggle(item.id)} />
         ))}
       </ul>
       {!shown.length && !extra.length ? <Empty>No options were picked for this stage. Search the library or write your own.</Empty> : null}
@@ -780,8 +843,8 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
                 <div className="space-y-2 p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{item.name}</span>
-                    {KIND_WORDS[item.kind] ? <Badge>{KIND_WORDS[item.kind]}</Badge> : null}
-                    {item.category ? <Badge>{item.category}</Badge> : null}
+                    {KIND_WORDS[item.kind] ? <Badge tip={kindTip(item)}>{KIND_WORDS[item.kind]}</Badge> : null}
+                    {item.category ? <Badge tip={`The library's own group for this ${(KIND_WORDS[item.kind] ?? "entry").toLowerCase()}.`}>{item.category}</Badge> : null}
                   </div>
                   {item.description ? <p className="line-clamp-3 text-sm text-muted-foreground">{item.description}</p> : null}
                   <Button size="sm" variant={choices.includes(item.id) ? "default" : "outline"} aria-pressed={choices.includes(item.id)} onClick={() => onToggle(item.id)}>
@@ -824,7 +887,7 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
         if (stage === "delivery" && field.name === "duration") {
           return (
             <LengthField key={field.name} label={field.label} current={current} options={session.stages.delivery.lengths ?? []}
-              wordsPerSecond={paceFor(chosenVoice(session, state), session.context.paces)} onChange={(v) => setField(field.name, v)} />
+              pace={paceFor(chosenVoice(session, state), session.context.paces)} onChange={(v) => setField(field.name, v)} />
           );
         }
         return (
@@ -849,8 +912,8 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
                 ))}
                 {field.options.filter((item) => pickedItem?.id === item.id || !blockedBy(item, stage, field.name)).map((item) => (
                   <OptionCard key={item.id} item={item} stage={stage} assets={session.assets} picked={pickedItem?.id === item.id}
-                    onToggle={() => setField(field.name, pickedItem?.id === item.id ? null
-                      : { source: "user", id: item.id, ...(item.defaultText ? { value: item.defaultText } : {}) })} />
+                    reason={session.stages[stage].fieldReasons?.[item.id]}
+                    onToggle={() => setField(field.name, pickedItem?.id === item.id ? null : { source: "user", id: item.id })} />
                 ))}
               </ul>
             )}
@@ -864,7 +927,7 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
               />
             ) : null}
             {current && pickedItem?.needsTrack ? (
-              <TrackInput value={current} onChange={(v) => setField(field.name, v)} />
+              <TrackInput value={current} optional={Boolean(pickedItem.trackOptional)} onChange={(v) => setField(field.name, v)} />
             ) : null}
           </fieldset>
         );
@@ -874,8 +937,8 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
 }
 
 // Lengths come from what the film must cover. Each card shows its parts and a total that is their sum; none is preselected.
-function LengthField({ label, current, options, wordsPerSecond, onChange }: {
-  label: string; current?: FieldValue; options: LengthOption[]; wordsPerSecond: number | null; onChange: (v: FieldValue | null) => void;
+function LengthField({ label, current, options, pace, onChange }: {
+  label: string; current?: FieldValue; options: LengthOption[]; pace: Pace | null; onChange: (v: FieldValue | null) => void;
 }) {
   const [writing, setWriting] = React.useState(Boolean(current && !current.length && current.value));
   return (
@@ -888,7 +951,7 @@ function LengthField({ label, current, options, wordsPerSecond, onChange }: {
       <ul className="grid gap-3 md:grid-cols-2" role="group" aria-label={label}>
         {options.map((option) => {
           const on = current?.length === option.id;
-          const length = lengthOf(option, wordsPerSecond);
+          const length = lengthOf(option, pace);
           return (
             <li key={option.id} className={cn("flex flex-col gap-2 rounded-lg border px-3 py-3", on ? "border-primary ring-1 ring-primary" : "")}>
               <div className="flex flex-wrap items-center gap-2">
@@ -897,7 +960,7 @@ function LengthField({ label, current, options, wordsPerSecond, onChange }: {
               </div>
               <ul className="space-y-0.5 text-sm text-muted-foreground">
                 {length.parts.map((part, i) => (
-                  <li key={`${part.label}-${i}`} className="flex justify-between gap-3"><span>{part.label}</span><span>{part.seconds === null ? "not yet measured" : `${part.seconds} s`}</span></li>
+                  <li key={`${part.label}-${i}`} className="flex justify-between gap-3"><span>{part.label}</span><span className="shrink-0">{part.words ? `${part.words} words, ${part.seconds} s` : `${part.seconds} s`}</span></li>
                 ))}
               </ul>
               <p className="text-sm font-medium">{length.label}</p>
@@ -920,8 +983,18 @@ function LengthField({ label, current, options, wordsPerSecond, onChange }: {
   );
 }
 
-function trackFacts(m: Measured) {
-  return `Length ${formatSeconds(m.seconds)}, loudness ${m.lufs !== undefined && m.lufs !== null ? `${m.lufs.toFixed(1)} LUFS` : "unknown"}, true peak ${m.truePeak !== undefined && m.truePeak !== null ? `${m.truePeak.toFixed(1)} dBTP` : "unknown"}`;
+const LUFS_TIP = "Loudness in LUFS: how loud the track feels on average. Streaming platforms play around -14 LUFS; a quieter number means a quieter track.";
+const DBTP_TIP = "True peak in dBTP: the loudest instant in the track. At or above -1 dBTP it can distort once the video is encoded.";
+
+function TrackFacts({ m }: { m: Measured }) {
+  const known = (n?: number | null) => n !== undefined && n !== null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <span>Length {formatSeconds(m.seconds)}</span>
+      <Badge tip={LUFS_TIP}>Loudness {known(m.lufs) ? `${m.lufs!.toFixed(1)} LUFS` : "unknown"}</Badge>
+      <Badge tip={DBTP_TIP}>True peak {known(m.truePeak) ? `${m.truePeak!.toFixed(1)} dBTP` : "unknown"}</Badge>
+    </p>
+  );
 }
 
 function SuppliedTrack({ track, picked, onToggle }: { track: Measured; picked: boolean; onToggle: () => void }) {
@@ -930,7 +1003,7 @@ function SuppliedTrack({ track, picked, onToggle }: { track: Measured; picked: b
     <li className={cn("space-y-2 rounded-lg border bg-card p-3", picked ? "border-primary ring-1 ring-primary" : "")}>
       <p className="break-all font-semibold">{fileName(path)}</p>
       <audio controls preload="metadata" src={trackSrc(path)} aria-label={`Play ${fileName(path)}`} className="w-full" />
-      <p className="text-sm text-muted-foreground">{trackFacts(track)}</p>
+      <TrackFacts m={track} />
       <Button variant={picked ? "default" : "outline"} size="sm" aria-pressed={picked} onClick={onToggle}>
         {picked ? <><Check />Chosen</> : "Choose"}
       </Button>
@@ -938,34 +1011,69 @@ function SuppliedTrack({ track, picked, onToggle }: { track: Measured; picked: b
   );
 }
 
-function TrackInput({ value, onChange }: { value: FieldValue; onChange: (v: FieldValue) => void }) {
-  const [path, setPath] = React.useState(value.value ?? "");
-  const [busy, setBusy] = React.useState(false);
+const AUDIO_ACCEPT = "audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus";
+
+// A browser never reveals a chosen file's full path, so a picked file is uploaded to the wizard, which keeps it
+// beside the launch file and measures it. A typed path is measured where it is.
+function TrackInput({ value, optional, onChange }: { value: FieldValue; optional: boolean; onChange: (v: FieldValue) => void }) {
+  const [path, setPath] = React.useState(value.measured?.path ? "" : value.value ?? "");
+  const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const measure = () => {
-    setBusy(true);
+  const picker = React.useRef<HTMLInputElement>(null);
+  const finish = (request: Promise<Measured>) => {
     setError(null);
-    api<Measured>("/api/measure", { method: "POST", body: { path } })
-      .then((m) => onChange({ ...value, value: path, measured: m }))
+    request
+      .then((m) => onChange({ ...value, value: m.path, measured: m }))
       .catch((e: Error) => setError(e.message))
-      .finally(() => setBusy(false));
+      .finally(() => setBusy(null));
+  };
+  const measure = () => {
+    setBusy("Measuring");
+    finish(api<Measured>("/api/measure", { method: "POST", body: { path } }));
+  };
+  const upload = (file: File) => {
+    setBusy(`Adding ${file.name}`);
+    finish(fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" }, body: file,
+    }).then(async (res) => {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data as { error?: string }).error ?? `Upload failed (${res.status})`);
+      return data as Measured;
+    }));
   };
   const m = value.measured;
   return (
-    <div className="space-y-2">
+    <div className="space-y-3 rounded-md border border-dashed px-3 py-3">
+      <p className="font-medium">{optional ? "Already generated it? Choose the downloaded track" : "Choose the track"}</p>
+      {optional ? (
+        <p className="text-sm text-muted-foreground">
+          You can leave this empty. The agent gives you the Suno prompt once the cut is timed, and you can hand the
+          track back here or in chat.
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <input ref={picker} type="file" accept={AUDIO_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden
+          onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload(file); }} />
+        <Button variant="secondary" onClick={() => picker.current?.click()} reason={busy}>
+          {busy?.startsWith("Adding") ? <Loader2 className="animate-spin" /> : <Upload />}Choose a file
+        </Button>
+        <span className="text-sm text-muted-foreground">or enter its full path</span>
+      </div>
       <div className="flex flex-wrap gap-2">
-        <Input className="min-w-0 flex-1" aria-label="Full path to the music file" placeholder="Full path to the music file" value={path} maxLength={1000}
-          onChange={(e) => { setPath(e.target.value); onChange({ ...value, value: e.target.value, measured: undefined }); }} />
-        <Button variant="secondary" onClick={measure} reason={!path ? "Enter the file's full path first" : busy ? "Measuring" : null}>
-          {busy ? <Loader2 className="animate-spin" /> : null}Measure
+        <Input className="min-w-0 flex-1" aria-label="Full path to the music file" placeholder="For example C:\Users\you\Downloads\track.mp3" value={path} maxLength={1000}
+          onChange={(e) => setPath(e.target.value)} />
+        <Button variant="outline" onClick={measure} reason={!path ? "Enter the file's full path first" : busy}>
+          {busy === "Measuring" ? <Loader2 className="animate-spin" /> : null}Use this path
         </Button>
       </div>
+      {busy ? <p className="text-sm text-muted-foreground" aria-live="polite">{busy}</p> : null}
       {error ? <p role="alert" className="text-sm text-red-300">{error}</p> : null}
       {m?.path ? (
-        <>
+        <div className="space-y-1">
+          <p className="break-all text-sm font-medium">{fileName(m.path)}</p>
           <audio controls preload="metadata" src={trackSrc(m.path)} aria-label={`Play ${fileName(m.path)}`} className="w-full" />
-          <p className="text-sm">{trackFacts(m)}</p>
-        </>
+          <TrackFacts m={m} />
+        </div>
       ) : null}
     </div>
   );

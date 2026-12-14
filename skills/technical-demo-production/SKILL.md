@@ -19,7 +19,7 @@ Reuse the approved stills' source as the starting point for the matching scenes.
 
 ## Make the soundtrack
 
-Follow the brief's audio decisions. Use the installed `media-use` skill for music, sound effects and the mix, with narration forward and music ducked beneath it. A supplied track arrives measured for length and loudness. A Suno choice carries its prompt; generate the soundtrack in Suno from it.
+Follow the brief's audio decisions. Use the installed `media-use` skill for music, sound effects and the mix, with narration forward and music ducked beneath it. A supplied track arrives measured for length and loudness. When Suno is chosen without a track, write its prompt from the timed cut once it exists and take the track back as the wizard reference's "Use the brief" section describes.
 
 ## Overlap only independent work
 

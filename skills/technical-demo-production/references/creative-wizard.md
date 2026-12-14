@@ -46,12 +46,12 @@ Write `<film>.launch.json` in the film's workspace:
       { "stage": "audio", "field": "music", "source": "unavailable" }
     ],
     "paces": [{ "voice": "...", "wordsPerSecond": "<measured>", "from": "..." }],
-    "musicPrompt": "...",
     "tracks": ["/absolute/path/to/track.wav"]
   },
   "stages": {
     "story": { "status": "open", "options": [{ "id": "...", "reason": "...", "recommended": true }] },
-    "delivery": { "status": "open", "lengths": [
+    "audio": { "status": "open", "fieldReasons": { "cohortex:option/music-suno": "..." } },
+    "delivery": { "status": "open", "fieldReasons": { "...": "..." }, "lengths": [
       { "covers": "The plan output", "reason": "...", "recommended": true,
         "parts": [{ "label": "Recorded dry run", "seconds": "<measured>" }, { "label": "Opening line, narration", "words": "<drafted count>" }] }
     ] }
@@ -69,23 +69,35 @@ Write `<film>.launch.json` in the film's workspace:
   something found in the subject is refused.
 - A choice stage takes every genuinely different option the agent suggests,
   each from that stage, with no cap; one may be `recommended`, none is
-  preselected. Audio (voice, narration, music, rhythm, sound, mix) and
-  delivery (duration, format, viewing) are fields the page always shows.
+  preselected. Each `reason` says what the option would do for this film, not
+  what the item is in general. A shortlisted option must have a preview (a
+  clip, still or demo the library carries); an item without one can still be
+  found in the library browser, but a launch that shortlists it is refused.
+- Audio (voice, narration, music, rhythm, sound, mix) and delivery (duration,
+  format, viewing) are fields the page always shows. `fieldReasons` maps an
+  option of that stage to what choosing it would mean for this film (at most
+  300 characters); the page shows it above the option's general description.
+  Give one for every field option the film makes a real difference to.
 - Delivery's `lengths` are what the film could cover. Each lists its parts:
   a recording with its measured `seconds`, or narration with the `words` of
   its drafted lines. Narration is timed at the chosen voice's measured pace
-  from `context.paces`, a number the agent recorded after an earlier film in
-  that voice; without one the option
-  shows "At least N s, plus narration not yet measured" and no estimate. A
+  from `context.paces`, a number recorded after an earlier film in that
+  voice. When the chosen voice has no recorded pace, the first measured
+  voice's pace is used and the label names it, for example "31 s, narration
+  timed at Ada's measured pace". A launch with narration drafted as words and
+  no measured pace is refused: give the part's measured `seconds` instead. A
   length option with no parts is refused. The user can also write their own
   length.
 - Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
-- Music offers no music, a Suno soundtrack prompt, a track the user supplies
-  and Other in the user's words. `musicPrompt` is the Suno prompt written for
-  this film; it prefills that option and the user edits it. `tracks` are the
-  absolute paths of audio files the user already gave; each is measured and
-  playable on the page, and choosing one makes it the film's music. The user
-  can also add a track by its full path.
+- Music offers no music, an original track from Suno, a track the user
+  supplies and Other in the user's words. Choosing Suno decides the source
+  only: its prompt is written later, from the timed cut (see below). If the
+  user already has a Suno track, they can add it there, but they do not have
+  to. `tracks` are the absolute paths of audio files the user already gave;
+  each is measured and playable on the page, and choosing one makes it the
+  film's music. The user adds another track by choosing the file, which the
+  page uploads into `<film>.tracks/` beside the launch file, or by entering
+  its full path. Either way the wizard measures it and plays it back.
 - The user closes every open decision with an option, a library item or
   their own words; Complete stays unavailable and names what is still open
   until they have.
@@ -113,13 +125,22 @@ one decision per stage, the references of chosen items and a readable
 `summary`. Each decision's `source` is `user`, `remembered` or `request`;
 `recommended: true` marks an option the agent suggested, which stays the
 user's choice when picked. `custom` is the user's own words. Delivery's
-duration carries the chosen length's parts, its total and whether that total
-is a floor because narration is not yet measured.
+duration carries the chosen length's parts, its total and, when narration is
+timed from words, the voice and measured pace it was timed at.
 
 Show the summary lines in the conversation, then add the brief's decisions,
 sources and references to the production notes. They are settled decisions:
 later revisions keep them unless that stage is reopened.
 
 A supplied music track arrives with `measured` length, integrated loudness and
-true peak. Use its length when planning runtime. A Suno choice carries the
-prompt as its `value`; generate the track in Suno from it.
+true peak. Use its length when planning runtime.
+
+A Suno choice without a track is settled as the source, not the music. Write
+its prompt once the storyboard and timed cut exist, because the track has to
+fit them: the total length, where each section and beat change falls, the
+pacing, the motion and look, and where the narration speaks and the music
+sits under it. Give the user the prompt in the conversation. They hand the
+generated track back through the wizard (relaunch with `previous` and only
+the audio stage open, where they choose the file or enter its path), by a full
+path or in chat. Measure its length, loudness and true peak, then fit the cut
+to it.

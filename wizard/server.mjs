@@ -6,12 +6,12 @@
 //   node server.mjs --launch <film.launch.json> [--home <dir>]
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { execFile } from "node:child_process";
-import { createReadStream, existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { STAGES, conflictBetween, libraryInfo, loadClassification, readItems, safePath, searchItems } from "./library.mjs";
+import { MAX_MEDIA, MEDIA_FILE, STAGES, conflictBetween, libraryInfo, loadClassification, readItems, safePath, searchItems } from "./library.mjs";
 
 export const LAUNCH_CONTRACT = "cohortex.creative-wizard.launch/1";
 export const BRIEF_CONTRACT = "cohortex.creative-brief/1";
@@ -27,7 +27,7 @@ const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg",
   ".svg": "image/svg+xml", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".m4a": "audio/mp4",
-  ".mp4": "video/mp4", ".webm": "video/webm",
+  ".mp4": "video/mp4", ".webm": "video/webm", ".gif": "image/gif", ".jpeg": "image/jpeg",
 };
 const APP_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self';"
   + " frame-src 'self'; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'";
@@ -38,7 +38,7 @@ const DEMO_PATH = /^library\/templates\/catalog\/motion-[a-z0-9][a-z0-9-]{0,80}\
 const AUDIO_TYPES = { ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac",
   ".ogg": "audio/ogg", ".opus": "audio/ogg" };
 const AUDIO_EXT = new Set(Object.keys(AUDIO_TYPES));
-const SUNO = "cohortex:option/music-suno";
+const MAX_TRACK = 200 * 1024 * 1024;
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value, max = MAX_TEXT) => typeof value === "string" && value.trim() && value.length <= max ? value.trim() : null;
@@ -81,7 +81,7 @@ export function validateLaunch(launch, itemsById) {
     if (pref.source !== "unavailable" && !value) throw new Error(`Preference ${pref.stage}.${pref.field ?? ""} needs a value.`);
     return { stage: pref.stage, field: text(pref.field, 40), value, source: pref.source, from: text(pref.from, 300) };
   });
-  // Each voice's pace as measured on earlier films; a voice without one leaves its narration unmeasured.
+  // Each voice's pace as measured on earlier films. Narration drafted as words is timed at one of these.
   const paces = (Array.isArray(context.paces) ? context.paces : []).filter(isObject).map((pace) => {
     const voice = text(pace.voice, 300);
     const wordsPerSecond = Number(pace.wordsPerSecond);
@@ -100,7 +100,7 @@ export function validateLaunch(launch, itemsById) {
     context: {
       intent: text(context.intent) ?? "", subject: text(context.subject) ?? "", audience: text(context.audience) ?? "",
       objectives: strings(context.objectives), scope: text(context.scope) ?? "", evidence: strings(context.evidence),
-      constraints: strings(context.constraints), preferences, paces, musicPrompt: text(context.musicPrompt), tracks,
+      constraints: strings(context.constraints), preferences, paces, tracks,
     },
     stages: {}, previous: text(launch.previous, 1000),
   };
@@ -125,6 +125,8 @@ export function validateLaunch(launch, itemsById) {
       const item = itemsById.get(option?.id);
       if (!item) throw new Error(`Unknown option for ${stage}: ${JSON.stringify(option?.id)}`);
       if (!item.stages?.includes(stage)) throw new Error(`${option.id} does not belong to ${stage}.`);
+      // A shortlisted direction must be seen, not only described; options without a preview stay in the library browser.
+      if (!item.field && !item.example) throw new Error(`${option.id} has no preview, so it cannot be shortlisted for ${stage}.`);
       if (options.some((seen) => seen.id === item.id)) continue;
       options.push({ id: item.id, reason: text(option.reason, 300) ?? "", recommended: option.recommended === true });
     }
@@ -132,9 +134,27 @@ export function validateLaunch(launch, itemsById) {
       options.push({ id: "cohortex:option/identity-derived", reason: `Found in the subject: ${identity.value}`, recommended: false });
     }
     normalized.stages[stage] = { status: "open", options };
+    if (FIELD_STAGES.includes(stage)) normalized.stages[stage].fieldReasons = validateFieldReasons(entry?.fieldReasons, stage, itemsById);
     if (stage === "delivery") normalized.stages[stage].lengths = validateLengths(entry?.lengths);
   }
+  const narrated = (normalized.stages.delivery?.lengths ?? []).some((option) => option.parts.some((part) => part.words));
+  if (narrated && !paces.length) {
+    throw new Error("Narration drafted as words needs a measured pace: add the voice's words per second from an earlier film to context.paces, or give the part's measured seconds.");
+  }
   return normalized;
+}
+
+// What each audio or delivery choice would mean for this film, written by the agent from the context packet.
+function validateFieldReasons(raw, stage, itemsById) {
+  const out = {};
+  for (const [id, reason] of Object.entries(isObject(raw) ? raw : {})) {
+    const item = itemsById.get(id);
+    if (!item?.field || !item.stages?.includes(stage)) throw new Error(`${JSON.stringify(id)} is not a ${stage} choice, so it cannot carry a reason.`);
+    const value = text(reason, 300);
+    if (!value) throw new Error(`The reason for ${id} must be text of at most 300 characters.`);
+    out[id] = value;
+  }
+  return out;
 }
 
 // Length options name what the film covers and list the parts it is built from. A recording part carries its
@@ -160,27 +180,29 @@ function validateLengths(raw) {
   });
 }
 
-// Works out a length option from its parts. Parts show whole seconds and the total is their sum; a part with no
-// measured length makes the total a floor rather than a guess.
-export function lengthOf(option, wordsPerSecond = null) {
+// Works out a length option from its parts. Parts show whole seconds and the total is their sum. Narration parts
+// are timed at the given measured pace, and the label names whose pace that is.
+export function lengthOf(option, pace = null) {
   let total = 0;
-  let atLeast = false;
+  let words = 0;
   const parts = option.parts.map((part) => {
-    const raw = part.seconds ?? (part.words && wordsPerSecond ? part.words / wordsPerSecond : null);
-    if (raw === null) { atLeast = true; return { label: part.label, seconds: null }; }
+    if (part.words) words += part.words;
+    const raw = part.seconds ?? (part.words && pace ? part.words / pace.wordsPerSecond : null);
+    if (raw === null) throw new Error(`Part "${part.label}" has no measured length and no pace to time its words.`);
     const seconds = Math.max(1, Math.round(raw));
     total += seconds;
-    return { label: part.label, seconds };
+    return { label: part.label, seconds, ...(part.words ? { words: part.words } : {}) };
   });
-  return { covers: option.covers, parts, total, atLeast,
-    label: atLeast ? `At least ${total} s, plus narration not yet measured` : `${total} s` };
+  return { covers: option.covers, parts, total, ...(words ? { pace: { voice: pace.voice, wordsPerSecond: pace.wordsPerSecond } } : {}),
+    label: words ? `${total} s, narration timed at ${pace.voice}'s measured pace` : `${total} s` };
 }
 
-// The measured pace of the chosen voice, or null when that voice has none recorded.
+// The measured pace for the chosen voice. When that voice has none recorded, the first measured voice's pace is
+// used and named, so the length always comes from a real measurement.
 export function paceFor(voice, paces) {
-  if (!voice) return null;
-  const key = voice.trim().toLowerCase();
-  return paces.find((pace) => pace.voice.trim().toLowerCase() === key)?.wordsPerSecond ?? null;
+  if (!paces.length) return null;
+  const key = voice?.trim().toLowerCase();
+  return paces.find((pace) => pace.voice.trim().toLowerCase() === key) ?? paces[0];
 }
 
 // The name of the voice a field entry chooses: the user's or remembered words. An unnamed choice has no pace.
@@ -453,6 +475,7 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
   const base = launchFile.replace(/(\.launch)?\.json$/i, "");
   const statePath = `${base}.state.json`;
   const outPath = `${base}.brief.json`;
+  const tracksDir = `${base}.tracks`;
   const previousPath = launch.previous ? resolve(dirname(launchFile), launch.previous) : null;
   const previous = previousPath ? readJsonFile(previousPath, "previous brief") : null;
   if (previous && previous.contract !== BRIEF_CONTRACT) throw new Error("The previous brief does not use the brief contract.");
@@ -495,7 +518,7 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
   const itemView = (item) => item && ({
     id: item.id, kind: item.kind, source: item.source, name: item.name, description: item.description, category: item.category,
     tags: item.tags, stages: item.stages, field: item.field, needsText: item.needsText, needsTrack: item.needsTrack,
-    defaultText: item.id === SUNO ? launch.context.musicPrompt ?? item.defaultText : item.defaultText,
+    trackOptional: item.trackOptional,
     license: item.license, use: item.use, version: item.version, example: item.example, format: item.format, conflicts: item.conflicts,
   });
 
@@ -507,10 +530,16 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
       if (origin && origin !== "null" && !hosts().has(origin.replace(/^http:\/\//, ""))) return send(res, 403, { error: "Wrong origin" });
 
       // Library demos and Cohortex examples carry the token in the path, since a sandboxed frame sends no cookie.
-      const tokenPath = /^\/t\/([A-Za-z0-9_-]+)\/(lib|examples)\/(.+)$/.exec(url.pathname);
+      const tokenPath = /^\/t\/([A-Za-z0-9_-]+)\/(lib|examples|media)\/(.+)$/.exec(url.pathname);
       if (tokenPath) {
         if (!matches(tokenPath[1])) return send(res, 403, { error: "Missing or wrong token" });
         const rel = decodeURIComponent(tokenPath[3]);
+        // Preview media verified at install, named by its sha256.
+        if (tokenPath[2] === "media") {
+          if (!MEDIA_FILE.test(rel)) return send(res, 404, { error: "Not found" });
+          return sendFile(res, safePath(join(info.path, ".cohortex", "media"), rel, { maxBytes: MAX_MEDIA }), SANDBOX_CSP,
+            { "Cache-Control": "private, max-age=86400, immutable" });
+        }
         if (tokenPath[2] === "lib") {
           if (!DEMO_PATH.test(rel)) return send(res, 404, { error: "Not found" });
           return sendFile(res, safePath(info.path, rel, { maxBytes: 8 * 1024 * 1024 }), SANDBOX_CSP);
@@ -542,7 +571,7 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
           film: launch.film, context: launch.context, stages: Object.fromEntries(STAGES.map((stage) => [stage, {
             status: launch.stages[stage].status, value: launch.stages[stage].value ?? null, source: launch.stages[stage].source ?? null,
             decision: launch.stages[stage].decision ?? null, lengths: launch.stages[stage].lengths ?? null,
-            options: options[stage] }])),
+            fieldReasons: launch.stages[stage].fieldReasons ?? {}, options: options[stage] }])),
           fields: fieldOptions, conflicts: rules.map(({ name, reason }) => ({ name, reason })), state, revision: (previous?.revision ?? 0) + 1,
           assets: `/t/${token}/`, library: { commit: info.commit, catalogVersion: info.manifest.catalogVersion },
         }, cookie);
@@ -568,6 +597,35 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
       if (url.pathname === "/api/measure" && req.method === "POST") {
         const request = await body(req);
         const measured = await measureTrack(request.path);
+        playable.add(measured.path);
+        return send(res, 200, measured);
+      }
+      // A track chosen with the file picker arrives as raw bytes. It is kept beside the launch file, named by its
+      // content, then measured like a typed path.
+      if (url.pathname === "/api/upload" && req.method === "POST") {
+        const name = (url.searchParams.get("name") ?? "").split(/[\\/]/).pop();
+        const ext = extname(name).toLowerCase();
+        if (!AUDIO_EXT.has(ext)) return send(res, 400, { error: "The track must be an audio file (wav, mp3, m4a, aac, flac, ogg or opus)." });
+        const stem = name.slice(0, -ext.length).replace(/[^A-Za-z0-9._ -]+/g, "-").trim().slice(0, 80) || "track";
+        mkdirSync(tracksDir, { recursive: true });
+        const tmp = join(tracksDir, `.${randomBytes(8).toString("hex")}.part`);
+        const digest = createHash("sha256");
+        await new Promise((done, fail) => {
+          let size = 0;
+          const out = createWriteStream(tmp);
+          req.on("data", (chunk) => {
+            size += chunk.length;
+            if (size > MAX_TRACK) { req.destroy(); out.destroy(); fail(new Error("The track is larger than 200 MB.")); return; }
+            digest.update(chunk);
+          });
+          req.on("error", fail);
+          out.on("error", fail);
+          out.on("finish", () => (size ? done() : fail(new Error("The file is empty."))));
+          req.pipe(out);
+        }).catch((error) => { rmSync(tmp, { force: true }); throw error; });
+        const target = join(tracksDir, `${stem}-${digest.digest("hex").slice(0, 12)}${ext}`);
+        renameSync(tmp, target);
+        const measured = await measureTrack(target);
         playable.add(measured.path);
         return send(res, 200, measured);
       }

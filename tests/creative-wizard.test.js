@@ -44,12 +44,14 @@ function fixtureHome(t) {
     `version https://git-lfs.github.com/spec/v1\noid sha256:${"a".repeat(64)}\nsize 1234\n`);
   put(root, "studio/src/motion/skillCatalog.ts", [
     "export const cards = [",
-    "  { id: 'good-skill', title: 'Good skill', useWhen: 'Explain a flow', license: 'MIT', category: 'Explainers', cover: 'x' },",
+    "  { id: 'good-skill', title: 'Good skill', useWhen: 'Explain a flow', license: 'MIT', category: 'Explainers', cover: archivedSkillPoster('x') },",
     "  { id: 'closed-skill', title: 'Closed', useWhen: 'x', license: 'Proprietary', category: 'Explainers' },",
     "  { id: 'ghost-skill', title: 'Ghost', useWhen: 'x', license: 'MIT', category: 'Explainers' },",
     "];",
   ].join("\n"));
   for (const id of ["good-skill", "closed-skill", "unlisted-skill"]) put(root, `library/skills/${id}/SKILL.md`, `---\nname: ${id}\n---\nBody\n`);
+  put(root, "studio/src/motion/scene-art/x.webp", "RIFF\u0000\u0000\u0000\u0000WEBPVP8 ");
+  put(root, "repository-media.json", { files: [] });
   put(root, "library/brand-kits/catalog.json", { entries: [{ id: "acme", name: "Acme", category: "Tech", description: "Bold", tags: ["Bold"],
     sample: { style: { font: "Inter" }, colors: ["#101010"] } }] });
   put(root, "library/design/systems/catalog.json", { systems: [{ id: "mono", title: "Mono", category: "Minimal", description: "Plain", swatches: ["#fff"] }] });
@@ -94,17 +96,17 @@ test("the library index keeps provenance and leaves out items without a permissi
   assert.equal(runCatalog(["search", "wipe", "--stage", "motion"], home).items[0].id, "openmotion:component/wipe-left");
 });
 
-test("a failed fetch fails the install and keeps the previous copy; the pinned copy is indexed without a fetch", (t) => {
+test("a failed fetch fails the install and keeps the previous copy; the pinned copy is indexed without a fetch", async (t) => {
   const { home, root } = fixtureHome(t);
-  const quiet = (fn) => { const { log } = console; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
+  const quiet = async (fn) => { const { log } = console; console.log = () => {}; try { return await fn(); } finally { console.log = log; } };
   const unreachable = join(home, "no-such-repository");
   const pointerFile = join(home, ".cohortex", "libraries", "openmotion.json");
   const pointer = readFileSync(pointerFile, "utf8");
-  assert.throws(() => quiet(() => installOpenMotion({ home, pin: { repository: unreachable, commit: "f".repeat(40) } })),
+  await assert.rejects(quiet(() => installOpenMotion({ home, pin: { repository: unreachable, commit: "f".repeat(40) } })),
     /OpenMotion library install failed/);
   assert.equal(readFileSync(pointerFile, "utf8"), pointer);
   assert.deepEqual(readdirSync(join(home, ".cohortex", "libraries")).sort(), [`openmotion-${COMMIT}`, "openmotion.json"]);
-  quiet(() => installOpenMotion({ home, pin: { repository: unreachable, commit: COMMIT } }));
+  await quiet(() => installOpenMotion({ home, pin: { repository: unreachable, commit: COMMIT } }));
   assert.equal(JSON.parse(readFileSync(join(root, ".cohortex", "manifest.json"), "utf8")).commit, COMMIT);
 });
 test("only format options carry a shipped demo; Audio and Delivery options carry no stand-in preview", () => {
@@ -208,7 +210,7 @@ test("the brief keeps each decision's source, lists chosen references and carrie
   assert.equal(brief.decisions.audio.music.measured.seconds, 61.2);
   // 12.4 s rounds to 12, 37 words at Ada's measured 2 words per second rounds to 19; the total is their sum.
   assert.deepEqual(brief.decisions.delivery.duration.length.parts.map((part) => part.seconds), [12, 19]);
-  assert.equal(brief.decisions.delivery.duration.length.label, "31 s");
+  assert.equal(brief.decisions.delivery.duration.length.label, "31 s, narration timed at Ada's measured pace");
   assert.ok(!JSON.stringify(brief).includes("delegated"));
   const references = Object.fromEntries(brief.references.map((entry) => [entry.id, entry]));
   assert.equal(references["openmotion:brandkit/acme"].use, "apply-palette-type");
@@ -221,12 +223,12 @@ test("the brief keeps each decision's source, lists chosen references and carrie
   const noMix = validateState({ launch: "hash", stages: { ...state.stages, audio: { fields: untouchedMix } } }, launch, items, rules);
   assert.throws(() => compileBrief(launch, noMix, items), /Still undecided: audio\.mix\. Choose an option or write your own\./);
 
-  // With no measured pace for the chosen voice, the narration part is not estimated and the total is a floor.
+  // A voice with no recorded pace is timed at the measured voice's pace, and the label names whose pace that is.
   const unmeasured = validateState({ launch: "hash", stages: { ...state.stages,
     audio: { fields: { ...audio, voice: { source: "user", id: "cohortex:option/voice-named", value: "Brook" } } } } }, launch, items, rules);
-  const floor = compileBrief(launch, unmeasured, items).brief.decisions.delivery.duration.length;
-  assert.deepEqual(floor.parts.map((part) => part.seconds), [12, null]);
-  assert.equal(floor.label, "At least 12 s, plus narration not yet measured");
+  const borrowed = compileBrief(launch, unmeasured, items).brief.decisions.delivery.duration.length;
+  assert.deepEqual(borrowed.parts.map((part) => part.seconds), [12, 19]);
+  assert.equal(borrowed.label, "31 s, narration timed at Ada's measured pace");
   assert.throws(() => validateLaunch(launchFor({ stages: { delivery: { lengths: [{ covers: "Everything", parts: [] }] } } }), items), /lists no parts/);
   assert.throws(() => validateState({ launch: "hash", stages: { delivery: { fields: { duration: { source: "user", length: "length-9" } } } } },
     launch, items, rules), /not a length option/);

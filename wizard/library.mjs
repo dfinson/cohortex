@@ -1,7 +1,8 @@
 // Reads the pinned OpenMotion creative library and the Cohortex classification. The installer builds the indexes with
 // this module, the wizard serves from it and the agent calls it through catalog.mjs, so all three apply the same rules:
 // IDs must match upstream's patterns, paths cannot leave the library, and items without a permissive license are absent.
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,13 @@ export const MAX_READ = 1024 * 1024;
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const classificationPath = join(here, "data", "classification.json");
+// Pinned previews for registry components and brand kit covers, which the OpenMotion checkout does not carry.
+export const previewMediaPath = join(here, "data", "preview-media.json");
+// Preview media lives in <root>/.cohortex/media under its content hash.
+export const MEDIA_FILE = /^[a-f0-9]{64}\.(mp4|webm|webp|jpg|jpeg|png|gif)$/;
+export const MAX_MEDIA = 8 * 1024 * 1024;
+const MEDIA_EXT = /^(mp4|webm|webp|jpg|jpeg|png|gif)$/;
+const HOSTED_MEDIA = "https://releases.open-design.ai/open-motion/media/sha256/";
 export const pointerPath = (home = homedir()) => join(home, ".cohortex", "libraries", "openmotion.json");
 
 const LFS = /^version https:\/\/git-lfs\.github\.com\/spec\/v1\noid sha256:([a-f0-9]{64})\nsize ([1-9][0-9]*)\n$/;
@@ -91,11 +99,17 @@ export function parseSkillCards(source) {
   const cards = new Map();
   for (const line of String(source ?? "").split(/\r?\n/)) {
     if (!/^\s*\{\s*id:\s*'/.test(line)) continue;
-    const head = line.split(/\bcover:/)[0];
+    const [head, ...rest] = line.split(/\bcover:/);
     const card = {};
     for (const match of head.matchAll(/\b(id|title|useWhen|repository|license|category|tagline|name|output):\s*'((?:\\.|[^'\\])*)'/g)) {
       card[match[1]] ??= match[2].replace(/\\(.)/g, "$1");
     }
+    // The cover names upstream's archived preview, which can differ from the card ID.
+    const tail = rest.join("cover:");
+    const animated = /archivedSkillCover\('([a-z0-9][a-z0-9-]{0,99})'(?:,\s*'(mp4|webm|gif)')?\)/.exec(tail);
+    const still = /archivedSkillPoster\('([a-z0-9][a-z0-9-]{0,99})'\)/.exec(tail);
+    if (animated) card.cover = { name: animated[1], format: animated[2] ?? "mp4" };
+    else if (still) card.cover = { name: still[1], format: null };
     if (card.id) cards.set(card.id, card);
   }
   return cards;
@@ -127,9 +141,88 @@ function templateRecord(root, id) {
   };
 }
 
+// Collects every preview file the wizard shows, keyed by content hash. Hosted files carry a URL the installer downloads
+// and verifies; files already in the checkout carry their library path and are copied.
+function mediaResolver(root) {
+  const media = new Map();
+  const hosted = new Map();
+  try {
+    const listing = JSON.parse(safeRead(root, "repository-media.json", { maxBytes: 4 * MAX_READ }).toString("utf8"));
+    for (const file of listing.files ?? []) if (typeof file.path === "string") hosted.set(file.path, file);
+  } catch { /* An older checkout without the listing resolves only local and pointer media. */ }
+  const add = (entry, ext) => {
+    ext = String(ext).toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(entry.sha256 ?? "") || !MEDIA_EXT.test(ext) || !(entry.bytes > 0) || entry.bytes > MAX_MEDIA) return null;
+    const file = `${entry.sha256}.${ext}`;
+    if (!media.has(file)) media.set(file, { file, ...entry });
+    return file;
+  };
+  const extOf = (rel) => rel.slice(rel.lastIndexOf(".") + 1);
+  const listed = (rel) => {
+    const entry = hosted.get(rel);
+    return entry ? add({ url: `${HOSTED_MEDIA}${entry.sha256}.${extOf(rel)}`, bytes: entry.bytes, sha256: entry.sha256 }, extOf(rel)) : null;
+  };
+  const pointer = (rel) => {
+    try {
+      const match = LFS.exec(readFileSync(safePath(root, rel)).toString("utf8"));
+      return match ? add({ url: `${HOSTED_MEDIA}${match[1]}.${extOf(rel)}`, bytes: Number(match[2]), sha256: match[1] }, extOf(rel)) : null;
+    } catch { return null; }
+  };
+  const local = (rel) => {
+    try {
+      const buffer = safeRead(root, rel, { maxBytes: MAX_MEDIA });
+      return add({ from: rel, bytes: buffer.length, sha256: createHash("sha256").update(buffer).digest("hex") }, extOf(rel));
+    } catch { return null; }
+  };
+  const remote = (entry) => {
+    if (!entry?.url) return null;
+    let url;
+    try { url = new URL(entry.url); } catch { return null; }
+    if (url.protocol !== "https:") return null;
+    return add({ url: entry.url, bytes: entry.bytes, sha256: entry.sha256 }, extOf(url.pathname));
+  };
+  // Mirrors upstream's archivedSkillCover and archivedSkillPoster: the hosted clip, then a poster from the hosted
+  // covers, the bundled scene art or the preview pointers.
+  const skill = (cover) => {
+    if (!cover) return null;
+    const animation = cover.format
+      ? listed(`studio/src/motion/skill-covers/${cover.name}.${cover.format}`) ?? pointer(`studio/preview-media/${cover.name}.${cover.format}`)
+      : null;
+    const poster = listed(`studio/src/motion/skill-covers/${cover.name}.webp`)
+      ?? local(`studio/src/motion/scene-art/${cover.name}.webp`) ?? pointer(`studio/preview-media/${cover.name}.webp`);
+    if (animation && cover.format !== "gif") return { type: "clip", video: animation, poster };
+    const still = animation ?? poster;
+    return still ? { type: "image", file: still } : null;
+  };
+  return { media, skill, remote };
+}
+
+const TOKEN_KEYS = { bg: "bg", surface: "surface", fg: "fg", "fg-2": "fg2", muted: "muted", accent: "accent", "accent-on": "accentOn",
+  border: "border", "font-display": "fontDisplay", "font-body": "fontBody", "font-mono": "fontMono", "radius-md": "radius", "elev-raised": "shadow" };
+
+// Reads the :root block of a design system's tokens.css, resolving var() references. Values that stay unresolved, or
+// that could load anything, are dropped.
+function systemTokens(root, id) {
+  const css = text(root, `library/design/systems/${id}/tokens.css`);
+  const block = css && /:root\s*\{([\s\S]*?)\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ""));
+  if (!block) return null;
+  const vars = {};
+  for (const match of block[1].matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/gi)) vars[match[1]] = match[2].trim();
+  const resolve = (value, depth = 0) => depth > 4 ? value
+    : value.replace(/var\(--([a-z0-9-]+)\)/gi, (all, name) => vars[name] === undefined ? all : resolve(vars[name], depth + 1));
+  const tokens = {};
+  for (const [name, key] of Object.entries(TOKEN_KEYS)) {
+    if (vars[name] === undefined) continue;
+    const value = resolve(vars[name]);
+    if (value.length <= 200 && !/var\(|color-mix|url\(|expression|[<>{}\\]/i.test(value)) tokens[key] = value;
+  }
+  return tokens.bg && tokens.fg ? tokens : null;
+}
+
 // Builds every record the wizard and the four catalog calls read. Skills and components whose license is unknown or not
 // permissive, and skill cards without a local directory, are left out and listed in the manifest.
-export function readLibrary(root, classification = loadClassification()) {
+export function readLibrary(root, classification = loadClassification(), previewMedia = readJson(previewMediaPath)) {
+  const resolver = mediaResolver(root);
   const catalog = readJson(join(root, "library", "templates", "catalog", "catalog.json"));
   const version = catalog.publication?.version ?? null;
   const templates = [];
@@ -159,20 +252,24 @@ export function readLibrary(root, classification = loadClassification()) {
       repository: card?.repository || undefined,
       license,
       localSource: { directory: `library/skills/${dir}` },
+      example: resolver.skill(card?.cover),
     });
   }
   for (const card of cards.values()) {
     if (!existsSync(join(skillsDir, card.id, "SKILL.md"))) excluded.push({ id: `openmotion:skill/${card.id}`, license: card.license ?? "unknown", reason: "no local directory" });
   }
 
+  const kitCovers = previewMedia?.brandkits ?? {};
+  const componentPreviews = previewMedia?.components ?? {};
   const brandkits = (readJson(join(root, "library", "brand-kits", "catalog.json")).entries ?? []).map((entry) => ({
     id: entry.id, name: display(entry.name), category: entry.category, description: display(entry.description),
     tags: (entry.tags ?? []).map((tag) => String(tag).toLowerCase()),
-    style: entry.sample?.style ?? {}, palette: entry.sample?.colors ?? [],
+    style: entry.sample?.style ?? {}, palette: entry.sample?.colors ?? [], cover: resolver.remote(kitCovers[entry.id]?.still),
   }));
   const systems = (readJson(join(root, "library", "design", "systems", "catalog.json")).systems ?? []).map((entry) => ({
     id: entry.id, name: display(entry.title), category: entry.category, description: display(entry.description),
     tags: [String(entry.category ?? "").toLowerCase()].filter(Boolean), swatches: entry.swatches ?? [],
+    tokens: SKILL_ID.test(entry.id ?? "") ? systemTokens(root, entry.id) : null, cover: resolver.remote(kitCovers[entry.id]?.still),
   }));
   const registry = readJson(join(root, "library", "components", "registry", "catalog.json"));
   // A registry item without its own license falls under OpenMotion's root Apache-2.0 license.
@@ -180,12 +277,17 @@ export function readLibrary(root, classification = loadClassification()) {
   for (const item of registry.items ?? []) {
     const license = item.license ?? "Apache-2.0";
     if (!isPermissive(license)) { excluded.push({ id: `openmotion:component/${item.name}`, license }); continue; }
+    const preview = componentPreviews[item.name];
+    const video = resolver.remote(preview?.video);
+    const still = video ? null : resolver.remote(preview?.still);
     components.push({
       id: item.name, name: display(item.title ?? item.name), type: item.type, description: display(item.description),
       tags: (item.tags ?? []).map((tag) => String(tag).toLowerCase()), duration: item.duration ?? null, license,
+      example: video ? { type: "clip", video } : still ? { type: "image", file: still } : null,
     });
   }
-  return { version, templates, skills, brandkits, systems, components, componentRevision: registry.revision ?? null, excluded };
+  return { version, templates, skills, brandkits, systems, components, componentRevision: registry.revision ?? null, excluded,
+    media: [...resolver.media.values()] };
 }
 
 const stagesFor = (tags, map) => STAGES.filter((stage) => (map[stage] ?? []).some((tag) => tags.includes(tag)));
@@ -211,21 +313,25 @@ export function buildItems(library, commit, classification = loadClassification(
       id: om("skill", s.skillId), sourceId: s.skillId, source: "openmotion", kind: "skill", name: s.title, description: s.description,
       detail: s.output, category: s.category, tags: s.tags, stages: classification.skillCategories?.[s.category] ?? [],
       version: library.version, commit: short, license: s.license, use: "follow-design-document", reference: s.localSource.directory,
-      repository: s.repository, example: null,
+      repository: s.repository, example: s.example,
     });
   }
   for (const k of library.brandkits) {
     items.push({
       id: om("brandkit", k.id), sourceId: k.id, source: "openmotion", kind: "brandkit", name: k.name, description: k.description,
       category: k.category, tags: k.tags, stages: ["visual"], version: library.version, commit: short, license: "Apache-2.0",
-      use: "apply-palette-type", reference: "library/brand-kits/catalog.json", example: { type: "palette", style: k.style, palette: k.palette },
+      use: "apply-palette-type", reference: "library/brand-kits/catalog.json",
+      example: { type: "palette", style: k.style, palette: k.palette, ...(k.cover ? { cover: k.cover } : {}) },
     });
   }
   for (const d of library.systems) {
     items.push({
       id: om("design-system", d.id), sourceId: d.id, source: "openmotion", kind: "design-system", name: d.name, description: d.description,
       category: d.category, tags: d.tags, stages: ["visual"], version: library.version, commit: short, license: "Apache-2.0",
-      use: "follow-design-document", reference: `library/design/systems/${d.id}`, example: { type: "swatches", swatches: d.swatches },
+      use: "follow-design-document", reference: `library/design/systems/${d.id}`,
+      example: d.tokens
+        ? { type: "specimen", tokens: d.tokens, swatches: d.swatches, ...(d.cover ? { cover: d.cover } : {}) }
+        : { type: "swatches", swatches: d.swatches },
     });
   }
   for (const c of library.components) {
@@ -233,7 +339,7 @@ export function buildItems(library, commit, classification = loadClassification(
       id: om("component", c.id), sourceId: c.id, source: "hyperframes-registry", kind: "component", name: c.name,
       description: c.description, category: c.type, tags: c.tags, stages: stagesFor(c.tags, classification.componentTags ?? {}),
       version: library.componentRevision, commit: short, license: c.license, use: "adapt-code",
-      reference: "library/components/registry/catalog.json", example: null,
+      reference: "library/components/registry/catalog.json", example: c.example,
     });
   }
   for (const entry of classification.cohortex ?? []) {
@@ -282,6 +388,16 @@ export function writeIndexes(root, commit, classification = loadClassification()
   const manifest = { schema: "cohortex.openmotion-library/1", commit, catalogVersion: library.version,
     skillVersion: commit ? commit.slice(0, 12) : null, counts, excluded: library.excluded };
   write("manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  // Library files are copied now; hosted files are listed for the installer to download and verify.
+  mkdirSync(join(out, "media"), { recursive: true });
+  const plan = [];
+  for (const entry of library.media) {
+    const target = join(out, "media", entry.file);
+    if (entry.from) {
+      if (!existsSync(target)) { copyFileSync(safePath(root, entry.from, { maxBytes: MAX_MEDIA }), `${target}.tmp`); renameSync(`${target}.tmp`, target); }
+    } else plan.push({ file: entry.file, url: entry.url, bytes: entry.bytes, sha256: entry.sha256 });
+  }
+  write("media-plan.json", `${JSON.stringify({ schema: "cohortex.openmotion-media/1", files: plan }, null, 2)}\n`);
   return manifest;
 }
 
