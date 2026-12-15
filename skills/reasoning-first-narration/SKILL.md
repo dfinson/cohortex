@@ -13,37 +13,38 @@ Before drafting or revising, invoke `reasoning-first-writing` through the host's
 
 This skill adds spoken delivery and visual truth. Within source accuracy, substance, attribution and scope, prioritize first-listen comprehension and narrative flow over brevity or a feature inventory. When required coverage cannot fit the requested duration, return that tradeoff to the director instead of silently dropping scope or racing through it. The target is a knowledgeable engineer naturally walking colleagues through what they see; accurate short sentences can still sound like compressed release notes.
 
-## Opening hook
+## Opening: the frame is the hook
 
-When narration opens a demo, walkthrough, video or talk, its first spoken lines must be a hook: a few sentences that make this audience care by opening a gap the piece later closes. Without an explicit hook, technical narration drifts into a definition, an agenda or a feature list.
+The first spoken lines state the whole in the viewer's terms, from something they already know, and name what the piece will show them. That is the hook. A listener who knows where the piece is going pays attention to each part, because they know where it fits. Hiding the destination to create suspense makes every part a fragment until the end.
 
-Hook types to choose from, with the condition under which each fails:
+Follow the outline from `reasoning-first-writing`'s Structure section. The opening covers its first section in the shape's order:
 
-| Type | Fails when |
+| Shape | The opening says |
 | --- | --- |
-| Concrete case: a real user, input or failure carried to its outcome | The case is generic or unrelated to the main argument |
-| End result first: the finished output before any mechanism | It opens on setup, installation or a file listing |
-| Stakes: what the problem costs this audience | The cost is abstract |
-| Surprising result: a supported outcome the viewer would not predict | The piece never explains it |
-| Answerable question the piece answers | It is vague or rhetorical |
-| Before and after | It needs background the viewer lacks |
+| Process | Who starts it, what they want, and what they end up with |
+| System | What the system is for and its main parts |
+| Concept | The problem the idea answers |
+| Argument or Incident | The answer or the outcome, stated first |
+| Comparison | What is different now and what it was different from |
+| Finding | The question and, briefly, the answer |
+| Proposal | The situation and the decision being asked for |
 
-The hook passes only when every item holds:
+The opening passes only when every item holds:
 
-1. It names a specific user, case, result or problem rather than a product category.
-2. It fits within the first two spoken sentences, about 35 words.
-3. It opens a gap (a question, stakes or an unexplained result) rather than summarizing the piece.
-4. The sources support every claim in it. Overpromising fails.
-5. A named later scene pays it off, and the close calls back to it.
+1. It enters from something this viewer already knows: the real trigger, a familiar situation, or the question they asked.
+2. A viewer who heard only the opening can say what the piece is about and roughly what it will cover.
+3. It names something specific (a person, a request, a result, a problem) rather than a product category.
+4. It fits within the first two or three spoken sentences, about 50 words.
+5. The sources support every claim in it. Overpromising fails.
 6. It uses none of the failing openings below.
 
-Failing openings: a definition of the subject ("X is a..."), a greeting or self-introduction, an agenda or "in this video", a runtime promise, a repository or folder tour, a list of features or components, and background scene-setting before the stakes.
+Failing openings: a definition of the subject ("X is a..."), a greeting or self-introduction, a bare list of section titles, a runtime promise, a repository or folder tour, a list of features or components with no frame, a detail or artifact shown before the viewer knows what it belongs to, and a mystery withheld for suspense.
 
 These examples show variety. They are illustrative only; never reuse their wording.
 
-- Case: "One pull request changed how four layers talk to each other. The reviewer had ten minutes to understand all four."
-- Result: "Everything in this video, from script to voice, came from a pull request the agent had never seen."
-- Question: "Why does a one-line configuration change need three reviewers?"
+- Process: "You ask your assistant for a two-minute demo of a pull request. Here is what happens between that request and the finished video, step by step."
+- Comparison: "Reviewers used to get a wall of text for this change. Now they get the same change as a before and after video, and the difference is easier to judge."
+- Finding: "Why does a one-line configuration change need three reviewers? Because the line controls three systems, and here is each one."
 
 ## Gates
 
@@ -51,7 +52,6 @@ These examples show variety. They are illustrative only; never reuse their wordi
 
 - For an edit, keep effective wording unless the request or a failed rule calls for revision. Request missing factual material instead of inventing it.
 - Select one delivery mode: explicit TTS, then explicit teleprompter, then explicit human live or recorded; otherwise human recorded.
-- Keep the audience's established knowledge level; explain terms only when teaching is requested or comprehension depends on it.
 
 ### G2. Visual and argument fidelity
 
@@ -62,13 +62,13 @@ These examples show variety. They are illustrative only; never reuse their wordi
 
 ### G3. Spoken text
 
-- Orient before each unfamiliar detail: what the listener is looking at, why it matters, then mechanism and consequence. Name the visible object rather than an ambiguous "this".
+- Name the visible object rather than an ambiguous "this".
 - One consequential thought at a time, in natural sentences with contractions and varied length. Split overloaded utterances at real idea boundaries without losing the causal link. Word counts do not prove comprehensibility.
 - State the situation before the action it prompts: the need, then the action, then its effect. Explain what a feature does on its own before its options.
-- Introduce every name and term before relying on it (people, firms, products, features, screen regions such as "the side list", placeholder conventions) with a short spoken introduction or by showing it while named. Do not assume the listener read the storyboard or heard an earlier scene.
+- Apply the foundation's names-before-use rule to everything spoken: people, firms, products, features, screen regions such as "the side list", and placeholder conventions. Do not assume the listener read the storyboard or heard an earlier scene.
 - Connect each change to why it matters and to the next visible step, reusing the same terms for the same objects; avoid chains of isolated feature announcements. Distinguish baseline behavior from the new contribution.
 - Give a new idea and its on-screen evidence time to land; coordinate inspection holds with the production owner instead of filling every pause.
-- Remove unnecessary repetition and section recaps; keep a useful hook payoff.
+- Remove unnecessary repetition and section recaps. The close may return to the opening's frame to show it is complete.
 - Exclude, case-insensitive: "let's dive in", "without further ado", "it is important to note", "we will now proceed", "this functionality enables", "game-changing", "seamless", "in summary". Replace filler with precise information, not a synonym.
 - Do not insert a scripted "Not X, not Y, but Z" sequence; keep supported contrasts.
 
@@ -80,9 +80,10 @@ These examples show variety. They are illustrative only; never reuse their wordi
 
 ### G5. Release
 
-Recheck the foundation, hook, visual and argument sequence, spoken text and delivery. Then run one whole-script first-listen pass at spoken pace against the screen sequence:
+Recheck the foundation, opening, visual and argument sequence, spoken text and delivery. Check the script against the outline: the sections appear in the outline's order, each says what the outline says it says, and each states its link to the next. Then run one whole-script first-listen pass at spoken pace against the screen sequence:
 
-- Can a listener new to the work identify the object, follow what changes, understand the consequence and connect each section to the story without rereading?
+- After the opening alone, can a listener say what the piece is about and what it will cover?
+- Can a listener new to the work identify the object, follow what changes, understand the consequence and connect each section to the whole without rereading?
 - Has every action line been preceded by the situation that prompts it?
 - Was every name, term, placeholder or screen region introduced at or before first use?
 - Do setup and transitions hold?

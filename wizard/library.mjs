@@ -14,7 +14,7 @@ export const PERMISSIVE = new Set(["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-C
 // A license or an SPDX AND expression qualifies only when every part is permissive. OR, WITH and parentheses do not.
 export const isPermissive = (license) => typeof license === "string"
   && license.split(" AND ").every((part) => PERMISSIVE.has(part.trim()));
-export const STAGES = ["story", "visual", "evidence", "motion", "audio", "delivery"];
+export const STAGES = ["outline", "evidence", "visual", "motion", "audio", "delivery"];
 export const MAX_READ = 1024 * 1024;
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -408,6 +408,8 @@ export function readItems(root) {
 // Case-insensitive search over name, description, category and tags; every term must match.
 export function searchItems(items, { query = "", stage, kind, limit = 60, offset = 0 } = {}) {
   if (typeof query !== "string" || query.length > 200) throw new Error("Invalid query");
+  if (stage === "story") throw new Error("The story stage is now outline: search --stage outline for openings.");
+  if (stage && !STAGES.includes(stage)) throw new Error(`Unknown stage ${JSON.stringify(stage)}; stages are ${STAGES.join(", ")}.`);
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = items.filter((item) => (!stage || item.stages?.includes(stage)) && (!kind || item.kind === kind)
     && terms.every((term) => `${item.name} ${item.description} ${item.category ?? ""} ${(item.tags ?? []).join(" ")}`.toLowerCase().includes(term)));

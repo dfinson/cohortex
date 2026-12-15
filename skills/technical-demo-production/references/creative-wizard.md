@@ -15,8 +15,9 @@ components carrying OFL-1.1 font files are excluded. The page never calls a mode
 
 - `status`: the library's revision and counts.
 - `search [terms] --stage <stage> [--kind <kind>] [--limit n] [--offset n]`:
-  compact matches for one stage (`story`, `visual`, `evidence`, `motion`,
-  `audio`, `delivery`). Use it to pick launch options.
+  compact matches for one stage (`outline`, `evidence`, `visual`, `motion`,
+  `audio`, `delivery`). Use it to pick launch options. Outline items are
+  openings, each fitting the explanation shapes in its `shapes`.
 - `reference <id>`: the chosen item's guidance and implementation reference.
   Fetch this only for items in the brief.
 - `openmotion_list_templates`, `openmotion_list_skills`,
@@ -39,6 +40,9 @@ Write `<film>.launch.json` in the film's workspace:
   "film": "dry-run-plan",
   "context": {
     "intent": "...", "subject": "...", "audience": "...", "scope": "...",
+    "shape": "process",
+    "startsFrom": "A developer types a request into Copilot",
+    "whole": "One or two sentences that state the whole idea before any part of it.",
     "objectives": ["..."], "evidence": ["..."], "constraints": ["..."],
     "preferences": [
       { "stage": "audio", "field": "voice", "value": "...", "source": "remembered", "from": "..." },
@@ -50,12 +54,25 @@ Write `<film>.launch.json` in the film's workspace:
     "tracks": ["/absolute/path/to/track.wav"]
   },
   "stages": {
-    "story": { "status": "open", "options": [{ "id": "...", "reason": "...", "recommended": true }] },
+    "outline": {
+      "status": "open",
+      "options": [{ "id": "cohortex:technique/failure-first", "reason": "...", "recommended": true }],
+      "outlines": [
+        { "id": "request-to-plan", "title": "From request to plan", "shape": "process", "reason": "...", "recommended": true,
+          "sections": [
+            { "id": "request", "heading": "The request", "says": "...", "evidence": ["..."] },
+            { "id": "plan", "heading": "The plan", "says": "...", "link": "The request is turned into ...", "evidence": ["..."] }
+          ],
+          "lengths": [
+            { "covers": "Request through plan", "reason": "...", "recommended": true,
+              "parts": [{ "label": "Typing the request", "section": "request", "seconds": "<measured>" },
+                        { "label": "Plan, narration", "section": "plan", "words": "<drafted count>" }] }
+          ] }
+      ]
+    },
+    "evidence": { "status": "open", "options": [{ "id": "...", "reason": "..." }] },
     "audio": { "status": "open", "fieldReasons": { "cohortex:option/music-suno": "..." } },
-    "delivery": { "status": "open", "fieldReasons": { "...": "..." }, "lengths": [
-      { "covers": "The plan output", "reason": "...", "recommended": true,
-        "parts": [{ "label": "Recorded dry run", "seconds": "<measured>" }, { "label": "Opening line, narration", "words": "<drafted count>" }] }
-    ] }
+    "delivery": { "status": "open", "fieldReasons": { "...": "..." } }
   },
   "previous": "dry-run-plan.brief.json"
 }
@@ -86,16 +103,44 @@ Write `<film>.launch.json` in the film's workspace:
   option of that stage to what choosing it would mean for this film (at most
   300 characters); the page shows it above the option's general description.
   Give one for every field option the film makes a real difference to.
-- Delivery's `lengths` are what the film could cover. Each lists its parts:
-  a recording with its measured `seconds`, or narration with the `words` of
-  its drafted lines. Narration is timed at the chosen voice's measured pace
-  from `context.paces`, a number recorded after an earlier film in that
-  voice. When the chosen voice has no recorded pace, the first measured
-  voice's pace is used and the label names it, for example "31 s, narration
-  timed at Ada's measured pace". A launch with narration drafted as words and
-  no measured pace is refused: give the part's measured `seconds` instead. A
-  length option with no parts is refused. The user can also write their own
-  length.
+- `shape`, `startsFrom` and `whole` are required. `shape` names the order the
+  explanation takes, one of the shapes in `reasoning-first-writing`
+  (`process`, `system`, `concept`, `argument`, `comparison`, `finding`,
+  `incident`, `proposal`, `defect`). `startsFrom` is where the viewer starts,
+  for example the person typing their request, not the first artifact the
+  system writes. `whole` states the whole idea in a sentence or two. The page
+  shows these three first, and every outline is built from them.
+- The outline stage replaces the old story stage. A launch that still names
+  `story` is refused, and a remembered `story` preference is read as
+  `outline`. `outlines` are the orders the film could take, at least one when
+  the stage is open. Each has a short lowercase `id`, a `title`, its `shape`
+  and at least two `sections` in the order the viewer meets them. Each
+  section has an `id`, a `heading` and what it `says`. Every section after
+  the first has a `link`: how it follows from the one before. A section's
+  `evidence` lists option ids from the evidence stage's options, the one pool
+  where each preview is authored once.
+- The outline stage's `options` are openings, the way the first section is
+  presented. Each must fit the shape of an outline on offer (its `shapes`
+  in the library). When the user picks an outline, openings that do not fit
+  its shape are dropped.
+- Lengths belong to each outline, never to delivery: a launch with
+  `delivery.lengths` is refused. Each length lists its parts, each naming its
+  `section`, and must cover every section. A shorter film goes less deep in
+  each section instead of leaving one out, so a length that drops a section
+  is refused. A part is a recording with its measured `seconds` or narration
+  with the `words` of its drafted lines. Narration is timed at the chosen
+  voice's measured pace from `context.paces`, a number recorded after an
+  earlier film in that voice. When the chosen voice has no recorded pace, the
+  first measured voice's pace is used and the label names it, for example
+  "31 s, narration timed at Ada's measured pace". A launch with narration
+  drafted as words and no measured pace is refused: give the part's measured
+  `seconds` instead. A length option with no parts is refused. The user can
+  also write their own length.
+- Evidence is chosen per section of the chosen outline, from that section's
+  `evidence`. A section with no evidence is narration only. Choosing another
+  outline clears the evidence and length picked for the previous one.
+- A settled outline stage may carry its `outline` (or `decision.outline`), so
+  evidence and lengths still follow its sections.
 - Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
 - Music offers no music, an original track from Suno, a track the user
   supplies and Write my own. Choosing Suno decides the source
@@ -128,13 +173,21 @@ same launch file resumes where the user left off.
 ## Use the brief
 
 `<film>.brief.json` (`cohortex.creative-brief/1`) carries the intent, scope,
-audience, objectives, constraints, evidence, preferences with their sources,
-one decision per stage, the references of chosen items and a readable
-`summary`. Each decision's `source` is `user`, `remembered` or `request`;
-`recommended: true` marks an option the agent suggested, which stays the
-user's choice when picked. `custom` is the user's own words. Delivery's
-duration carries the chosen length's parts, its total and, when narration is
-timed from words, the voice and measured pace it was timed at.
+audience, shape, where the viewer starts, the whole idea, objectives,
+constraints, evidence, preferences with their sources, one decision per stage,
+the references of chosen items and a readable `summary`. Each decision's
+`source` is `user`, `remembered` or `request`; `recommended: true` marks an
+option the agent suggested, which stays the user's choice when picked.
+`custom` is the user's own words. The outline decision carries the chosen
+`outline` with its sections and links, and the opening in `choices`. The
+evidence decision lists `sections`, each with its heading and the evidence
+chosen for it. Delivery's duration carries the chosen length's parts with
+their sections, its total and, when narration is timed from words, the voice
+and measured pace it was timed at. A brief written before the outline stage
+existed carries its `story` decision into `outline` when reopened.
+
+Write the script and storyboard section by section in the outline's order,
+opening on the whole and where the viewer starts.
 
 Show the summary lines in the conversation, then add the brief's decisions,
 sources and references to the production notes. They are settled decisions:

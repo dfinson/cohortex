@@ -32,26 +32,16 @@
   <div class="title">Result first</div>
   <div class="big" id="rf-result" style="top:200px">Install finished in <span class="accent">41 s</span></div>
   <div class="pill ok" id="rf-badge" style="left:64px;top:320px">Done</div>
-  <div class="big" id="rf-how" style="top:440px;font-size:40px;color:#8b949e">Here is how it got there</div>
+  <div class="big" id="rf-how" style="top:440px;font-size:40px;color:#8b949e">Then the reasons, in order</div>
 </section>
 
 <section class="scene" id="failure-first">
-  <div class="title">Failure first</div>
+  <div class="title">Problem first</div>
   <div class="box mono" style="left:64px;top:140px;width:1152px;height:300px;padding:28px;font-size:26px">
     <div>$ deploy --prod</div>
     <div id="ff-err" style="color:#ff7b72">error: config missing, deploy stopped</div>
   </div>
   <div class="pill ok" id="ff-fix" style="left:64px;top:500px">Now it works</div>
-</section>
-
-<section class="scene" id="mechanism-first">
-  <div class="title">Mechanism first</div>
-  <div class="node" id="mf-a" style="left:120px;top:300px">Request</div>
-  <div class="node" id="mf-b" style="left:530px;top:300px">Queue</div>
-  <div class="node" id="mf-c" style="left:940px;top:300px">Worker</div>
-  <div class="line" id="mf-l1" style="left:340px;top:345px;width:190px"></div>
-  <div class="line" id="mf-l2" style="left:750px;top:345px;width:190px"></div>
-  <div class="big" id="mf-out" style="top:500px;font-size:40px">So the result follows from the parts</div>
 </section>
 
 <section class="scene" id="question-first">
@@ -137,7 +127,7 @@
 
 <script>
 (function () {
-  var ids = ["result-first", "failure-first", "mechanism-first", "question-first", "app-capture", "terminal-capture",
+  var ids = ["result-first", "failure-first", "question-first", "app-capture", "terminal-capture",
     "code-walkthrough", "side-by-side", "traced-diagram", "illustration"];
   var current = null;
   function $(id) { return document.getElementById(id); }
@@ -156,11 +146,6 @@
       var err = $("ff-err"); err.style.opacity = span(t, 0.8, 1.4);
       err.style.transform = "translateX(" + (t > 1.4 && t < 2.2 ? Math.sin(t * 40) * 6 : 0) + "px)";
       show($("ff-fix"), span(t, 4, 5));
-    },
-    "mechanism-first": function (t) {
-      show($("mf-a"), span(t, 0, 0.8)); show($("mf-b"), span(t, 1.2, 2)); show($("mf-c"), span(t, 2.4, 3.2));
-      $("mf-l1").style.transform = "scaleX(" + span(t, 0.8, 1.4) + ")"; $("mf-l2").style.transform = "scaleX(" + span(t, 2, 2.6) + ")";
-      show($("mf-out"), span(t, 4, 5));
     },
     "question-first": function (t) { show($("qf-q"), span(t, 0, 1.2)); show($("qf-a"), span(t, 3.5, 4.5)); },
     "app-capture": function (t) {

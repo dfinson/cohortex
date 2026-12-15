@@ -1,19 +1,18 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "uncardedSkills": {
     "openmotion-brandkit": { "license": "Apache-2.0", "category": "Brand & covers" },
     "openmotion-design-remix": { "license": "Apache-2.0", "category": "Motion techniques" },
     "openmotion-presenter-story": { "license": "Apache-2.0", "category": "Explainers" }
   },
   "templateTags": {
-    "story": ["brand promotion", "product launch", "partnership announcement", "event promotion", "milestones and results"],
     "evidence": ["interface animation", "product demo"],
     "visual": ["text animation", "3d animation", "graphic animation"]
   },
   "skillCategories": {
-    "Explainers": ["story", "evidence"],
-    "Product promos": ["story", "visual", "motion"],
-    "Product ads": ["story", "visual", "motion"],
+    "Explainers": ["evidence"],
+    "Product promos": ["visual", "motion"],
+    "Product ads": ["visual", "motion"],
     "Brand & covers": ["visual"],
     "Motion techniques": ["motion"],
     "Talking-head & editing": ["evidence", "audio"]
@@ -39,10 +38,9 @@
     ]
   },
   "cohortex": [
-    { "id": "cohortex:technique/result-first", "kind": "technique", "name": "Result first", "description": "Open on the real outcome, then show how it happened.", "category": "Story structure", "tags": ["hook", "outcome", "proof"], "stages": ["story"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#result-first" } },
-    { "id": "cohortex:technique/failure-first", "kind": "technique", "name": "Failure first", "description": "Start from the mistake or pain the subject removes, then resolve it.", "category": "Story structure", "tags": ["hook", "problem", "contrast"], "stages": ["story"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#failure-first" } },
-    { "id": "cohortex:technique/mechanism-first", "kind": "technique", "name": "Mechanism first", "description": "Trace how it works step by step until the outcome follows.", "category": "Story structure", "tags": ["explainer", "mechanism", "trace"], "stages": ["story"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#mechanism-first" } },
-    { "id": "cohortex:technique/question-first", "kind": "technique", "name": "Question first", "description": "Pose the question the audience already has and answer it with evidence.", "category": "Story structure", "tags": ["hook", "question", "explainer"], "stages": ["story"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#question-first" } },
+    { "id": "cohortex:technique/result-first", "kind": "technique", "name": "Result first", "description": "State the answer or outcome as the frame, then give the reasons or the causal chain. Only for shapes that lead with the answer.", "category": "Opening", "tags": ["opening", "outcome", "answer-first"], "stages": ["outline"], "shapes": ["argument", "incident"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#result-first" } },
+    { "id": "cohortex:technique/failure-first", "kind": "technique", "name": "Problem first", "description": "Frame the film with the problem the subject removes, in the viewer's terms, before naming any part.", "category": "Opening", "tags": ["opening", "problem", "contrast"], "stages": ["outline"], "shapes": ["process", "concept", "proposal"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#failure-first" } },
+    { "id": "cohortex:technique/question-first", "kind": "technique", "name": "Question first", "description": "Frame the film with the question the viewer already has, then answer it in the outline's order.", "category": "Opening", "tags": ["opening", "question"], "stages": ["outline"], "shapes": ["process", "system", "concept", "finding"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#question-first" } },
     { "id": "cohortex:technique/app-capture", "kind": "technique", "name": "Real application capture", "description": "Record the running application at native size, cued to the narration.", "category": "Evidence", "tags": ["capture", "browser", "ui", "proof"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/cue-synced-demo", "example": { "type": "demo", "path": "examples/technique.html#app-capture" } },
     { "id": "cohortex:technique/terminal-capture", "kind": "technique", "name": "Real terminal capture", "description": "Show a real command and its exact output.", "category": "Evidence", "tags": ["capture", "terminal", "cli", "proof"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/cue-synced-demo", "example": { "type": "demo", "path": "examples/technique.html#terminal-capture" } },
     { "id": "cohortex:technique/code-walkthrough", "kind": "technique", "name": "Code walk-through", "description": "Accurate source with the decisive line highlighted as it is discussed.", "category": "Evidence", "tags": ["code", "source", "highlight"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production", "example": { "type": "demo", "path": "examples/technique.html#code-walkthrough" } },

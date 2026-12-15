@@ -6,21 +6,33 @@ import { Badge } from "@/components/ui/badge";
 import { Empty, Input, Textarea } from "@/components/ui/misc";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 
-const STAGES = ["story", "visual", "evidence", "motion", "audio", "delivery"] as const;
+const STAGES = ["outline", "evidence", "visual", "motion", "audio", "delivery"] as const;
 type Stage = (typeof STAGES)[number];
 const FIELD_STAGES: Stage[] = ["audio", "delivery"];
 const STEPS = [...STAGES, "summary"] as const;
 
-const LABEL: Record<Stage, string> = { story: "Story", visual: "Visual direction", evidence: "Evidence", motion: "Motion", audio: "Audio", delivery: "Delivery" };
+const LABEL: Record<Stage, string> = { outline: "Outline", evidence: "Evidence", visual: "Visual direction", motion: "Motion", audio: "Audio", delivery: "Delivery" };
 const QUESTION: Record<Stage, string> = {
-  story: "How should the story unfold?",
+  outline: "What should the viewer understand, in what order?",
+  evidence: "What should each part show?",
   visual: "How should the film look?",
-  evidence: "How should the evidence be shown?",
   motion: "How should it move?",
   audio: "How should it sound?",
   delivery: "How will people watch it?",
 };
-const LIBRARY_NOUN: Record<Stage, string> = { story: "story", visual: "visual", evidence: "evidence", motion: "motion", audio: "audio", delivery: "delivery" };
+const LIBRARY_NOUN: Record<Stage, string> = { outline: "opening", evidence: "evidence", visual: "visual", motion: "motion", audio: "audio", delivery: "delivery" };
+// The order each shape of explanation takes, from reasoning-first-writing, so an outline's shape reads as a plan.
+const SHAPE_ORDER: Record<string, string> = {
+  process: "Process: what starts it, the steps, the outcome",
+  system: "System: the map, one path through it, the map again",
+  concept: "Concept: the problem, the idea, an instance, its limits",
+  argument: "Argument: the answer, then the reasons",
+  comparison: "Comparison: the difference, the baseline, the consequence",
+  finding: "Finding: the question, the result, the evidence, the caveats",
+  incident: "Incident: the outcome, then the chain of causes",
+  proposal: "Proposal: the context, the problem, the proposal, the decision",
+  defect: "Defect: the mechanism, the consequence, the ask",
+};
 const KIND_WORDS: Record<string, string> = {
   template: "Template", skill: "Creative skill", brandkit: "Brand kit", "design-system": "Design system",
   component: "Component", technique: "Technique",
@@ -45,7 +57,7 @@ const KIND_TIPS: Record<string, string> = {
   brandkit: "A real product's colours and type, collected by OpenMotion. The film borrows the palette and fonts, not the product's logo or content.",
   "design-system": "A full OpenMotion style document: colours, type, spacing, corners and shadows that every scene of the film follows.",
   component: "A HyperFrames building block: working code for one animated element, such as a caption style or a transition. The agent adapts its code into the film.",
-  technique: "A Cohortex method for telling the story or showing the evidence, such as a real terminal capture or a traced diagram. It shapes what is on screen, not the styling.",
+  technique: "A Cohortex method for opening the explanation or showing the evidence, such as a real terminal capture or a traced diagram. It shapes what is on screen, not the styling.",
 };
 const KIND_TIPS_EXTRA: Record<string, string> = {
   block: "A HyperFrames block is a whole ready-made scene, larger than a component, which is one element inside a scene.",
@@ -65,23 +77,29 @@ type Example =
 type Item = {
   id: string; kind: string; source?: string; name: string; description?: string; category?: string; tags?: string[]; stages?: string[];
   field?: string; needsText?: boolean; needsTrack?: boolean; trackOptional?: boolean; license?: string; use?: string; version?: string; example?: Example | null;
-  format?: string; conflicts?: { rule: string; side: number }[];
+  format?: string; conflicts?: { rule: string; side: number }[]; shapes?: string[];
 };
 type Option = { id: string; reason?: string; recommended?: boolean; item: Item | null };
 type Measured = { path?: string; seconds?: number; lufs?: number; truePeak?: number };
 type FieldValue = { source: string; id?: string; value?: string; measured?: Measured; length?: string };
-type LengthPart = { label: string; seconds: number | null; words: number | null };
+type LengthPart = { label: string; seconds: number | null; words: number | null; section?: string };
 type LengthOption = { id: string; covers: string; reason?: string; recommended?: boolean; parts: LengthPart[] };
+type Section = { id: string; heading: string; says: string; link?: string; evidence: string[] };
+type Outline = { id: string; title: string; shape: string; reason?: string; recommended?: boolean; sections: Section[]; lengths: LengthOption[] };
 type Pace = { voice: string; wordsPerSecond: number; from?: string | null };
-type StageState = { settled?: boolean; source?: string; value?: string; choices?: string[]; custom?: string; fields?: Record<string, FieldValue>; unavailable?: string[] };
+type StageState = {
+  settled?: boolean; source?: string; value?: string; choices?: string[]; custom?: string; fields?: Record<string, FieldValue>; unavailable?: string[];
+  outline?: string; for?: string; sections?: Record<string, string[]>;
+};
 type WizardState = { version: 1; launch: string; step: number; stages: Record<Stage, StageState> };
 type Preference = { stage: string; field?: string; value?: string; source: string; from?: string };
 type Session = {
   film: { title?: string } & Record<string, unknown>;
-  context: { intent?: string; audience?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
+  context: { intent?: string; audience?: string; shape?: string; startsFrom?: string; whole?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
   stages: Record<Stage, {
     status: string; value: string | null; source: string | null; options: Option[];
-    decision: Record<string, { name?: string } & Record<string, unknown>> | null; lengths: LengthOption[] | null;
+    decision: Record<string, { name?: string } & Record<string, unknown>> | null;
+    outlines: Outline[] | null; outline: Outline | null;
     fieldReasons?: Record<string, string>;
   }>;
   fields: Record<"audio" | "delivery", { name: string; label: string; options: Item[] }[]>;
@@ -193,7 +211,7 @@ function ExampleView({ item, stage, assets }: { item: Item; stage: Stage; assets
     );
   }
   if (ex.type === "demo") {
-    const stillFirst = (stage === "visual" || stage === "story") && ex.still;
+    const stillFirst = (stage === "visual" || stage === "outline") && ex.still;
     if (stillFirst) return <img src={`${assets}lib/${ex.still}`} alt="" loading="lazy" className="aspect-video w-full bg-black object-cover" />;
     const src = item.kind === "technique" || ex.path.startsWith("examples/") ? `${assets}${ex.path}` : `${assets}lib/${ex.path}`;
     return <DemoFrame src={src} title={item.name} />;
@@ -243,25 +261,35 @@ function conflictReason(a: Item | undefined, b: Item | undefined, rules: Session
   return null;
 }
 
+// The outline the film follows: the settled one, or the one the user chose. Null until there is one.
+function outlineOf(session: Session, state: WizardState): Outline | null {
+  const launch = session.stages.outline;
+  if (launch.status === "settled" && state.stages.outline?.settled) return launch.outline;
+  const id = state.stages.outline?.outline;
+  return launch.outlines?.find((o) => o.id === id) ?? null;
+}
+
 function chosenIds(state: WizardState): string[] {
   const out: string[] = [];
   for (const stage of STAGES) {
     const s = state.stages[stage];
     if (!s || s.settled) continue;
     out.push(...(s.choices ?? []));
+    for (const ids of Object.values(s.sections ?? {})) out.push(...ids);
     for (const f of Object.values(s.fields ?? {})) if (f.id) out.push(f.id);
   }
   return out;
 }
 
 // Picks in the order the wizard asks for them: stage by stage, and field by field within Audio and Delivery.
-type Pick = { stage: Stage; field?: string; id: string; rank: number };
+type Pick = { stage: Stage; field?: string; section?: string; id: string; rank: number };
 function picksInOrder(state: WizardState, fields: Session["fields"]): Pick[] {
   const out: Pick[] = [];
   STAGES.forEach((stage, si) => {
     const s = state.stages[stage];
     if (!s || s.settled) return;
     for (const id of s.choices ?? []) out.push({ stage, id, rank: si * 100 });
+    for (const [section, ids] of Object.entries(s.sections ?? {})) for (const id of ids) out.push({ stage, section, id, rank: si * 100 });
     if (FIELD_STAGES.includes(stage)) {
       const order = (fields[stage as "audio" | "delivery"] ?? []).map((f) => f.name);
       for (const [field, v] of Object.entries(s.fields ?? {})) {
@@ -293,6 +321,11 @@ function reconcile(state: WizardState, known: Record<string, Item>, session: Ses
       const next = { ...(s.fields ?? {}) };
       delete next[p.field];
       s.fields = next;
+    } else if (p.section) {
+      const next = { ...(s.sections ?? {}) };
+      next[p.section] = (next[p.section] ?? []).filter((id) => id !== p.id);
+      if (!next[p.section].length) delete next[p.section];
+      s.sections = next;
     } else {
       s.choices = (s.choices ?? []).filter((id) => id !== p.id);
       if (!s.choices.length && !s.custom) delete s.source;
@@ -304,13 +337,56 @@ function reconcile(state: WizardState, known: Record<string, Item>, session: Ses
   return { state: { ...state, stages }, notices };
 }
 
+// Evidence, the length and the opening all depend on the outline, so a different outline reopens what no longer fits it.
+function followOutline(before: WizardState, after: WizardState, session: Session, known: Record<string, Item>): { state: WizardState; notices: string[] } {
+  const was = outlineOf(session, before);
+  const now = outlineOf(session, after);
+  if (was?.id === now?.id) return { state: after, notices: [] };
+  const stages = { ...after.stages };
+  const notices: string[] = [];
+  const evidence = stages.evidence;
+  if (evidence && !evidence.settled) {
+    if (Object.keys(evidence.sections ?? {}).length) notices.push("Evidence reopened: the outline changed, so each part's evidence is chosen again.");
+    const next: StageState = { ...evidence, for: now?.id, sections: {} };
+    if (!next.custom) delete next.source;
+    stages.evidence = next;
+  }
+  const delivery = stages.delivery;
+  const duration = delivery?.fields?.duration;
+  if (delivery && !delivery.settled && duration?.length && !now?.lengths.some((l) => l.id === duration.length)) {
+    const fields = { ...delivery.fields };
+    delete fields.duration;
+    stages.delivery = { ...delivery, fields };
+    notices.push("Length reopened: each length is built from the outline's parts.");
+  }
+  const outline = stages.outline;
+  if (now && outline && !outline.settled && outline.choices?.length) {
+    const fit = outline.choices.filter((id) => known[id]?.shapes?.includes(now.shape));
+    if (fit.length < outline.choices.length) {
+      stages.outline = { ...outline, choices: fit };
+      notices.push(`Opening reopened: it does not open a ${now.shape} explanation.`);
+    }
+  }
+  return { state: { ...after, stages }, notices };
+}
+
 const filled = (f?: FieldValue) => Boolean(f && (f.id || f.value || f.length));
 
+const emptyStage = (stage: Stage): StageState => (FIELD_STAGES.includes(stage) ? { fields: {} } : stage === "evidence" ? { sections: {} } : { choices: [] });
+
 // The labels of the decisions in a stage that are still open. Your own words for the whole stage close it.
-function openDecisions(stage: Stage, s: StageState, fields: Session["fields"]): string[] {
+function openDecisions(stage: Stage, s: StageState, session: Session, outline: Outline | null): string[] {
   if (!s || s.settled || s.custom) return [];
   if (FIELD_STAGES.includes(stage)) {
-    return (fields[stage as "audio" | "delivery"] ?? []).filter((f) => !filled(s.fields?.[f.name])).map((f) => f.label);
+    return (session.fields[stage as "audio" | "delivery"] ?? []).filter((f) => !filled(s.fields?.[f.name])).map((f) => f.label);
+  }
+  if (stage === "outline") {
+    if (!outline) return ["the outline"];
+    const openings = session.stages.outline.options.some((o) => o.item?.shapes?.includes(outline.shape));
+    return openings && !s.choices?.length ? ["the opening"] : [];
+  }
+  if (stage === "evidence" && outline) {
+    return outline.sections.filter((section) => section.evidence.length && !s.sections?.[section.id]?.length).map((section) => `"${section.heading}"`);
   }
   return s.choices?.length ? [] : [LABEL[stage]];
 }
@@ -353,7 +429,7 @@ function describe(stage: Stage, s: StageState, names: (id: string) => string, se
       const v = s.fields?.[f.name];
       if (!filled(v)) return s.custom ? null : `${f.label}: still open`;
       if (v!.length) {
-        const option = session.stages.delivery.lengths?.find((o) => o.id === v!.length);
+        const option = outlineOf(session, state)?.lengths.find((o) => o.id === v!.length);
         if (option) return `${f.label}: ${option.covers}, ${lengthOf(option, paceFor(chosenVoice(session, state), session.context.paces)).label}`;
       }
       const label = v!.id ? names(v!.id) : null;
@@ -361,13 +437,25 @@ function describe(stage: Stage, s: StageState, names: (id: string) => string, se
     }).filter(Boolean);
     return [s.custom, parts.join("; ")].filter(Boolean).join(". ");
   }
+  const outline = outlineOf(session, state);
+  if (stage === "outline") {
+    const order = outline ? `${outline.title}: ${outline.sections.map((section) => section.heading).join(", then ")}` : null;
+    const opening = s.choices?.length ? `Opening: ${s.choices.map(names).join("; ")}` : null;
+    return [order, opening, s.custom].filter(Boolean).join(". ");
+  }
+  if (stage === "evidence" && outline) {
+    const parts = outline.sections.filter((section) => s.sections?.[section.id]?.length)
+      .map((section) => `${section.heading}: ${s.sections![section.id].map(names).join(", ")}`);
+    return [parts.join("; "), s.custom].filter(Boolean).join(". ");
+  }
   return [(s.choices ?? []).map(names).join("; "), s.custom].filter(Boolean).join(". ");
 }
 
 function sourceLine(stage: Stage, s: StageState, fields: Session["fields"]): string {
   if (s.settled || !FIELD_STAGES.includes(stage)) {
-    const base = SOURCE_WORDS[s.source ?? (s.choices?.length || s.custom ? "user" : "")] ?? "";
-    return s.custom && !s.settled && s.choices?.length ? `${base}, with your words` : base;
+    const picked = Boolean(s.choices?.length || s.outline || Object.keys(s.sections ?? {}).length);
+    const base = SOURCE_WORDS[s.source ?? (picked || s.custom ? "user" : "")] ?? "";
+    return s.custom && !s.settled && picked ? `${base}, with your words` : base;
   }
   const bySource = new Map<string, string[]>();
   for (const f of fields[stage as "audio" | "delivery"] ?? []) {
@@ -483,9 +571,11 @@ export function App() {
   const setStage = (stage: Stage, value: StageState) => {
     const base = latest.current ?? state;
     if (!base || !session) return;
-    const { state: next, notices: reopened } = reconcile({ ...base, stages: { ...base.stages, [stage]: value } }, known, session);
+    const proposed = { ...base, stages: { ...base.stages, [stage]: value } };
+    const { state: cascaded, notices: changed } = followOutline(base, proposed, session, known);
+    const { state: next, notices: reopened } = reconcile(cascaded, known, session);
     update(() => next);
-    setNotices(reopened);
+    setNotices([...changed, ...reopened]);
   };
 
   if (loadError) {
@@ -544,11 +634,13 @@ export function App() {
       .finally(() => setCompleting(false));
   };
 
-  const openByStage = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session.fields) })).filter((o) => o.labels.length);
-  const openText = openByStage.map((o) => (FIELD_STAGES.includes(o.stage) ? `${LABEL[o.stage]}: ${o.labels.join(", ")}` : LABEL[o.stage])).join("; ");
+  const outline = outlineOf(session, state);
+  const openByStage = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session, outline) })).filter((o) => o.labels.length);
+  const openText = openByStage.map((o) => `${LABEL[o.stage]}: ${o.labels.join(", ")}`).join(". ");
   const untouched = (stage: Stage) => {
     const s = state.stages[stage];
-    return !s || (!s.settled && !s.custom && !s.choices?.length && !Object.values(s.fields ?? {}).some(filled));
+    return !s || (!s.settled && !s.custom && !s.outline && !s.choices?.length && !Object.values(s.sections ?? {}).some((ids) => ids.length)
+      && !Object.values(s.fields ?? {}).some(filled));
   };
 
   return (
@@ -602,11 +694,12 @@ export function App() {
         {stepName === "summary" ? (
           <section className="space-y-4">
             <h2 className="text-2xl font-semibold">Your creative direction</h2>
+            <FilmWhole session={session} />
             <SummaryList
-              rows={STAGES.map((stage) => ({ stage, text: untouched(stage) ? "Not decided yet" : describe(stage, state.stages[stage], names, session, state), source: untouched(stage) ? "" : sourceLine(stage, state.stages[stage], session.fields), open: openDecisions(stage, state.stages[stage], session.fields).length > 0 }))}
+              rows={STAGES.map((stage) => ({ stage, text: untouched(stage) ? "Not decided yet" : describe(stage, state.stages[stage], names, session, state), source: untouched(stage) ? "" : sourceLine(stage, state.stages[stage], session.fields), open: openDecisions(stage, state.stages[stage], session, outline).length > 0 }))}
               onEdit={(stage) => {
                 const s = state.stages[stage];
-                if (s.settled) setStage(stage, FIELD_STAGES.includes(stage) ? { fields: {} } : { choices: [] });
+                if (s.settled) setStage(stage, emptyStage(stage));
                 goto(STEPS.indexOf(stage));
               }}
             />
@@ -689,7 +782,7 @@ function StageView(props: StageProps) {
         <h2 className="text-2xl font-semibold">{QUESTION[stage]}</h2>
         <div className="rounded-lg border bg-card px-4 py-4">
           <p><span className="text-muted-foreground">{SOURCE_WORDS[value.source ?? "request"] ?? value.source}: </span>{value.value}</p>
-          <Button className="mt-3" variant="outline" size="sm" onClick={() => onChange(FIELD_STAGES.includes(stage) ? { fields: {} } : { choices: [] })}><Pencil />Edit</Button>
+          <Button className="mt-3" variant="outline" size="sm" onClick={() => onChange(emptyStage(stage))}><Pencil />Edit</Button>
         </div>
         {footer}
       </section>
@@ -699,7 +792,7 @@ function StageView(props: StageProps) {
     <section className="space-y-5">
       <div className="space-y-1">
         <h2 className="text-2xl font-semibold">{QUESTION[stage]}</h2>
-        {launch.status === "open" && launch.options.length && !FIELD_STAGES.includes(stage) ? (
+        {launch.status === "open" && launch.options.length && stage !== "outline" && stage !== "evidence" && !FIELD_STAGES.includes(stage) ? (
           <p className="text-muted-foreground">{launch.options.length === 1 ? "One option" : `${launch.options.length} options`} picked for this film.</p>
         ) : null}
         {unavailable && !FIELD_STAGES.includes(stage) ? <UnavailableNote /> : null}
@@ -709,7 +802,10 @@ function StageView(props: StageProps) {
           <p className="min-w-0 flex-1"><span className="text-muted-foreground">Earlier ({(SOURCE_WORDS[launch.source ?? "request"] ?? launch.source ?? "").toLowerCase()}): </span>{launch.value}</p>
         </div>
       ) : null}
-      {FIELD_STAGES.includes(stage) ? <FieldStage {...props} /> : <ChoiceStage {...props} />}
+      {stage === "outline" ? <OutlineStage {...props} />
+        : stage === "evidence" ? <EvidenceStage {...props} />
+        : FIELD_STAGES.includes(stage) ? <FieldStage {...props} />
+        : <ChoiceStage {...props} />}
       <CustomDirection stage={stage} value={value} onChange={onChange} />
       {footer}
     </section>
@@ -798,6 +894,132 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
       <Button variant="outline" onClick={() => setBrowsing(true)}><Search />Search the whole {LIBRARY_NOUN[stage]} library</Button>
       <LibrarySheet open={browsing} onOpenChange={setBrowsing} stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} fits={(item) => fits(item, choices.includes(item.id))} />
     </>
+  );
+}
+
+// The whole film in one place, before any of its parts: what the viewer should understand, what starts it, and its order.
+function FilmWhole({ session }: { session: Session }) {
+  const { whole, startsFrom, shape } = session.context;
+  if (!whole && !startsFrom && !shape) return null;
+  return (
+    <div className="space-y-1 rounded-lg border bg-card px-4 py-3" data-whole>
+      {whole ? <p className="font-medium">{whole}</p> : null}
+      {startsFrom ? <p className="text-sm text-muted-foreground">It starts from: <span className="text-foreground">{startsFrom}</span></p> : null}
+      {shape ? <p className="text-sm text-muted-foreground">{SHAPE_ORDER[shape] ?? shape}</p> : null}
+    </div>
+  );
+}
+
+function OutlineStage({ stage, session, value, onChange, state, known, remember, blockedBy }: StageProps) {
+  const [browsing, setBrowsing] = React.useState(false);
+  const launch = session.stages.outline;
+  const outlines = launch.outlines ?? [];
+  const chosen = outlineOf(session, state);
+  const choices = value.choices ?? [];
+  const opens = (item?: Item | null) => Boolean(item && chosen && item.shapes?.includes(chosen.shape));
+  const choose = (id: string) => {
+    if (value.outline === id) return;
+    const next = outlines.find((o) => o.id === id);
+    onChange({ ...value, outline: id, choices: choices.filter((c) => next && known[c]?.shapes?.includes(next.shape)), source: "user" });
+  };
+  const toggle = (id: string) => {
+    const next = choices.includes(id) ? choices.filter((c) => c !== id) : [...choices, id];
+    onChange({ ...value, choices: next, source: "user" });
+  };
+  const fits = (item: Item) => opens(item) && (choices.includes(item.id) || !blockedBy(item, stage));
+  const openers = launch.options.filter((o) => o.item && fits(o.item));
+  const extra = choices.filter((id) => !launch.options.some((o) => o.id === id)).map((id) => known[id]).filter(Boolean) as Item[];
+  return (
+    <>
+      <FilmWhole session={session} />
+      {outlines.length ? (
+        <ul className="space-y-4">
+          {outlines.map((o) => {
+            const on = chosen?.id === o.id;
+            return (
+              <li key={o.id} className={cn("space-y-3 rounded-lg border bg-card px-4 py-4", on ? "border-primary ring-1 ring-primary" : "")}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-lg font-semibold">{o.title}</span>
+                  {o.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
+                </div>
+                <p className="text-sm text-muted-foreground">{SHAPE_ORDER[o.shape] ?? o.shape}</p>
+                <ol className="space-y-2">
+                  {o.sections.map((section, i) => (
+                    <li key={section.id} className="grid grid-cols-[1.5rem_1fr] gap-x-2">
+                      <span className="tabular-nums text-muted-foreground">{i + 1}</span>
+                      <span>
+                        <span className="font-medium">{section.heading}</span>
+                        <span className="block text-sm">{section.says}</span>
+                        {section.link ? <span className="block text-sm text-muted-foreground">Leads on: {section.link}</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                {o.reason ? <p className="text-sm">{o.reason}</p> : null}
+                <Button size="sm" variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => choose(o.id)}>
+                  {on ? <><Check />Chosen</> : "Choose this outline"}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <Empty>No outline was drafted for this film. Write your own below.</Empty>}
+      {chosen ? (
+        <div className="space-y-3">
+          <h3 className="text-lg font-semibold">How should it open?</h3>
+          <p className="text-sm text-muted-foreground">Only openings that suit a {chosen.shape} explanation are shown.</p>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {openers.map((o) => (
+              <OptionCard key={o.id} item={o.item as Item} stage={stage} assets={session.assets} picked={choices.includes(o.id)} recommended={o.recommended} reason={o.reason} onToggle={() => toggle(o.id)} />
+            ))}
+            {extra.map((item) => (
+              <OptionCard key={item.id} item={item} stage={stage} assets={session.assets} picked onToggle={() => toggle(item.id)} />
+            ))}
+          </ul>
+          {!openers.length && !extra.length ? <Empty>No opening was picked for this outline. Search the library or write your own.</Empty> : null}
+          <Button variant="outline" onClick={() => setBrowsing(true)}><Search />Search the whole {LIBRARY_NOUN[stage]} library</Button>
+          <LibrarySheet open={browsing} onOpenChange={setBrowsing} stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} fits={fits} />
+        </div>
+      ) : outlines.length ? <p className="text-sm text-muted-foreground">Choose an outline to see the openings that fit it.</p> : null}
+    </>
+  );
+}
+
+function EvidenceStage({ stage, session, value, onChange, state, blockedBy }: StageProps) {
+  const outline = outlineOf(session, state);
+  const byId = new Map(session.stages.evidence.options.map((o) => [o.id, o]));
+  if (!outline) return <Empty>Evidence is chosen for each part of the outline. Choose an outline first, or write your own.</Empty>;
+  const toggle = (sectionId: string, id: string) => {
+    const current = value.sections?.[sectionId] ?? [];
+    const nextIds = current.includes(id) ? current.filter((c) => c !== id) : [...current, id];
+    const sections = { ...(value.sections ?? {}) };
+    if (nextIds.length) sections[sectionId] = nextIds; else delete sections[sectionId];
+    const any = Object.keys(sections).length > 0;
+    onChange({ ...value, for: outline.id, sections, source: any || value.custom ? "user" : undefined });
+  };
+  return (
+    <ol className="space-y-6">
+      {outline.sections.map((section, i) => {
+        const picked = value.sections?.[section.id] ?? [];
+        const options = section.evidence.map((id) => byId.get(id)).filter((o): o is Option => Boolean(o?.item))
+          .filter((o) => picked.includes(o.id) || !blockedBy(o.item as Item, stage));
+        return (
+          <li key={section.id} className="space-y-3">
+            <div>
+              <h3 className="text-lg font-semibold"><span className="mr-2 tabular-nums text-muted-foreground">{i + 1}</span>{section.heading}</h3>
+              <p className="text-sm text-muted-foreground">{section.says}</p>
+            </div>
+            {options.length ? (
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {options.map((o) => (
+                  <OptionCard key={o.id} item={o.item as Item} stage={stage} assets={session.assets} picked={picked.includes(o.id)} recommended={o.recommended} reason={o.reason} onToggle={() => toggle(section.id, o.id)} />
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted-foreground">Nothing is offered for this part. The narration carries it.</p>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -893,7 +1115,8 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
         const pickedItem = launchedPick ? undefined : field.options.find((i) => i.id === current?.id);
         if (stage === "delivery" && field.name === "duration") {
           return (
-            <LengthField key={field.name} label={field.label} current={current} options={session.stages.delivery.lengths ?? []}
+            <LengthField key={field.name} label={field.label} current={current} options={outlineOf(session, state)?.lengths ?? []}
+              noOutline={!outlineOf(session, state)}
               pace={paceFor(chosenVoice(session, state), session.context.paces)} onChange={(v) => setField(field.name, v)} />
           );
         }
@@ -944,8 +1167,8 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
 }
 
 // Lengths come from what the film must cover. Each card shows its parts and a total that is their sum; none is preselected.
-function LengthField({ label, current, options, pace, onChange }: {
-  label: string; current?: FieldValue; options: LengthOption[]; pace: Pace | null; onChange: (v: FieldValue | null) => void;
+function LengthField({ label, current, options, noOutline, pace, onChange }: {
+  label: string; current?: FieldValue; options: LengthOption[]; noOutline?: boolean; pace: Pace | null; onChange: (v: FieldValue | null) => void;
 }) {
   const [writing, setWriting] = React.useState(Boolean(current && !current.length && current.value));
   return (
@@ -955,6 +1178,7 @@ function LengthField({ label, current, options, pace, onChange }: {
         <span className="font-semibold">{label}</span>
         <span className="text-sm text-muted-foreground">{current ? SOURCE_WORDS[current.source] ?? current.source : "Not chosen yet"}</span>
       </div>
+      {noOutline && !options.length ? <p className="text-sm text-muted-foreground">Each length is built from the outline's parts. Choose an outline first, or write your own length.</p> : null}
       <ul className="grid gap-3 md:grid-cols-2" role="group" aria-label={label}>
         {options.map((option) => {
           const on = current?.length === option.id;

@@ -112,9 +112,9 @@ Keep it to one line. No trailing period, emoji, or `WIP` unless the repository u
 
 ## 5. Write the description
 
-Load `reasoning-first-writing` and apply it. Then follow this shape unless the template defines another:
+Load `reasoning-first-writing` and apply it. A PR description has its Comparison shape: what is different now, what it differs from, and what follows from the difference. Follow this order unless the template defines another:
 
-1. **Opening.** One or two short paragraphs: what someone can now do or see, and why it matters. A choice that matters to the reviewer belongs here, as part of why the change works as it does. Use concrete examples from the actual change, quoting real labels, values, or messages, for example: two columns used to read out as "Edit Plan charge, Alex"; each now reads as its own heading.
+1. **Opening.** One or two short paragraphs: what someone can now do or see, what it was before, and why the difference matters. A choice that matters to the reviewer belongs here, as part of why the change works as it does. Use concrete examples from the actual change, quoting real labels, values, or messages, for example: two columns used to read out as "Edit Plan charge, Alex"; each now reads as its own heading.
 2. **Media.** The screenshots, videos, or example from step 3, placed right after the opening, followed by the technical view when the change has one.
 3. **Separate behavior changes.** When the PR changes several distinct things, list each as a bullet that states the behavior, not the file.
 4. **Verification.** How the change was verified: what an executed regression test or manual check demonstrates about this change. Distinguish the two. Omit routine check inventories and pass/pending/fail dashboards. State an action the reviewer must take, such as a rollout step, or a genuine limitation as a plain fact in the body, not in a notes section.
@@ -134,7 +134,7 @@ Remove all of the following unless the template or repository instructions requi
 - Test counts used as reassurance ("all 342 tests pass") instead of what the tests cover.
 - Authoring-time CI state, approval or discussion counts, merge readiness, retry/synchronization history, local setup blockers, and agent-review provenance. Put these in the requested status report or handoff, not the PR description. Missing evidence narrows a claim, not an excuse paragraph.
 - Promotional or vague words: comprehensive, robust, seamless, enhance, streamline, leverage, various improvements.
-- Hedges and disclaimers: "should work", "hopefully", "I think", "as an AI", "please review carefully".
+- Hedges and disclaimers, as listed in `reasoning-first-writing`.
 - Tool or AI attribution footers, agent session notes, and process narration about how the agent worked.
 - How agents produced the change: consensus, votes or reviewer counts, internal role names such as "Product", and specification, review or design-review history.
 - Decisions, Product decisions or Reviewer notes sections, and decision tables. Fold a choice that matters to the reviewer into why the change works as it does.

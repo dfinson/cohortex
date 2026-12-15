@@ -65,12 +65,36 @@ function fixtureHome(t) {
   return { home, root, items: new Map(readItems(root).map((item) => [item.id, item])) };
 }
 
+const TERMINAL = "cohortex:technique/terminal-capture";
+const CODE = "cohortex:technique/code-walkthrough";
+const RESULT_FIRST = "cohortex:technique/result-first";
+const QUESTION_FIRST = "cohortex:technique/question-first";
+
+// Two outlines of the same film in different shapes. Each length covers every section of its outline.
+const outlinesFor = (parts = [{ label: "Terminal take", seconds: 12.4, section: "ask" }, { label: "Narration", seconds: 18, section: "plan" }]) => [
+  { id: "plan-walk", title: "From request to plan", shape: "process", reason: "Follows one run", recommended: true,
+    sections: [
+      { id: "ask", heading: "The request", says: "A maintainer asks what the installer will touch", evidence: [TERMINAL] },
+      { id: "plan", heading: "The plan", says: "The dry run lists every file before changing any", link: "The request produces the plan",
+        evidence: [TERMINAL, CODE] }],
+    lengths: [{ covers: "Request and plan", reason: "Both sections at full depth", parts }] },
+  { id: "plan-why", title: "Why a dry run comes first", shape: "argument",
+    sections: [
+      { id: "claim", heading: "Look before you write", says: "Listing changes first makes an install reviewable", evidence: [CODE] },
+      { id: "proof", heading: "The list", says: "The plan names each file", link: "The claim rests on the list", evidence: [TERMINAL] }],
+    lengths: [{ covers: "Claim and proof", parts: [{ label: "Code", seconds: 10, section: "claim" }, { label: "Terminal", seconds: 10, section: "proof" }] }] },
+];
+
+const contextFor = (extra = {}) => ({ intent: "Show the dry run", subject: "cohortex installer", audience: "maintainers",
+  shape: "process", startsFrom: "A maintainer types: show me what the installer will touch",
+  whole: "The dry run lists every file the installer would change before it changes any.",
+  objectives: ["trust the plan"], scope: "dry run only", evidence: ["bin/cohortex.js"], constraints: [], preferences: [], ...extra });
+
 const launchFor = (overrides = {}) => ({
-  contract: "cohortex.creative-wizard.launch/1", film: "dry-run",
-  context: { intent: "Show the dry run", subject: "cohortex installer", audience: "maintainers", objectives: ["trust the plan"],
-    scope: "dry run only", evidence: ["bin/cohortex.js"], constraints: [], preferences: [] },
-  stages: { story: { options: [{ id: "cohortex:technique/result-first", reason: "The plan is the result", recommended: true },
-    { id: "cohortex:technique/question-first", reason: "What will it touch?" }] } },
+  contract: "cohortex.creative-wizard.launch/1", film: "dry-run", context: contextFor(),
+  stages: { outline: { outlines: outlinesFor(), options: [{ id: QUESTION_FIRST, reason: "What will it touch?", recommended: true },
+    { id: RESULT_FIRST, reason: "The plan is the result" }] },
+  evidence: { options: [{ id: TERMINAL, reason: "The real dry run" }, { id: CODE, reason: "Where the plan is built" }] } },
   ...overrides,
 });
 
@@ -94,6 +118,7 @@ test("the library index keeps provenance and leaves out items without a permissi
   assert.throws(() => safeRead(root, "library/templates/catalog/motion-beta/source/assets/reference-1.webp"), /LFS pointer/);
   assert.throws(() => safeRead(root, "library/../../outside"), /Rejected path/);
   assert.equal(runCatalog(["search", "wipe", "--stage", "motion"], home).items[0].id, "openmotion:component/wipe-left");
+  assert.throws(() => runCatalog(["search", "--stage", "story"], home), /now outline/);
 });
 
 test("a failed fetch fails the install and keeps the previous copy; the pinned copy is indexed without a fetch", async (t) => {
@@ -138,26 +163,46 @@ test("the four catalog calls read the local copy", (t) => {
 
 });
 
-test("a launch offers every option the agent suggests, each from that stage, and offers the subject's identity without settling it", (t) => {
+test("a launch states the whole first, offers outlines whose lengths cover every section and openings that fit their shape", (t) => {
   const { items } = fixtureHome(t);
-  const many = ["result-first", "failure-first", "mechanism-first", "question-first"].map((id) => ({ id: `cohortex:technique/${id}` }));
-  const five = validateLaunch(launchFor({ stages: { story: { options: [...many, { id: "openmotion:skill/good-skill" }] } } }), items);
-  assert.equal(five.stages.story.options.length, 5);
-  assert.throws(() => validateLaunch(launchFor({ stages: { visual: { status: "settled", value: "navy and Inter", source: "subject" } } }), items),
+  const base = launchFor();
+  const three = ["result-first", "failure-first", "question-first"].map((id) => ({ id: `cohortex:technique/${id}` }));
+  const offered = validateLaunch(launchFor({ stages: { ...base.stages, outline: { outlines: outlinesFor(), options: three },
+    evidence: { options: [...base.stages.evidence.options, { id: "openmotion:skill/good-skill" }] } } }), items);
+  assert.equal(offered.stages.outline.options.length, 3);
+  assert.equal(offered.stages.evidence.options.length, 3);
+  assert.throws(() => validateLaunch(launchFor({ context: contextFor({ whole: "" }) }), items), /context\.whole/);
+  assert.throws(() => validateLaunch(launchFor({ context: contextFor({ startsFrom: undefined }) }), items), /context\.startsFrom/);
+  assert.throws(() => validateLaunch(launchFor({ stages: { story: { options: three } } }), items), /story stage is now outline/);
+  const comparison = outlinesFor().map((outline) => ({ ...outline, shape: "comparison" }));
+  assert.throws(() => validateLaunch(launchFor({ context: contextFor({ shape: "comparison" }),
+    stages: { ...base.stages, outline: { outlines: comparison, options: [{ id: RESULT_FIRST }] } } }), items), /does not open a comparison/);
+  const [walk] = outlinesFor([{ label: "Terminal take", seconds: 12, section: "ask" }]);
+  assert.throws(() => validateLaunch(launchFor({ stages: { ...base.stages, outline: { outlines: [walk] } } }), items),
+    /leaves out "The plan"; every length covers every section/);
+  assert.throws(() => validateLaunch(launchFor({ stages: { ...base.stages, outline: { outlines: [{ ...walk, lengths: [],
+    sections: [walk.sections[0], { ...walk.sections[1], link: undefined }] }] } } }), items), /needs its link/);
+  assert.throws(() => validateLaunch(launchFor({ stages: { ...base.stages, evidence: { options: [{ id: TERMINAL }] } } }), items),
+    /shows "cohortex:technique\/code-walkthrough", which is not among the evidence options/);
+  assert.throws(() => validateLaunch(launchFor({ stages: { ...base.stages, visual: { status: "settled", value: "navy and Inter", source: "subject" } } }), items),
     /cannot be settled by something found in the subject/);
-  assert.throws(() => validateLaunch(launchFor({ stages: { story: { options: [{ id: "openmotion:component/wipe-left" }] } } }), items), /does not belong to story/);
-  assert.throws(() => validateLaunch(launchFor({ stages: { story: { options: [{ id: "openmotion:skill/closed-skill" }] } } }), items), /Unknown option/);
+  assert.throws(() => validateLaunch(launchFor({ stages: { ...base.stages, outline: { outlines: outlinesFor(),
+    options: [{ id: "openmotion:component/wipe-left" }] } } }), items), /does not belong to outline/);
+  assert.throws(() => validateLaunch(launchFor({ stages: { ...base.stages, outline: { outlines: outlinesFor(),
+    options: [{ id: "openmotion:skill/closed-skill" }] } } }), items), /Unknown option/);
 
   const identity = { stage: "visual", field: "identity", value: "navy and Inter from the app header", source: "subject", from: "app/header.css",
     tokens: { bg: "#0b1f3a", fg: "#ffffff", accent: "#3b82f6", fontBody: "Inter" } };
   const unavailable = { stage: "audio", field: "voice", source: "unavailable", from: "memory store unreachable" };
   const remembered = { stage: "audio", field: "narration", value: "Steady explainer", source: "remembered", from: "project notes" };
+  const oldStory = { stage: "story", value: "Open on the question", source: "remembered", from: "project notes" };
   const withIdentity = new Map(items).set("cohortex:option/identity-derived", identityOption(identity));
-  const launch = validateLaunch(launchFor({ context: { ...launchFor().context, preferences: [identity, unavailable, remembered] } }), withIdentity);
+  const launch = validateLaunch(launchFor({ context: contextFor({ preferences: [identity, unavailable, remembered, oldStory] }) }), withIdentity);
   const visual = launch.stages.visual.options;
   assert.equal(visual.at(-1).id, "cohortex:option/identity-derived");
   assert.equal(visual.at(-1).recommended, false);
   assert.equal(launch.context.preferences[1].value, null);
+  assert.equal(launch.context.preferences[3].stage, "outline");
 
   const state = initialState(launch, "hash");
   assert.deepEqual(state.stages.audio.unavailable, ["voice"]);
@@ -166,7 +211,7 @@ test("a launch offers every option the agent suggests, each from that stage, and
   assert.deepEqual(state.stages.visual.choices, []);
 });
 
-test("conflicting choices, foreign items and unknown sources are refused", (t) => {
+test("conflicting choices, foreign items and unknown sources are refused; changing the outline drops what belonged to the old one", (t) => {
   const { items } = fixtureHome(t);
   const launch = validateLaunch(launchFor(), items);
   const base = { launch: "hash", stages: {} };
@@ -175,43 +220,68 @@ test("conflicting choices, foreign items and unknown sources are refused", (t) =
   launch, items, rules), /cannot be combined/);
   assert.throws(() => validateState({ ...base, stages: { motion: { choices: ["openmotion:template/alpha"] },
     delivery: { fields: { format: { source: "user", id: "cohortex:option/format-portrait" } } } } }, launch, items, rules), /cannot be combined/);
-  assert.throws(() => validateState({ ...base, stages: { story: { choices: ["openmotion:brandkit/acme"] } } }, launch, items, rules), /not an option for story/);
-  assert.throws(() => validateState({ ...base, stages: { story: { source: "agent" } } }, launch, items, rules), /Unknown source/);
-  assert.throws(() => validateState({ ...base, stages: { story: { source: "delegated" } } }, launch, items, rules), /Unknown source/);
+  assert.throws(() => validateState({ ...base, stages: { outline: { choices: ["openmotion:brandkit/acme"] } } }, launch, items, rules), /not an option for outline/);
+  assert.throws(() => validateState({ ...base, stages: { outline: { outline: "nope" } } }, launch, items, rules), /not an outline offered/);
+  assert.throws(() => validateState({ ...base, stages: { outline: { source: "agent" } } }, launch, items, rules), /Unknown source/);
+  assert.throws(() => validateState({ ...base, stages: { outline: { source: "delegated" } } }, launch, items, rules), /Unknown source/);
   assert.doesNotThrow(() => validateState({ ...base, stages: { motion: { choices: ["openmotion:template/alpha"] },
     delivery: { fields: { format: { source: "user", id: "cohortex:option/format-landscape" } } } } }, launch, items, rules));
+
+  // A result-first opening does not open a process; it is dropped while the fitting one stays.
+  const walk = validateState({ ...base, stages: { outline: { outline: "plan-walk", choices: [RESULT_FIRST, QUESTION_FIRST] },
+    evidence: { for: "plan-walk", sections: { ask: [TERMINAL] } },
+    delivery: { fields: { duration: { source: "user", length: "plan-walk-length-1" } } } } }, launch, items, rules);
+  assert.deepEqual(walk.stages.outline.choices, [QUESTION_FIRST]);
+  assert.deepEqual(walk.stages.evidence.sections, { ask: [TERMINAL] });
+  assert.equal(walk.stages.delivery.fields.duration.length, "plan-walk-length-1");
+  assert.throws(() => validateState({ ...base, stages: { outline: { outline: "plan-walk" },
+    evidence: { for: "plan-walk", sections: { ask: [CODE] } } } }, launch, items, rules), /not offered for "The request"/);
+  // Switching to the argument outline clears the evidence and length chosen for the process outline.
+  const why = validateState({ ...walk, stages: { ...walk.stages, outline: { outline: "plan-why", choices: [QUESTION_FIRST] } } }, launch, items, rules);
+  assert.deepEqual(why.stages.evidence, { for: "plan-why", sections: {} });
+  assert.equal(why.stages.delivery.fields.duration, undefined);
+  assert.deepEqual(why.stages.outline.choices, []);
 });
 
-test("the brief keeps each decision's source, lists chosen references and carries settled stages unchanged", (t) => {
+test("the brief keeps each decision's source, the chosen outline and its evidence, and carries settled stages unchanged", (t) => {
   const { items } = fixtureHome(t);
-  const launch = validateLaunch(launchFor({ context: { ...launchFor().context, paces: [{ voice: "Ada", wordsPerSecond: 2 }] },
-    stages: { ...launchFor().stages, delivery: { lengths: [{ covers: "The plan output", recommended: true, reason: "The plan is the story",
-      parts: [{ label: "Terminal take", seconds: 12.4 }, { label: "Narration", words: 37 }] }] } } }), items);
+  const paced = outlinesFor([{ label: "Terminal take", seconds: 12.4, section: "ask" }, { label: "Narration", words: 37, section: "plan" }]);
+  paced[0].lengths[0].recommended = true;
+  const launch = validateLaunch(launchFor({ context: contextFor({ paces: [{ voice: "Ada", wordsPerSecond: 2 }] }),
+    stages: { ...launchFor().stages, outline: { ...launchFor().stages.outline, outlines: paced } } }), items);
   const audio = { voice: { source: "user", id: "cohortex:option/voice-named", value: "Ada" },
     narration: { source: "user", id: "cohortex:option/narration-steady" },
     music: { source: "user", id: "cohortex:option/music-supplied", measured: { path: "/m/bed.wav", seconds: 61.2, lufs: -18, truePeak: -2 } },
     rhythm: { source: "user", id: "cohortex:option/rhythm-follow-narration" }, sound: { source: "user", id: "cohortex:option/sound-none" },
     mix: { source: "user", id: "cohortex:option/mix-narration-forward" } };
   const state = validateState({ launch: "hash", stages: {
-    story: { source: "user", choices: ["cohortex:technique/result-first"] },
+    outline: { source: "user", outline: "plan-walk", choices: [QUESTION_FIRST] },
     visual: { source: "user", choices: ["openmotion:brandkit/acme"], custom: "Keep it quiet" },
-    evidence: { source: "user", custom: "The real terminal output of the dry run" },
+    evidence: { source: "user", for: "plan-walk", sections: { ask: [TERMINAL], plan: [TERMINAL, CODE] } },
     motion: { source: "user", choices: ["openmotion:template/alpha", "openmotion:component/wipe-left", "openmotion:component/dual-wipe"] },
     audio: { fields: audio },
-    delivery: { fields: { duration: { source: "user", length: "length-1" }, format: { source: "user", id: "cohortex:option/format-landscape" },
+    delivery: { fields: { duration: { source: "user", length: "plan-walk-length-1" }, format: { source: "user", id: "cohortex:option/format-landscape" },
       viewing: { source: "user", id: "cohortex:option/viewing-sound-on" } } },
   } }, launch, items, rules);
   const library = { repository: "https://github.com/nexu-io/openmotion", commit: COMMIT, manifest: { catalogVersion: "0.9.7" } };
   const { brief } = compileBrief(launch, state, items, { library });
   assert.equal(brief.contract, "cohortex.creative-brief/1");
   assert.equal(brief.revision, 1);
-  assert.deepEqual(brief.decisions.story, { source: "user", choices: [{ id: "cohortex:technique/result-first", recommended: true }] });
-  assert.deepEqual(brief.decisions.evidence, { source: "user", custom: "The real terminal output of the dry run" });
+  assert.equal(brief.shape, "process");
+  assert.equal(brief.whole, launch.context.whole);
+  assert.equal(brief.startsFrom, launch.context.startsFrom);
+  assert.equal(brief.decisions.outline.outline.id, "plan-walk");
+  assert.deepEqual(brief.decisions.outline.choices, [{ id: QUESTION_FIRST, recommended: true }]);
+  assert.deepEqual(brief.decisions.evidence.sections, [
+    { id: "ask", heading: "The request", choices: [{ id: TERMINAL }] },
+    { id: "plan", heading: "The plan", choices: [{ id: TERMINAL }, { id: CODE }] }]);
   assert.equal(brief.decisions.audio.voice.name, "Ada");
   assert.equal(brief.decisions.audio.music.measured.seconds, 61.2);
   // 12.4 s rounds to 12, 37 words at Ada's measured 2 words per second rounds to 19; the total is their sum.
-  assert.deepEqual(brief.decisions.delivery.duration.length.parts.map((part) => part.seconds), [12, 19]);
-  assert.equal(brief.decisions.delivery.duration.length.label, "31 s, narration timed at Ada's measured pace");
+  const length = brief.decisions.delivery.duration.length;
+  assert.deepEqual(length.parts.map((part) => part.seconds), [12, 19]);
+  assert.equal(length.label, "31 s, narration timed at Ada's measured pace");
+  assert.equal(brief.decisions.delivery.duration.recommended, true);
   assert.ok(!JSON.stringify(brief).includes("delegated"));
   const references = Object.fromEntries(brief.references.map((entry) => [entry.id, entry]));
   assert.equal(references["openmotion:brandkit/acme"].use, "apply-palette-type");
@@ -219,7 +289,9 @@ test("the brief keeps each decision's source, lists chosen references and carrie
   assert.equal(references["openmotion:component/wipe-left"].license, "Apache-2.0");
   assert.equal(references["openmotion:component/dual-wipe"].license, "Apache-2.0 AND MIT");
   assert.ok(brief.summary.every((line) => line.text && line.source), JSON.stringify(brief.summary));
-  assert.throws(() => compileBrief(launch, { stages: { ...state.stages, story: {} } }, items), /Still undecided: story/);
+  assert.throws(() => compileBrief(launch, { stages: { ...state.stages, outline: {} } }, items), /Still undecided: outline/);
+  assert.throws(() => compileBrief(launch, { stages: { ...state.stages, evidence: { for: "plan-walk", sections: { ask: [TERMINAL] } } } }, items),
+    /Still undecided: evidence for "The plan"/);
   const { mix, ...untouchedMix } = audio;
   const noMix = validateState({ launch: "hash", stages: { ...state.stages, audio: { fields: untouchedMix } } }, launch, items, rules);
   assert.throws(() => compileBrief(launch, noMix, items), /Still undecided: audio\.mix\. Choose an option or write your own\./);
@@ -230,20 +302,36 @@ test("the brief keeps each decision's source, lists chosen references and carrie
   const borrowed = compileBrief(launch, unmeasured, items).brief.decisions.delivery.duration.length;
   assert.deepEqual(borrowed.parts.map((part) => part.seconds), [12, 19]);
   assert.equal(borrowed.label, "31 s, narration timed at Ada's measured pace");
-  assert.throws(() => validateLaunch(launchFor({ stages: { delivery: { lengths: [{ covers: "Everything", parts: [] }] } } }), items), /lists no parts/);
-  assert.throws(() => validateState({ launch: "hash", stages: { delivery: { fields: { duration: { source: "user", length: "length-9" } } } } },
+  assert.throws(() => validateLaunch(launchFor({ stages: { ...launchFor().stages, outline: { outlines: [{ ...paced[0],
+    lengths: [{ covers: "Everything", parts: [] }] }] } } }), items), /lists no parts/);
+  assert.throws(() => validateLaunch(launchFor({ stages: { ...launchFor().stages, outline: { outlines: paced } } }), items),
+    /needs a measured pace/);
+  assert.throws(() => validateState({ launch: "hash", stages: { delivery: { fields: { duration: { source: "user", length: "plan-walk-length-9" } } } } },
     launch, items, rules), /not a length option/);
 
   // Reopen only Motion: every other stage is settled from the previous brief and comes back unchanged.
-  const reopen = launchFor({ previous: "dry-run.brief.json", stages: Object.fromEntries(["story", "visual", "evidence", "audio", "delivery"]
+  const kept = ["outline", "visual", "evidence", "audio", "delivery"];
+  const reopen = launchFor({ previous: "dry-run.brief.json", context: launch.context, stages: Object.fromEntries(kept
     .map((stage) => [stage, { status: "settled", source: brief.decisions[stage].source, decision: brief.decisions[stage] }])) });
   const reopened = validateLaunch(reopen, items);
-  const next = validateState({ launch: "hash2", stages: { ...Object.fromEntries(["story", "visual", "evidence", "audio", "delivery"]
-    .map((stage) => [stage, { settled: true }])), motion: { source: "user", choices: ["openmotion:template/alpha"] } } }, reopened, items, rules);
+  const next = validateState({ launch: "hash2", stages: { ...Object.fromEntries(kept.map((stage) => [stage, { settled: true }])),
+    motion: { source: "user", choices: ["openmotion:template/alpha"] } } }, reopened, items, rules);
   const second = compileBrief(reopened, next, items, { previous: brief, library }).brief;
   assert.equal(second.revision, 2);
-  for (const stage of ["story", "visual", "evidence", "audio", "delivery"]) assert.deepEqual(second.decisions[stage], brief.decisions[stage], stage);
+  for (const stage of kept) assert.deepEqual(second.decisions[stage], brief.decisions[stage], stage);
   assert.deepEqual(second.decisions.motion.choices, [{ id: "openmotion:template/alpha" }]);
+
+  // A brief written before the outline stage recorded it as story; settling the outline from that brief carries the story over.
+  const legacy = { ...brief, decisions: { ...brief.decisions, story: { source: "user", choices: [{ id: QUESTION_FIRST }] } } };
+  delete legacy.decisions.outline;
+  const fromStory = launchFor({ previous: "dry-run.brief.json", context: launch.context,
+    stages: { ...Object.fromEntries(kept.filter((stage) => stage !== "outline")
+      .map((stage) => [stage, { status: "settled", source: brief.decisions[stage].source, decision: brief.decisions[stage] }])),
+    outline: { status: "settled", source: "user", value: "As in the previous brief" } } });
+  const fromStoryLaunch = validateLaunch(fromStory, items);
+  const third = compileBrief(fromStoryLaunch, validateState({ launch: "hash3", stages: { ...Object.fromEntries(kept.map((stage) => [stage, { settled: true }])),
+    motion: { source: "user", choices: ["openmotion:template/alpha"] } } }, fromStoryLaunch, items, rules), items, { previous: legacy, library }).brief;
+  assert.deepEqual(third.decisions.outline, legacy.decisions.story);
 });
 
 function call(port, path, { host = `127.0.0.1:${port}`, method = "GET", body, cookie } = {}) {
@@ -278,20 +366,22 @@ test("the server refuses a missing token or a foreign host, keeps state across a
   const session = await call(port, `/api/session?token=${token}`);
   assert.equal(session.status, 200);
   const cookie = session.headers["set-cookie"][0].split(";")[0];
-  const state = { ...session.json.state, step: 1, stages: { ...session.json.state.stages, story: { source: "user", choices: ["cohortex:technique/question-first"] } } };
+  const state = { ...session.json.state, step: 1, stages: { ...session.json.state.stages,
+    outline: { source: "user", outline: "plan-walk", choices: [QUESTION_FIRST] } } };
   assert.equal((await call(port, "/api/state", { method: "PUT", body: state, cookie })).status, 200);
   await first.close();
 
   const second = await startWizard({ launch: launchPath, home, onComplete: (result) => { completed = result; } });
   t.after(() => second.close());
   const resumed = await call(second.port, `/api/session?token=${second.token}`);
-  assert.deepEqual(resumed.json.state.stages.story.choices, ["cohortex:technique/question-first"]);
+  assert.deepEqual(resumed.json.state.stages.outline.choices, [QUESTION_FIRST]);
   const cookie2 = resumed.headers["set-cookie"][0].split(";")[0];
   const done = await call(second.port, "/api/complete", { method: "POST", body: {}, cookie: cookie2 });
   assert.equal(done.status, 200, JSON.stringify(done.json));
   assert.equal(completed.revision, 1);
   const brief = JSON.parse(readFileSync(join(dir, "dry-run.brief.json"), "utf8"));
-  assert.deepEqual(brief.decisions.story.choices, [{ id: "cohortex:technique/question-first" }]);
+  assert.equal(brief.decisions.outline.outline.id, "plan-walk");
+  assert.deepEqual(brief.decisions.outline.choices, [{ id: QUESTION_FIRST, recommended: true }]);
   assert.equal(brief.decisions.visual.source, "request");
   assert.equal((await call(second.port, "/api/complete", { method: "POST", body: {}, cookie: cookie2 })).status, 409);
 });

@@ -20,6 +20,7 @@ One 158 second film took 6 h 23 min from the brief to the MP4. Rendering was 11 
 The script and storyboard are one file, written in one pass. Each beat gives:
 
 - id, start and length in seconds, the length taken from measured speech once it exists
+- the outline section it belongs to and, for a section's first beat, the spoken link from the previous section
 - the exact narration lines
 - the evidence object, its source locator at the pinned revision and its visible change
 - the decisive region at native resolution, the focal object and what dims or leaves
@@ -29,7 +30,7 @@ A scene is built from its entry alone, so a subagent can build it without the co
 
 ## Post the outline card
 
-As production starts, post a short card in chat: the governing claim, the hook line, one line per beat (time, what is shown, the seam into the next), the payoff and the planned length. It previews the structure and does not wait for a reply.
+As production starts, post a short card in chat: the chosen outline (its shape, where the viewer starts from, the whole and its sections in order), the opening line, one line per beat under its section (time, what is shown, the seam into the next) and the planned length. It previews the structure and does not wait for a reply.
 
 ## Compose before coding
 

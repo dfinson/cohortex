@@ -16,10 +16,13 @@ import { MAX_MEDIA, MEDIA_FILE, STAGES, conflictBetween, libraryInfo, loadClassi
 export const LAUNCH_CONTRACT = "cohortex.creative-wizard.launch/1";
 export const BRIEF_CONTRACT = "cohortex.creative-brief/1";
 export const SOURCES = ["user", "remembered", "request"];
+// The orders an explanation can take, from skills/reasoning-first-writing. Every outline names one.
+export const SHAPES = ["process", "system", "concept", "argument", "comparison", "finding", "incident", "proposal", "defect"];
 const FIELD_STAGES = ["audio", "delivery"];
 const MAX_BODY = 256 * 1024;
 const MAX_TEXT = 2000;
 const FILM = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const KEY = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const here = dirname(fileURLToPath(import.meta.url));
 const publicDir = join(here, "public");
 
@@ -91,12 +94,21 @@ export function validateLaunch(launch, itemsById) {
   if (!isObject(launch) || launch.contract !== LAUNCH_CONTRACT) throw new Error(`The launch file must declare contract ${LAUNCH_CONTRACT}.`);
   if (typeof launch.film !== "string" || !FILM.test(launch.film)) throw new Error("The launch film must be a short lowercase name.");
   const context = isObject(launch.context) ? launch.context : {};
+  // The frame every film is built from: the order the explanation takes, where the viewer starts and the whole idea.
+  const shape = typeof context.shape === "string" ? context.shape.trim().toLowerCase() : "";
+  if (!SHAPES.includes(shape)) throw new Error(`context.shape must name the order the explanation takes, one of: ${SHAPES.join(", ")}.`);
+  const startsFrom = text(context.startsFrom, 300);
+  if (!startsFrom) throw new Error("context.startsFrom must say where the viewer starts, such as a person typing their request.");
+  const whole = text(context.whole, 600);
+  if (!whole) throw new Error("context.whole must state the whole idea in a sentence or two, before any part of it.");
   const preferences = (Array.isArray(context.preferences) ? context.preferences : []).filter(isObject).map((pref) => {
-    if (!STAGES.includes(pref.stage)) throw new Error(`Unknown preference stage: ${JSON.stringify(pref.stage)}`);
+    // Remembered preferences recorded before the outline stage existed name it story.
+    const stage = pref.stage === "story" ? "outline" : pref.stage;
+    if (!STAGES.includes(stage)) throw new Error(`Unknown preference stage: ${JSON.stringify(pref.stage)}`);
     if (!["remembered", "subject", "request", "unavailable"].includes(pref.source)) throw new Error(`Unknown preference source: ${JSON.stringify(pref.source)}`);
     const value = pref.source === "unavailable" ? null : text(pref.value);
-    if (pref.source !== "unavailable" && !value) throw new Error(`Preference ${pref.stage}.${pref.field ?? ""} needs a value.`);
-    return { stage: pref.stage, field: text(pref.field, 40), value, source: pref.source, from: text(pref.from, 300) };
+    if (pref.source !== "unavailable" && !value) throw new Error(`Preference ${stage}.${pref.field ?? ""} needs a value.`);
+    return { stage, field: text(pref.field, 40), value, source: pref.source, from: text(pref.from, 300) };
   });
   // Each voice's pace as measured on earlier films. Narration drafted as words is timed at one of these.
   const paces = (Array.isArray(context.paces) ? context.paces : []).filter(isObject).map((pace) => {
@@ -116,6 +128,7 @@ export function validateLaunch(launch, itemsById) {
     contract: LAUNCH_CONTRACT, film: launch.film,
     context: {
       intent: text(context.intent) ?? "", subject: text(context.subject) ?? "", audience: text(context.audience) ?? "",
+      shape, startsFrom, whole,
       objectives: strings(context.objectives), scope: text(context.scope) ?? "", evidence: strings(context.evidence),
       constraints: strings(context.constraints), preferences, paces, tracks,
     },
@@ -123,6 +136,7 @@ export function validateLaunch(launch, itemsById) {
   };
   const identity = preferences.find((pref) => pref.stage === "visual" && pref.field === "identity" && pref.source === "subject");
   const raw = isObject(launch.stages) ? launch.stages : {};
+  if ("story" in raw) throw new Error("The story stage is now outline: offer outlines of the film and the openings that fit their shape under stages.outline.");
   for (const stage of Object.keys(raw)) if (!STAGES.includes(stage)) throw new Error(`Unknown stage: ${JSON.stringify(stage)}`);
   for (const stage of STAGES) {
     const entry = raw[stage];
@@ -135,13 +149,25 @@ export function validateLaunch(launch, itemsById) {
       }
       if (!SOURCES.includes(source)) throw new Error(`Settled stage ${stage} has an unknown source: ${JSON.stringify(source)}`);
       normalized.stages[stage] = { status: "settled", value, source, decision: isObject(entry.decision) ? entry.decision : null };
+      // A settled outline carries its sections when it has them, so evidence and lengths still follow it.
+      if (stage === "outline") {
+        const outline = entry.outline ?? entry.decision?.outline;
+        normalized.stages[stage].outline = isObject(outline) ? validateOutline(outline) : null;
+      }
+      if (stage === "delivery" && entry.lengths !== undefined) throw new Error(LENGTHS_MOVED);
       continue;
     }
+    const outlines = stage === "outline" ? validateOutlines(entry?.outlines) : null;
+    // An opening must fit the order of at least one outline on offer.
+    const shapes = outlines ? new Set([shape, ...outlines.map((outline) => outline.shape)]) : null;
     const options = [];
     for (const option of Array.isArray(entry?.options) ? entry.options : []) {
       const item = itemsById.get(option?.id);
       if (!item) throw new Error(`Unknown option for ${stage}: ${JSON.stringify(option?.id)}`);
       if (!item.stages?.includes(stage)) throw new Error(`${option.id} does not belong to ${stage}.`);
+      if (shapes && !(item.shapes ?? []).some((fit) => shapes.has(fit))) {
+        throw new Error(`${option.id} does not open a ${[...shapes].join(" or ")} explanation.`);
+      }
       // A shortlisted direction must be seen, not only described; options without a preview stay in the library browser.
       if (!item.example && !(item.field && FIELD_STAGES.includes(stage))) throw new Error(`${option.id} has no preview, so it cannot be shortlisted for ${stage}.`);
       if (options.some((seen) => seen.id === item.id)) continue;
@@ -152,14 +178,81 @@ export function validateLaunch(launch, itemsById) {
       options.push({ id: "cohortex:option/identity-derived", reason: identity.from ? `${identity.value} (read from ${identity.from})` : identity.value, recommended: false });
     }
     normalized.stages[stage] = { status: "open", options };
+    if (outlines) {
+      if (!outlines.length) throw new Error("An open outline stage needs at least one outline of the film for the user to choose.");
+      normalized.stages[stage].outlines = outlines;
+    }
     if (FIELD_STAGES.includes(stage)) normalized.stages[stage].fieldReasons = validateFieldReasons(entry?.fieldReasons, stage, itemsById);
-    if (stage === "delivery") normalized.stages[stage].lengths = validateLengths(entry?.lengths);
+    if (stage === "delivery" && entry?.lengths !== undefined) throw new Error(LENGTHS_MOVED);
   }
-  const narrated = (normalized.stages.delivery?.lengths ?? []).some((option) => option.parts.some((part) => part.words));
+  // Each section shows evidence from the one pool offered in the evidence stage, where its preview is authored once.
+  if (normalized.stages.evidence.status === "open") {
+    const pool = new Set(normalized.stages.evidence.options.map((option) => option.id));
+    for (const outline of outlinesOf(normalized)) for (const section of outline.sections) for (const id of section.evidence) {
+      if (!pool.has(id)) throw new Error(`Section "${section.heading}" of ${outline.title} shows ${JSON.stringify(id)}, which is not among the evidence options.`);
+    }
+  }
+  const narrated = outlinesOf(normalized).some((outline) => outline.lengths.some((option) => option.parts.some((part) => part.words)));
   if (narrated && !paces.length) {
     throw new Error("Narration drafted as words needs a measured pace: add the voice's words per second from an earlier film to context.paces, or give the part's measured seconds.");
   }
   return normalized;
+}
+
+const LENGTHS_MOVED = "Length options belong to each outline: list them under stages.outline.outlines[].lengths, each covering every section.";
+
+// Every outline offered, or the settled one when it carries its sections.
+export function outlinesOf(launch) {
+  const stage = launch.stages.outline;
+  return stage.outlines ?? (stage.outline ? [stage.outline] : []);
+}
+
+// The outline the film follows: the settled one, or the one the user chose. Null until there is one.
+export function chosenOutline(launch, state) {
+  const stage = launch.stages.outline;
+  if (stage.status === "settled" && (!state || state.stages?.outline?.settled)) return stage.outline ?? null;
+  const id = state?.stages?.outline?.outline;
+  return (stage.outlines ?? []).find((outline) => outline.id === id) ?? null;
+}
+
+function validateOutlines(raw) {
+  const outlines = (Array.isArray(raw) ? raw : []).map((outline) => validateOutline(outline));
+  const ids = new Set();
+  for (const outline of outlines) {
+    if (ids.has(outline.id)) throw new Error(`Two outlines are named ${outline.id}.`);
+    ids.add(outline.id);
+  }
+  return outlines;
+}
+
+// An outline is the order the film explains its subject in: the whole first, then each section with what it says
+// and how it follows from the one before. Its lengths say how long each section runs, and none may drop a section.
+function validateOutline(raw) {
+  if (!isObject(raw)) throw new Error("Each outline must be an object.");
+  const id = typeof raw.id === "string" && KEY.test(raw.id) ? raw.id : null;
+  if (!id) throw new Error(`Outline ids are short lowercase names: ${JSON.stringify(raw.id)}`);
+  const title = text(raw.title, 120);
+  if (!title) throw new Error(`Outline ${id} needs a title.`);
+  const shape = typeof raw.shape === "string" ? raw.shape.trim().toLowerCase() : "";
+  if (!SHAPES.includes(shape)) throw new Error(`Outline ${id} must name its shape, one of: ${SHAPES.join(", ")}.`);
+  const rawSections = Array.isArray(raw.sections) ? raw.sections : [];
+  if (rawSections.length < 2) throw new Error(`Outline ${id} needs at least two sections in the order the viewer meets them.`);
+  const sections = rawSections.map((section, index) => {
+    const sectionId = isObject(section) && typeof section.id === "string" && KEY.test(section.id) ? section.id : null;
+    if (!sectionId) throw new Error(`Section ${index + 1} of ${id} needs a short lowercase id.`);
+    const heading = text(section.heading, 120);
+    const says = text(section.says, 400);
+    if (!heading || !says) throw new Error(`Section ${sectionId} of ${id} needs a heading and what it says.`);
+    const link = text(section.link, 200);
+    if (index > 0 && !link) throw new Error(`Section ${sectionId} of ${id} needs its link: how it follows from the section before.`);
+    const evidence = Array.isArray(section.evidence) ? section.evidence : [];
+    if (!evidence.every((entry) => typeof entry === "string")) throw new Error(`Section ${sectionId} of ${id} lists evidence by option id.`);
+    return { id: sectionId, heading, says, ...(link ? { link } : {}), evidence: [...new Set(evidence)] };
+  });
+  const sectionIds = new Set(sections.map((section) => section.id));
+  if (sectionIds.size !== sections.length) throw new Error(`Outline ${id} repeats a section id.`);
+  return { id, title, shape, reason: text(raw.reason, 300) ?? "", recommended: raw.recommended === true, sections,
+    lengths: validateLengths(raw.lengths, id, sections) };
 }
 
 // What each audio or delivery choice would mean for this film, written by the agent from the context packet.
@@ -177,24 +270,32 @@ function validateFieldReasons(raw, stage, itemsById) {
 
 // Length options name what the film covers and list the parts it is built from. A recording part carries its
 // measured seconds; a narration part carries its drafted word count, timed at the chosen voice's measured pace.
-function validateLengths(raw) {
+// Parts name the section they belong to, and every option covers every section: a shorter film goes less deep in
+// each section rather than leaving one out.
+function validateLengths(raw, outlineId, sections) {
+  const sectionIds = sections.map((section) => section.id);
   return (Array.isArray(raw) ? raw : []).map((option, index) => {
     const covers = text(option?.covers, 300);
-    if (!covers) throw new Error(`Length option ${index + 1} needs to say what the film covers.`);
+    if (!covers) throw new Error(`Length option ${index + 1} of ${outlineId} needs to say what the film covers.`);
     const parts = Array.isArray(option.parts) ? option.parts : [];
     if (!parts.length) throw new Error(`Length option "${covers}" lists no parts, so its length cannot be worked out.`);
-    return {
-      id: `length-${index + 1}`, covers, reason: text(option.reason, 300) ?? "", recommended: option.recommended === true,
-      parts: parts.map((part) => {
-        const label = text(part?.label, 200);
-        if (!label) throw new Error(`Every part of "${covers}" needs a label.`);
-        const seconds = part.seconds ?? null;
-        const words = part.words ?? null;
-        if (seconds !== null && !(Number.isFinite(seconds) && seconds > 0)) throw new Error(`Part "${label}" has an invalid measured length.`);
-        if (words !== null && !(Number.isInteger(words) && words > 0)) throw new Error(`Part "${label}" has an invalid word count.`);
-        return { label, seconds, words };
-      }),
-    };
+    const normalized = parts.map((part) => {
+      const label = text(part?.label, 200);
+      if (!label) throw new Error(`Every part of "${covers}" needs a label.`);
+      const seconds = part.seconds ?? null;
+      const words = part.words ?? null;
+      if (seconds !== null && !(Number.isFinite(seconds) && seconds > 0)) throw new Error(`Part "${label}" has an invalid measured length.`);
+      if (words !== null && !(Number.isInteger(words) && words > 0)) throw new Error(`Part "${label}" has an invalid word count.`);
+      const section = part.section ?? null;
+      if (section !== null && !sectionIds.includes(section)) throw new Error(`Part "${label}" names ${JSON.stringify(section)}, which is not a section of ${outlineId}.`);
+      return { label, seconds, words, ...(section ? { section } : {}) };
+    });
+    const dropped = sections.filter((section) => !normalized.some((part) => part.section === section.id));
+    if (dropped.length) {
+      throw new Error(`Length option "${covers}" leaves out ${dropped.map((section) => `"${section.heading}"`).join(", ")}; every length covers every section.`);
+    }
+    return { id: `${outlineId}-length-${index + 1}`, covers, reason: text(option.reason, 300) ?? "", recommended: option.recommended === true,
+      parts: normalized };
   });
 }
 
@@ -209,7 +310,7 @@ export function lengthOf(option, pace = null) {
     if (raw === null) throw new Error(`Part "${part.label}" has no measured length and no pace to time its words.`);
     const seconds = Math.max(1, Math.round(raw));
     total += seconds;
-    return { label: part.label, seconds, ...(part.words ? { words: part.words } : {}) };
+    return { label: part.label, seconds, ...(part.words ? { words: part.words } : {}), ...(part.section ? { section: part.section } : {}) };
   });
   return { covers: option.covers, parts, total, ...(words ? { pace: { voice: pace.voice, wordsPerSecond: pace.wordsPerSecond } } : {}),
     label: words ? `${total} s, narration timed at ${pace.voice}'s measured pace` : `${total} s` };
@@ -261,6 +362,13 @@ export function validateState(state, launch, itemsById, rules) {
     chosen.push(item);
     return item;
   };
+  const outlineInput = isObject(state.stages.outline) ? state.stages.outline : {};
+  const outlineId = outlineInput.outline ?? null;
+  if (outlineId !== null && !outlineInput.settled && !(launch.stages.outline.outlines ?? []).some((outline) => outline.id === outlineId)) {
+    throw new Error(`${JSON.stringify(outlineId)} is not an outline offered for this film.`);
+  }
+  const outline = chosenOutline(launch, state);
+  const allLengths = outlinesOf(launch).flatMap((candidate) => candidate.lengths);
   for (const stage of STAGES) {
     const input = isObject(state.stages[stage]) ? state.stages[stage] : {};
     const settled = launch.stages[stage].status === "settled";
@@ -292,19 +400,40 @@ export function validateState(state, launch, itemsById, rules) {
         }
         if (isObject(value.measured)) entry.measured = measuredOnly(value.measured);
         if (value.length !== undefined && value.length !== null) {
-          const lengths = launch.stages[stage].lengths ?? [];
-          if (stage !== "delivery" || field !== "duration" || !lengths.some((option) => option.id === value.length)) {
+          if (stage !== "delivery" || field !== "duration" || !allLengths.some((option) => option.id === value.length)) {
             throw new Error(`${JSON.stringify(value.length)} is not a length option for this film.`);
           }
-          entry.length = value.length;
+          // A length belongs to one outline; choosing another outline leaves the length to choose again.
+          if (outline?.lengths.some((option) => option.id === value.length)) entry.length = value.length;
         }
         if (!entry.id && !entry.value && !entry.length) continue;
         stageOut.fields[field] = entry;
       }
+    } else if (stage === "evidence" && outline) {
+      // Evidence is chosen per section of the chosen outline. Choices made for another outline are cleared.
+      stageOut.for = outline.id;
+      stageOut.sections = {};
+      const sections = input.for === outline.id && isObject(input.sections) ? input.sections : {};
+      for (const [sectionId, ids] of Object.entries(sections)) {
+        const section = outline.sections.find((candidate) => candidate.id === sectionId);
+        if (!section) throw new Error(`${JSON.stringify(sectionId)} is not a section of ${outline.title}.`);
+        if (!Array.isArray(ids)) throw new Error(`Evidence for "${section.heading}" must be a list.`);
+        const kept = [];
+        for (const id of ids) {
+          if (!section.evidence.includes(id)) throw new Error(`${JSON.stringify(id)} is not offered for "${section.heading}".`);
+          pick(id, stage);
+          if (!kept.includes(id)) kept.push(id);
+        }
+        if (kept.length) stageOut.sections[sectionId] = kept;
+      }
     } else {
+      if (stage === "outline" && outlineId !== null) stageOut.outline = outlineId;
       stageOut.choices = [];
       for (const choice of Array.isArray(input.choices) ? input.choices : []) {
-        const item = pick(isObject(choice) ? choice.id : choice, stage);
+        const id = isObject(choice) ? choice.id : choice;
+        // An opening that does not fit the chosen outline's shape is dropped when the outline changes.
+        if (stage === "outline" && outline && !(itemsById.get(id)?.shapes ?? []).includes(outline.shape)) continue;
+        const item = pick(id, stage);
         if (!stageOut.choices.includes(item.id)) stageOut.choices.push(item.id);
       }
     }
@@ -337,11 +466,13 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
   const nameOf = (id) => itemsById.get(id)?.name ?? id;
   const chosenIds = [];
   const classification = loadClassification();
+  const outline = chosenOutline(launch, state);
   for (const stage of STAGES) {
     const entry = state.stages[stage] ?? {};
     const launchStage = launch.stages[stage];
     if (entry.settled) {
-      const carried = launchStage.decision ?? previous?.decisions?.[stage];
+      // A brief written before the outline stage existed recorded it as story; it is carried over once as the outline.
+      const carried = launchStage.decision ?? previous?.decisions?.[stage] ?? (stage === "outline" ? previous?.decisions?.story : undefined);
       decisions[stage] = carried ?? { source: entry.source, value: entry.value };
       summary.push({ stage, text: entry.value ?? describeDecision(decisions[stage], nameOf, stage),
         source: carried && FIELD_STAGES.includes(stage) ? sourceLine(carried, stage) : SOURCE_WORDS[entry.source] ?? entry.source });
@@ -364,7 +495,8 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
           if (name) out.name = name;
         }
         if (value.length) {
-          const option = launchStage.lengths.find((candidate) => candidate.id === value.length);
+          const option = outline?.lengths.find((candidate) => candidate.id === value.length);
+          if (!option) { missing.push(`${stage}.${field}`); continue; }
           out.length = lengthOf(option, paceFor(voiceName(decisions.audio?.voice), launch.context.paces));
           out.value = `${option.covers}, ${out.length.label}`;
           if (option.recommended) out.recommended = true;
@@ -377,12 +509,32 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
       continue;
     }
     const decision = { source: entry.source ?? "user" };
+    if (stage === "evidence" && outline) {
+      const picked = entry.for === outline.id && isObject(entry.sections) ? entry.sections : {};
+      decision.sections = outline.sections.map((section) => {
+        const ids = picked[section.id] ?? [];
+        if (section.evidence.length && !ids.length && !entry.custom) missing.push(`evidence for "${section.heading}"`);
+        chosenIds.push(...ids);
+        return { id: section.id, heading: section.heading,
+          choices: ids.map((id) => (recommended(stage, id) ? { id, recommended: true } : { id })) };
+      });
+      if (entry.custom) decision.custom = entry.custom;
+      decisions[stage] = decision;
+      summary.push({ stage, text: describeDecision(decision, nameOf, stage), source: SOURCE_WORDS[decision.source] ?? decision.source });
+      continue;
+    }
+    if (stage === "outline") {
+      if (!outline && !entry.custom) { missing.push("outline"); continue; }
+      if (outline) decision.outline = outline;
+      // An opening is needed when openings were offered, unless the user wrote their own.
+      if (options(stage).length && !entry.choices?.length && !entry.custom) { missing.push("outline opening"); continue; }
+    }
     if (entry.choices?.length) decision.choices = entry.choices.map((id) => (recommended(stage, id) ? { id, recommended: true } : { id }));
     if (entry.custom) decision.custom = entry.custom;
-    if (!decision.choices && !decision.custom) { missing.push(stage); continue; }
+    if (!decision.outline && !decision.choices && !decision.custom) { missing.push(stage); continue; }
     decisions[stage] = decision;
     chosenIds.push(...(entry.choices ?? []));
-    summary.push({ stage, text: describeDecision(decision, nameOf), source: SOURCE_WORDS[decision.source] ?? decision.source });
+    summary.push({ stage, text: describeDecision(decision, nameOf, stage), source: SOURCE_WORDS[decision.source] ?? decision.source });
   }
   if (missing.length) throw new Error(`Still undecided: ${missing.join(", ")}. Choose an option or write your own.`);
   const references = [];
@@ -397,7 +549,8 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
     brief: {
       contract: BRIEF_CONTRACT, film: launch.film, revision: (previous?.revision ?? 0) + 1,
       library: library ? { repository: library.repository, commit: library.commit, catalogVersion: library.manifest?.catalogVersion ?? null } : null,
-      intent: context.intent, scope: context.scope, audience: context.audience, objectives: context.objectives,
+      intent: context.intent, scope: context.scope, audience: context.audience,
+      shape: outline?.shape ?? context.shape, startsFrom: context.startsFrom, whole: context.whole, objectives: context.objectives,
       constraints: context.constraints, evidence: context.evidence,
       preferences: context.preferences.map(({ stage, field, value, source, from }) => ({ stage, field, value, source, ...(from ? { from } : {}) })),
       decisions, references, summary,
@@ -408,7 +561,11 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
 function collectIds(decision, out) {
   if (!isObject(decision)) return;
   for (const choice of decision.choices ?? []) if (choice?.id) out.push(choice.id);
-  for (const value of Object.values(decision)) if (isObject(value) && typeof value.id === "string") out.push(value.id);
+  for (const section of Array.isArray(decision.sections) ? decision.sections : []) {
+    for (const choice of section?.choices ?? []) if (choice?.id) out.push(choice.id);
+  }
+  // The outline is the agent's own plan, not a library item.
+  for (const [key, value] of Object.entries(decision)) if (key !== "outline" && isObject(value) && typeof value.id === "string") out.push(value.id);
 }
 
 let fieldLabels = null;
@@ -424,8 +581,16 @@ function describeDecision(decision, nameOf, stage) {
       .map(([key, value]) => `${fieldLabel(stage, key)}: ${value.value ?? nameOf(value.id)}`);
     return [decision.custom, parts.join("; ")].filter(Boolean).join(". ");
   }
+  if (Array.isArray(decision.sections)) {
+    const parts = decision.sections.map((section) =>
+      `${section.heading}: ${section.choices?.length ? section.choices.map((choice) => nameOf(choice.id)).join(", ") : "narration only"}`);
+    return [parts.join("; "), decision.custom].filter(Boolean).join(". ");
+  }
   const names = (decision.choices ?? []).map((choice) => nameOf(choice.id));
-  return [names.join("; "), decision.custom].filter(Boolean).join(". ") || decision.value || "";
+  const order = isObject(decision.outline)
+    ? `${decision.outline.title}: ${decision.outline.sections.map((section) => section.heading).join(", then ")}` : null;
+  const opening = names.length ? `${order ? "Opening: " : ""}${names.join("; ")}` : null;
+  return [order, opening, decision.custom].filter(Boolean).join(". ") || decision.value || "";
 }
 
 function sourceLine(decision, stage) {
@@ -554,7 +719,7 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
   const cookieToken = (req) => /(?:^|;\s*)wizard=([A-Za-z0-9_-]+)/.exec(req.headers.cookie ?? "")?.[1];
   const itemView = (item) => item && ({
     id: item.id, kind: item.kind, source: item.source, name: item.name, description: item.description, category: item.category,
-    tags: item.tags, stages: item.stages, field: item.field, needsText: item.needsText, needsTrack: item.needsTrack,
+    tags: item.tags, stages: item.stages, shapes: item.shapes, field: item.field, needsText: item.needsText, needsTrack: item.needsTrack,
     trackOptional: item.trackOptional,
     license: item.license, use: item.use, version: item.version, example: item.example, format: item.format, conflicts: item.conflicts,
   });
@@ -607,7 +772,8 @@ export async function startWizard({ launch: launchPath, home = homedir(), onComp
         return send(res, 200, {
           film: launch.film, context: launch.context, stages: Object.fromEntries(STAGES.map((stage) => [stage, {
             status: launch.stages[stage].status, value: launch.stages[stage].value ?? null, source: launch.stages[stage].source ?? null,
-            decision: launch.stages[stage].decision ?? null, lengths: launch.stages[stage].lengths ?? null,
+            decision: launch.stages[stage].decision ?? null, outlines: launch.stages[stage].outlines ?? null,
+            outline: launch.stages[stage].outline ?? null,
             fieldReasons: launch.stages[stage].fieldReasons ?? {}, options: options[stage] }])),
           fields: fieldOptions, conflicts: rules.map(({ name, reason }) => ({ name, reason })), state, revision: (previous?.revision ?? 0) + 1,
           assets: `/t/${token}/`, library: { commit: info.commit, catalogVersion: info.manifest.catalogVersion },
