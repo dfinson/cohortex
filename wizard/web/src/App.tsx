@@ -337,7 +337,7 @@ function reconcile(state: WizardState, known: Record<string, Item>, session: Ses
     }
     stages[p.stage] = s;
     const label = p.field ? session.fields[p.stage as "audio" | "delivery"]?.find((f) => f.name === p.field)?.label ?? p.field : LABEL[p.stage];
-    notices.push(`${label} reopened: ${item.name} no longer fits ${clash.other.name}. ${clash.reason}`);
+    notices.push(`${label} reopened: ${item.name} clashes with ${clash.other.name}. ${clash.reason}`);
   }
   return { state: { ...state, stages }, notices };
 }
@@ -369,7 +369,7 @@ function followOutline(before: WizardState, after: WizardState, session: Session
     const fit = outline.choices.filter((id) => known[id]?.shapes?.includes(now.shape));
     if (fit.length < outline.choices.length) {
       stages.outline = { ...outline, choices: fit };
-      notices.push(`Opening reopened: it does not open a ${now.shape} explanation.`);
+      notices.push(`Opening reopened: the new outline is a ${now.shape} explanation, so choose an opening made for it.`);
     }
   }
   return { state: { ...after, stages }, notices };
@@ -635,7 +635,7 @@ export function App({ step: stepName }: { step: Step }) {
   }));
 
   const sent = done || session.completed;
-  const statusLine = sent ? "This direction was sent to Technical Demo. It can no longer change."
+  const statusLine = sent ? "This direction was sent to Technical Demo and is now final."
     : !session.write ? "You are viewing the owner's choices. Comment on any part with the review tools."
     : saving ? "Saving" : saveError ? "" : "Every change is saved";
 

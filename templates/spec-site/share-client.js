@@ -131,7 +131,7 @@
 		el(
 			'p',
 			{ class: 'share-note', id: noteId },
-			'The agent opens the link after you confirm here, and asks you again in conversation before any link that needs no sign-in.'
+			'The agent opens the link after you confirm here. A link anyone can open gets one more confirmation in conversation first.'
 		)
 	);
 	var error = el('p', { class: 'share-error', role: 'alert' });
