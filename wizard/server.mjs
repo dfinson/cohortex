@@ -3,6 +3,7 @@
 // comment on any page through the same review store, the owner makes the picks, and completing the Summary
 // page writes the brief.
 //   node server.mjs --launch <film>.launch.json [--home dir]
+//   node server.mjs --score <film>.brief.json --cues <cues.json> [--approve <quote>]
 // Prints one JSON line per event: ready (owner url, review url, state, brief, store), then complete when the brief is
 // written, closed on a signal, or error.
 import { spawn, execFile } from "node:child_process";
@@ -11,7 +12,7 @@ import { connect, createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { openSession } from "./creative.mjs";
+import { openSession, scoreFilm } from "./creative.mjs";
 
 export {
   compileBrief, identityOption, initialState, measureTrack, validateLaunch, validateState, outlinesOf, chosenOutline,
@@ -181,12 +182,13 @@ export async function launchWizard({ launch, home = homedir(), onComplete = () =
 
 function args(argv) {
   const out = {};
+  const usage = "Usage: server.mjs --launch <file> [--home dir] | --score <brief> --cues <file> [--approve <quote>]";
   for (let i = 0; i < argv.length; i++) {
-    const flag = /^--(launch|home)$/.exec(argv[i]);
-    if (!flag || i + 1 >= argv.length) throw new Error("Usage: server.mjs --launch <file> [--home dir]");
+    const flag = /^--(launch|home|score|cues|approve)$/.exec(argv[i]);
+    if (!flag || i + 1 >= argv.length || flag[1] in out) throw new Error(usage);
     out[flag[1]] = argv[++i];
   }
-  if (!out.launch) throw new Error("Usage: server.mjs --launch <file> [--home dir]");
+  if (out.launch ? ("score" in out || "cues" in out || "approve" in out) : (!out.score || !out.cues || "home" in out)) throw new Error(usage);
   return out;
 }
 
@@ -194,6 +196,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const print = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
   try {
     const options = args(process.argv.slice(2));
+    if (options.score) {
+      const result = await scoreFilm(options.score, options.cues, options.approve);
+      print({ event: result.track ? "score" : "estimate", ...result });
+      process.exit(0);
+    }
     const handle = await launchWizard({
       ...options,
       onComplete: (result) => { print({ event: "complete", ...result }); process.exit(0); },
@@ -203,7 +210,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       process.on(signal, () => { handle.stop(); print({ event: "closed", signal, state: handle.state }); process.exit(130); });
     }
   } catch (error) {
-    print({ event: "error", code: error.code ?? "LAUNCH_INVALID", error: error.message });
+    print({ event: "error", code: error.code ?? (process.argv.includes("--score") ? "SCORE_FAILED" : "LAUNCH_INVALID"), error: error.message });
     process.exit(2);
   }
 }

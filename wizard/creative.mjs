@@ -1,7 +1,7 @@
 // The creative direction wizard as a spec-site extension. The spec-site server (templates/spec-site/serve.mjs) loads it
 // through SPEC_EXTENSION and hands it every request under /_creative/ with the identity it decided: the owner changes
 // picks and completes the brief, reviewers read the direction and comment on it. It keeps every change in a state file,
-// writes the creative brief on completion and makes no model or network calls. server.mjs is the launcher.
+// writes the creative brief on completion. Only an explicit owner request generates a paid music sample.
 import { createHash, randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -16,6 +16,7 @@ export const SOURCES = ["user", "remembered", "request"];
 // The orders an explanation can take, from skills/reasoning-first-writing. Every outline names one.
 export const SHAPES = ["process", "system", "concept", "argument", "comparison", "finding", "incident", "proposal", "defect"];
 const FIELD_STAGES = ["audio", "delivery"];
+const ELEVEN_MUSIC = "cohortex:option/music-eleven";
 const MAX_BODY = 256 * 1024;
 const MAX_TEXT = 2000;
 const FILM = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -104,7 +105,7 @@ export function validateLaunch(launch, itemsById) {
     const value = pref.source === "unavailable" ? null : text(pref.value);
     if (pref.source !== "unavailable" && !value) throw new Error(`Preference ${stage}.${pref.field ?? ""} needs a value.`);
     return { stage, field: text(pref.field, 40), value, source: pref.source, from: text(pref.from, 300) };
-  });
+  }).filter((pref) => pref.stage !== "audio" || pref.field !== "rhythm");
   // Each voice's pace as measured on earlier films. Narration drafted as words is timed at one of these.
   const paces = (Array.isArray(context.paces) ? context.paces : []).filter(isObject).map((pace) => {
     const voice = text(pace.voice, 300);
@@ -119,6 +120,8 @@ export function validateLaunch(launch, itemsById) {
     }
     return path;
   });
+  const musicDirection = text(context.musicDirection, 500);
+  if (context.musicDirection != null && !musicDirection) throw new Error("Give context.musicDirection 1 to 500 characters.");
   const normalized = {
     contract: LAUNCH_CONTRACT, film: launch.film,
     context: {
@@ -126,7 +129,7 @@ export function validateLaunch(launch, itemsById) {
       intent: text(context.intent) ?? "", subject: text(context.subject) ?? "", audience: text(context.audience) ?? "",
       shape, startsFrom, whole,
       objectives: strings(context.objectives), scope: text(context.scope) ?? "", evidence: strings(context.evidence),
-      constraints: strings(context.constraints), preferences, paces, tracks,
+      constraints: strings(context.constraints), preferences, paces, tracks, musicDirection,
     },
     stages: {}, previous: text(launch.previous, 1000),
   };
@@ -259,6 +262,7 @@ function validateOutline(raw) {
 function validateFieldReasons(raw, stage, itemsById) {
   const out = {};
   for (const [id, reason] of Object.entries(isObject(raw) ? raw : {})) {
+    if (stage === "audio" && id.startsWith("cohortex:option/rhythm-")) continue;
     const item = itemsById.get(id);
     if (!item?.field || !item.stages?.includes(stage)) throw new Error(`${JSON.stringify(id)} is not a ${stage} choice, so it cannot carry a reason.`);
     const value = text(reason, 300);
@@ -390,6 +394,14 @@ export function validateState(state, launch, itemsById, rules) {
     if (FIELD_STAGES.includes(stage)) {
       stageOut.fields = {};
       for (const [field, value] of Object.entries(isObject(input.fields) ? input.fields : {})) {
+        // Earlier launches asked the user to time edits. Retire that field without
+        // accepting a contradictory saved brief or discarding the other answers.
+        if (stage === "audio" && field === "rhythm") {
+          if (value?.id === "cohortex:option/rhythm-follow-music" && input.fields.music?.id === "cohortex:option/music-none") {
+            throw new Error("No music and edits timed to music cannot be combined.");
+          }
+          continue;
+        }
         if (!/^[a-z]{1,20}$/.test(field) || !isObject(value)) throw new Error(`Invalid field ${stage}.${field}.`);
         if (!SOURCES.includes(value.source)) throw new Error(`Unknown source for ${stage}.${field}.`);
         const entry = { source: value.source };
@@ -403,7 +415,9 @@ export function validateState(state, launch, itemsById, rules) {
           if (!custom) throw new Error(`Text for ${stage}.${field} is too long.`);
           entry.value = custom;
         }
-        if (isObject(value.measured)) entry.measured = measuredOnly(value.measured);
+        if (entry.id === ELEVEN_MUSIC) {
+          if (entry.value?.length > 500) throw new Error("Keep the music direction to 500 characters.");
+        } else if (isObject(value.measured)) entry.measured = measuredOnly(value.measured);
         if (value.length !== undefined && value.length !== null) {
           if (stage !== "delivery" || field !== "duration" || !allLengths.some((option) => option.id === value.length)) {
             throw new Error(`${JSON.stringify(value.length)} is not a length option for this film.`);
@@ -502,6 +516,10 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
         }
         if (!value) { if (!entry.custom) missing.push(`${stage}.${field}`); continue; }
         const out = { source: value.source };
+        if (value.id === ELEVEN_MUSIC) {
+          if (!value.value) { missing.push("music direction"); continue; }
+          out.direction = value.value;
+        }
         if (value.id) { out.id = value.id; chosenIds.push(value.id); if (recommended(stage, value.id)) out.recommended = true; }
         const label = value.id ? nameOf(value.id) : null;
         if (value.value || label) out.value = value.value && label ? `${label}: ${value.value}` : value.value ?? label;
@@ -600,7 +618,7 @@ function fieldLabel(stage, key) {
 function describeDecision(decision, nameOf, stage) {
   if (!decision) return "";
   if (FIELD_STAGES.includes(stage) && !decision.source) {
-    const parts = Object.entries(decision).filter(([key, value]) => key !== "custom" && isObject(value))
+    const parts = Object.entries(decision).filter(([key, value]) => key !== "custom" && key !== "rhythm" && isObject(value))
       .map(([key, value]) => `${fieldLabel(stage, key)}: ${value.value ?? nameOf(value.id)}`);
     return [decision.custom, parts.join(". ")].filter(Boolean).join(". ");
   }
@@ -620,7 +638,7 @@ function sourceLine(decision, stage) {
   if (!FIELD_STAGES.includes(stage) || decision.source) return SOURCE_WORDS[decision.source] ?? decision.source;
   const bySource = new Map();
   for (const [key, value] of Object.entries(decision)) {
-    if (!isObject(value)) continue;
+    if (key === "rhythm" || !isObject(value)) continue;
     bySource.set(value.source, [...(bySource.get(value.source) ?? []), fieldLabel(stage, key)]);
   }
   return [...bySource].map(([source, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[source] ?? source).toLowerCase()}`).join(". ");
@@ -656,6 +674,86 @@ export async function measureTrack(path) {
   });
   return { path, seconds: Math.round(seconds * 100) / 100, lufs, truePeak, peaks };
 }
+
+const MUSIC_MODEL = "music_v2_5";
+const MUSIC_CENTS_PER_MINUTE = 15; // https://elevenlabs.io/pricing/api
+const SAMPLE_MS = 12000;
+
+// Quote locally first. The approval is specific to the exact request and rate.
+// A completed download survives a lost response or a failed measurement.
+async function elevenMusic(dir, request, approval, measure) {
+  const duration = request.music_length_ms ?? request.composition_plan.chunks.reduce((sum, c) => sum + c.duration_ms, 0);
+  if (duration > 300000) throw new Error("Eleven Music supports up to five minutes per track.");
+  const body = JSON.stringify(request);
+  const hash = sha(body);
+  const name = request.prompt ? "Sample" : "Score";
+  const path = join(dir, `${name}-${hash}.mp3`);
+  const cents = Math.ceil(duration * MUSIC_CENTS_PER_MINUTE / 60000);
+  const quote = { seconds: duration / 1000, estimatedUsd: cents / 100,
+    quote: sha(`${MUSIC_CENTS_PER_MINUTE}:${hash}`), configured: Boolean(process.env.ELEVENLABS_API_KEY) };
+  if (!existsSync(path)) {
+    if (approval === undefined) return quote;
+    if (approval !== quote.quote) throw new Error("The music request changed. Review the new estimate before generating.");
+    if (!quote.configured) throw new Error("Set ELEVENLABS_API_KEY on the production machine and restart the wizard.");
+    mkdirSync(dir, { recursive: true });
+    const lock = `${path}.pending`;
+    try {
+      writeFileSync(lock, "", { flag: "wx" });
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      throw new Error("This track is already being generated or was interrupted. Check the last request before trying again.");
+    }
+    const tmp = `${path}.part`;
+    try {
+      if (!existsSync(path)) {
+        const response = await fetch("https://api.elevenlabs.io/v1/music", {
+          method: "POST", headers: { "Content-Type": "application/json", "xi-api-key": process.env.ELEVENLABS_API_KEY },
+          body, redirect: "error", signal: AbortSignal.timeout(300000),
+        });
+        if (!response.ok) {
+          const reason = { 401: "Check the API key.", 403: "Check Music access on your plan and key.",
+            422: "Check the music direction and durations.", 429: "Check your quota and active requests." }[response.status];
+          throw new Error(`Eleven Music returned ${response.status}. ${reason ?? "Check the request in ElevenLabs before retrying."}`);
+        }
+        if (!response.headers.get("content-type")?.startsWith("audio/")) throw new Error("Eleven Music did not return audio.");
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (!bytes.length || bytes.length > MAX_TRACK) throw new Error("Eleven Music returned an empty or oversized track.");
+        writeFileSync(tmp, bytes);
+        renameSync(tmp, path);
+      }
+    } finally {
+      rmSync(tmp, { force: true });
+      rmSync(lock, { force: true });
+    }
+  }
+  const track = measuredOnly(await measure(path));
+  if (Math.abs(track.seconds - quote.seconds) > 0.5) throw new Error(`Expected ${quote.seconds} seconds, received ${track.seconds}. Check ${path} before using it.`);
+  return { ...quote, track };
+}
+
+// Production runs after the wizard closes. Cues contain only musical directions
+// and measured durations, never the storyboard, narration or captured media.
+export async function scoreFilm(briefPath, cuesPath, approval) {
+  const brief = readJsonFile(briefPath, "creative brief");
+  const music = brief.decisions?.audio?.music;
+  if (brief.contract !== BRIEF_CONTRACT || music?.id !== ELEVEN_MUSIC || !text(music.direction, 500)) {
+    throw new Error("This brief does not specify an Eleven Music direction.");
+  }
+  const cues = readJsonFile(cuesPath, "music cues");
+  if (!Array.isArray(cues) || !cues.length) throw new Error("Provide the timed music cues as a nonempty array.");
+  const chunks = cues.map((cue, i) => {
+    const style = text(cue?.style, 300);
+    const ms = cue?.duration_ms;
+    if (!style || !Number.isInteger(ms) || ms < 3000 || ms > 120000) {
+      throw new Error(`Music cue ${i + 1} needs a style and 3000 to 120000 whole milliseconds.`);
+    }
+    return { text: "[Instrumental]", duration_ms: ms, positive_styles: [music.direction, "instrumental", style],
+      negative_styles: ["vocals", "spoken word"] };
+  });
+  const dir = resolve(briefPath).replace(/(?:\.brief)?\.json$/i, "") + ".tracks";
+  return elevenMusic(dir, { model_id: MUSIC_MODEL, composition_plan: { chunks } }, approval, measureTrack);
+}
+
 // Opens one wizard session for a launch file: validates it, measures its tracks and resumes a saved state.
 export async function openSession({ launch: launchPath, home = homedir() }) {
   const info = libraryInfo(home);
@@ -679,7 +777,7 @@ export async function openSession({ launch: launchPath, home = homedir() }) {
     return track;
   };
   launch.context.tracks = await Promise.all(launch.context.tracks.map(measure));
-  // Only tracks the user supplied, at launch or measured in the wizard, can be played back.
+  // Only supplied tracks and measured local samples can be played back.
   const playable = new Set(launch.context.tracks.map((track) => track.path));
   // A stage settled from a previous brief carries its decision; show it to the user in words.
   for (const stage of STAGES) {
@@ -858,6 +956,17 @@ export function creativeHandler(session, { store } = {}) {
       if (path === "/api/item" && req.method === "GET") {
         const item = itemsById.get(url.searchParams.get("id") ?? "");
         return item ? send(res, 200, itemView(item)) : send(res, 404, { error: "Unknown item" });
+      }
+      if (path === "/api/music-sample" && req.method === "POST") {
+        if (!req.reviewUser?.owner || req.reviewUser.agent) return send(res, 403, { error: "Only the film owner can request music." });
+        if (completed()) return send(res, 409, { error: "The brief is already complete." });
+        const request = await body(req);
+        const prompt = text(request?.direction, 500);
+        if (!prompt) throw new Error("Describe the music in 1 to 500 characters.");
+        const result = await elevenMusic(tracksDir, { model_id: MUSIC_MODEL, prompt, music_length_ms: SAMPLE_MS,
+          force_instrumental: true }, request.approval, session.measure);
+        if (result.track) playable.add(result.track.path);
+        return send(res, 200, result);
       }
       if (path === "/api/measure" && req.method === "POST") {
         const request = await body(req);

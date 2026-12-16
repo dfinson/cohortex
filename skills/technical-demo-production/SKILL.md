@@ -55,7 +55,9 @@ Check the joins with `npx hyperframes snapshot --review`, whose `review-seam-NN.
 
 ## Make the soundtrack
 
-Follow the brief's audio decisions. Use the installed `media-use` skill for music, sound effects and the mix, with narration forward and music ducked beneath it. A supplied track arrives measured for length and loudness. When Suno is chosen without a track, write its prompt from the timed cut once it exists and take the track back as the wizard reference's "Use the brief" section describes.
+Own the timing of the edit. Show each action when the viewer needs to see it and hold the result long enough to read. Fit the music to those moments. Never ask the viewer to choose a cutting rule.
+
+Follow the brief's audio decisions. A supplied track arrives measured for length and loudness. For Eleven Music, use [Score the timed cut](references/creative-wizard.md#score-the-timed-cut) once the real timings exist. For Suno without a track, write its prompt from the timed cut and take the track back as the wizard reference describes. Use `media-use` to ingest the chosen local file, add sound effects and mix it. Lower the music under speech, ease it back up in gaps and check the result against the narration. Keep the score across picture revisions when its cues still fit.
 
 ## Overlap only independent work
 

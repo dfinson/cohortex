@@ -28,7 +28,6 @@ const FIELD_QUESTION: Record<string, string> = {
   voice: "Who should tell the story?",
   narration: "How should the narration feel?",
   music: "What should play under the voice?",
-  rhythm: "What should set the pace?",
   sound: "How should actions sound?",
   mix: "What should stand out in the mix?",
   duration: "How long should the film run?",
@@ -51,6 +50,7 @@ const SOURCE_WORDS: Record<string, string> = {
 };
 
 const SUPPLIED_TRACK = "cohortex:option/music-supplied";
+const ELEVEN_MUSIC = "cohortex:option/music-eleven";
 const trackSrc = (path: string) => `/_creative/api/track?path=${encodeURIComponent(path)}`;
 // An uploaded track is stored in the launch's .tracks folder with a content hash added to its name; show the name the user chose.
 const fileName = (path: string) => {
@@ -104,7 +104,7 @@ type WizardState = { version: 1; launch: string; step: number; stages: Record<St
 type Preference = { stage: string; field?: string; value?: string; source: string; from?: string };
 type Session = {
   film: string;
-  context: { title?: string; intent?: string; audience?: string; shape?: string; startsFrom?: string; whole?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
+  context: { title?: string; intent?: string; audience?: string; shape?: string; startsFrom?: string; whole?: string; musicDirection?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
   stages: Record<Stage, {
     status: string; value: string | null; source: string | null; options: Option[];
     decision: Record<string, { name?: string } & Record<string, unknown>> | null;
@@ -440,7 +440,7 @@ function questionsFor(stage: Stage, s: StageState, session: Session, outline: Ou
       const item = field.options.find((o) => o.id === current?.id);
       const automatic = (!current && field.name === "duration" && outline?.lengths.length === 1)
         || Boolean(current?.value && !current.id && ["remembered", "request"].includes(current.source));
-      const details = item?.needsText ? current?.value?.trim() : item?.needsTrack && !item.trackOptional ? current?.measured?.path : true;
+      const details = item?.needsText || item?.id === ELEVEN_MUSIC ? current?.value?.trim() : item?.needsTrack && !item.trackOptional ? current?.measured?.path : true;
       return { id: field.name, label: field.label, title: FIELD_QUESTION[field.name] ?? field.label,
         automatic, answered: Boolean(automatic || (filled(current) && details)) };
     });
@@ -642,7 +642,10 @@ export function App({ step: stepName }: { step: Step }) {
         setSession(s);
         setState(s.state);
         latest.current = s.state;
-        if (stepName !== "summary" && !location.hash) {
+        if (stepName === "audio" && location.hash === "#rhythm") {
+          setPart("sound");
+          history.replaceState(history.state, "", "#sound");
+        } else if (stepName !== "summary" && !location.hash) {
           const questions = questionsFor(stepName, s.state.stages[stepName], s, outlineOf(s, s.state));
           const first = editing || !s.write || stepName === "outline" ? questions[0]
             : questions.find((q) => !q.answered) ?? questions.find((q) => !q.automatic) ?? questions[0];
@@ -1254,8 +1257,8 @@ function Deck({ label, start = 0, children }: { label: string; start?: number; c
   );
 }
 
-function OptionCard({ item, assets, picked, recommended, reason, onToggle }: {
-  item: Item; assets: string; picked: boolean; recommended?: boolean; reason?: string; onToggle?: () => void;
+function OptionCard({ item, assets, picked, recommended, reason, onToggle, children }: {
+  item: Item; assets: string; picked: boolean; recommended?: boolean; reason?: string; onToggle?: () => void; children?: React.ReactNode;
 }) {
   return (
     <SelectCard picked={picked} onToggle={onToggle}>
@@ -1268,6 +1271,7 @@ function OptionCard({ item, assets, picked, recommended, reason, onToggle }: {
         </div>
         {reason ? <p className="text-sm">{reason}</p> : item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
       </div>
+      {children}
     </SelectCard>
   );
 }
@@ -1601,7 +1605,65 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   );
 }
 
-function FieldStage({ stage, session, value, onChange, blockedBy, state, question }: StageProps) {
+function musicDirection(session: Session, state: WizardState, known: Record<string, Item>) {
+  if (session.context.musicDirection) return session.context.musicDirection;
+  const visual = [...(state.stages.visual.choices ?? []), ...(state.stages.motion.choices ?? [])];
+  const tags = visual.flatMap((id) => known[id]?.tags ?? []);
+  const instruments = tags.includes("interface animation") || tags.includes("product demo")
+    ? "Soft synth pulses and muted percussion"
+    : "Warm piano, soft strings and light percussion";
+  const energy = state.stages.audio.fields?.narration?.id === "cohortex:option/narration-energetic"
+    ? "Build energy toward the reveal." : "Keep a steady, unhurried pace.";
+  return `${instruments}. ${energy} Leave space for the narrator.`;
+}
+
+type MusicEstimate = { seconds: number; estimatedUsd: number; configured: boolean; quote: string; track?: Measured };
+
+function MusicSample({ direction }: { direction: string }) {
+  const [result, setResult] = React.useState<MusicEstimate>();
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  React.useEffect(() => {
+    // A quote reads the local cache only. Generation requires a separate click.
+    const timer = window.setTimeout(() => {
+      api<MusicEstimate>("/_creative/api/music-sample", { method: "POST", body: { direction } })
+        .then(setResult).catch((e: Error) => setError(e.message));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [direction]);
+  const generate = async () => {
+    if (!result || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await api<MusicEstimate>("/_creative/api/music-sample", {
+        method: "POST", body: { direction, approval: result.quote },
+      }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Music generation failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (result?.track?.path) return <TrackPlayer path={result.track.path} seconds={result.track.seconds} />;
+  return (
+    <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+      {result?.configured ? <>
+        <Button size="sm" variant="secondary" onClick={generate} disabled={busy}>
+          {busy ? <><Loader2 className="animate-spin" />Generating sample</> : `Generate ${result.seconds}s sample`}
+        </Button>
+        <span className="text-sm text-muted-foreground">
+          About ${result.estimatedUsd.toFixed(2)} USD. Only this description goes to ElevenLabs.
+        </span>
+      </> : result ? <Tip content="Set ELEVENLABS_API_KEY on this computer and restart the wizard.">
+        <span tabIndex={0} className="text-sm text-muted-foreground underline decoration-dotted underline-offset-4">Connect ElevenLabs to hear a sample.</span>
+      </Tip> : null}
+      {error ? <span role="alert" className="text-sm text-red-300">{error}</span> : null}
+    </div>
+  );
+}
+
+function FieldStage({ stage, session, value, onChange, blockedBy, state, question, known }: StageProps) {
   const fields = session.fields[stage as "audio" | "delivery"] ?? [];
   const setField = (name: string, entry: FieldValue | null) => {
     const next = { ...(value.fields ?? {}) };
@@ -1643,7 +1705,18 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state, questio
                 {field.options.filter((item) => pickedItem?.id === item.id || !blockedBy(item, stage, field.name)).map((item) => (
                   <OptionCard key={item.id} item={item} assets={session.assets} picked={pickedItem?.id === item.id}
                     reason={item.id === SUPPLIED_TRACK && launched.length ? "Choose a different audio file." : session.stages[stage].fieldReasons?.[item.id]}
-                    onToggle={() => setField(field.name, pickedItem?.id === item.id ? null : { source: "user", id: item.id })} />
+                    onToggle={() => setField(field.name, pickedItem?.id === item.id ? null : { source: "user", id: item.id,
+                      ...(item.id === ELEVEN_MUSIC ? { value: musicDirection(session, state, known) } : {}) })}>
+                    {item.id === ELEVEN_MUSIC && current?.id === ELEVEN_MUSIC ? (
+                      <div className="space-y-2 px-3 pb-3" onClick={(e) => e.stopPropagation()}>
+                        <Textarea aria-label="Music description" className="min-h-16" rows={2} maxLength={500}
+                          value={current.value ?? ""} placeholder="Describe the sound you want"
+                          onChange={(e) => setField(field.name, { ...current, value: e.target.value })} />
+                        {session.write && !session.completed && current.value?.trim()
+                          ? <MusicSample key={current.value.trim()} direction={current.value.trim()} /> : null}
+                      </div>
+                    ) : null}
+                  </OptionCard>
                 ))}
               </ul>
             )}
@@ -1652,7 +1725,7 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state, questio
                 aria-label={`${field.label} details`}
                 value={current.value ?? ""}
                 maxLength={2000}
-                placeholder={field.name === "voice" ? "Which voice, by name" : "Describe it"}
+                placeholder={field.name === "voice" ? "Which voice, by name" : "Your note for the editor"}
                 onChange={(e) => setField(field.name, { ...current, value: e.target.value })}
               />
             ) : null}
@@ -1747,7 +1820,7 @@ function TrackPlayer({ path, seconds }: { path: string; seconds?: number }) {
   }, [path]);
   const duration = seconds || 0;
   const max = Math.max(1, ...peaks);
-  const name = fileName(path);
+  const name = /[\\/]Sample-[a-f0-9]{64}\.mp3$/.test(path) ? "Eleven Music sample" : fileName(path);
   return (
     <div>
       <audio ref={ref} controls className="native-track w-full" aria-label={name} preload="metadata" src={trackSrc(path)}

@@ -7,7 +7,8 @@ HyperFrames and Cohortex techniques. Each item keeps its source identifier,
 version, license and how it may be used. Items whose license is unknown or not
 permissive are left out: a component keeps its own SPDX license (for example
 `Apache-2.0 AND MIT`) and is offered only when every part is permissive, so
-components carrying OFL-1.1 font files are excluded. The page never calls a model or the network.
+components carrying OFL-1.1 font files are excluded. Browsing and choosing are
+local. Only the owner's explicit Generate action sends a music sample request to ElevenLabs.
 
 ## Search the library
 
@@ -51,7 +52,8 @@ Write `<film>.launch.json` in the film's workspace:
       { "stage": "audio", "field": "music", "source": "unavailable" }
     ],
     "paces": [{ "voice": "...", "wordsPerSecond": "<measured>", "from": "..." }],
-    "tracks": ["/absolute/path/to/track.wav"]
+    "tracks": ["/absolute/path/to/track.wav"],
+    "musicDirection": "Soft piano and a restrained synth pulse. Build gently toward the reveal and leave space for speech."
   },
   "stages": {
     "outline": {
@@ -110,7 +112,7 @@ Write `<film>.launch.json` in the film's workspace:
   renders, voice samples or model calls. Hover or focus previews an option.
   Clicking it changes the pick. Items with no preview stay reachable in the library browser, and a
   launch that shortlists one is refused.
-- Audio (voice, narration, music, rhythm, sound, mix) and delivery (duration,
+- Audio (voice, narration, music, sound, mix) and delivery (duration,
   format, viewing) are fields the page always shows. `fieldReasons` maps an
   option of that stage to what choosing it would mean for this film (at most
   300 characters); the page shows it in place of the option's general
@@ -174,8 +176,20 @@ Write `<film>.launch.json` in the film's workspace:
 - A settled outline stage may carry its `outline` (or `decision.outline`), so
   evidence and lengths still follow its sections.
 - Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
-- Music offers no music, an original track from Suno, a track the user
-  supplies and Write my own. Choosing Suno decides the source
+- The editor times picture changes to the explanation and visible action.
+  Do not offer a rhythm choice in the wizard or in chat.
+- Music offers no music, Eleven Music, Suno, a track the user supplies and
+  Describe the music. Treat a description as a note for the editor, not
+  permission to send it to a provider or spend credits.
+  For Eleven Music, draft `context.musicDirection` from the
+  intended feeling, visual style and pacing, in up to 500 characters of
+  musical language. Leave out private context, names, lyrics and source
+  material. The owner can edit the description and generate a 12-second
+  instrumental sample at the displayed estimate. The sample previews a style,
+  not the final recording. Choosing Eleven Music saves the direction without
+  authorizing a purchase. The server uses `ELEVENLABS_API_KEY` from its own
+  environment. Never put a key in the launch, browser or brief.
+  Choosing Suno decides the source
   only: its prompt is written later, from the timed cut (see below). A user who
   already has a Suno track can add it there, as an option. `tracks` are the absolute paths of audio files the user already gave;
   each is measured and playable on the page, and choosing one makes it the
@@ -275,3 +289,38 @@ generated track back through the wizard (relaunch with `previous` and only
 the audio stage open, where they choose the file or enter its path), by a full
 path or in chat. Measure its length, loudness and true peak, then fit the cut
 to it.
+
+## Score the timed cut
+
+For `decisions.audio.music.id` equal to `cohortex:option/music-eleven`, use
+its `direction`. Once the recorded actions and narration timings are known,
+write `<film>.cues.json` beside the brief. Group adjacent beats into musical
+phrases of 3 to 120 seconds each. Use integer milliseconds from the cut,
+including holds and excluding double-counted overlaps. Check that the sum is
+the intended score length. A single track can cover up to five minutes.
+
+```json
+[
+  { "duration_ms": 8000, "style": "Sparse piano, short opening motif" },
+  { "duration_ms": 22000, "style": "Add a soft pulse, keep the midrange open for speech" },
+  { "duration_ms": 6000, "style": "Resolve the opening motif, let the last chord ring out" }
+]
+```
+
+Run `node ~/.cohortex/creative-wizard/server.mjs --score <film>.brief.json --cues <film>.cues.json`.
+This is local. `score` returns a cached file and its measurements. For
+`estimate`, show the duration, `estimatedUsd` at the
+[published rate](https://elevenlabs.io/pricing/api), and the direction and
+musical cues to be sent. Check [plan rights](https://elevenlabs.io/music-terms)
+for the intended use. Obtain explicit permission for that request and cost
+before repeating the command with `--approve <quote>`. A sample purchase
+never approves a score. Changed cues require a new estimate and permission.
+
+The command calls [Eleven Music](https://elevenlabs.io/docs/api-reference/music/compose)
+with `music_v2_5` and returns `track.path`, `seconds`, `lufs` and `truePeak`.
+Keep this file in `<film>.tracks/` and log the cue file, estimate and track
+in the production notes. Listen for unexpected vocals, check the changes
+against the picture, then mix the local track under the narration. If a
+request is interrupted, run the estimate first to recover any cached result.
+Check the provider's history before retrying an uncertain charge. Never
+automatically resubmit, substitute the audition or switch providers.
