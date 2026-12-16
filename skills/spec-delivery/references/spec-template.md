@@ -33,9 +33,8 @@ outcome without restating what the architecture figure shows. Every reader
 knows the page seeks approval, so no "decision sought" block or sentence
 states it. Name a material exclusion in one scope line when it changes the
 approval boundary, with any risk the approver accepts because of it beside
-it. A real fork sits beside the behavior it affects: in
-[Decisions](#decisions) for the full shape, beside its rule for a small
-change. There is no in-scope list: the
+it. A real fork sits beside the behavior it affects: in the full shape's
+Decisions section, beside its rule for a small change. There is no in-scope list: the
 proposal is the scope. Name a non-goal only when a reader would reasonably
 expect it to be included. Explain alternatives beside the choice
 they justify, not in another opening inventory: a rejected alternative is
