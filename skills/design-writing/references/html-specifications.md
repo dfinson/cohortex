@@ -231,9 +231,10 @@ Choose components by the shape of the content, not by formula:
   that govern it.
 - **Hover-or-focus detail and disclosures** for definitions, rationale,
   edge-case detail, citations and appendix entries, attached to what they
-  qualify, instead of separate paragraphs or tables. Tuning values and the
-  derivation of a number go in a disclosure beside the choice or number they
-  support.
+  qualify, instead of separate paragraphs or tables. They also hold the
+  tuning values and derivations the
+  [specification template](../../spec-delivery/references/spec-template.md)
+  keeps out of the reading path.
 
 Numbers have forms too, and a table is never one of them:
 
@@ -479,11 +480,9 @@ rule. Preserve usable static content when optional interaction is unavailable.
 
 Check the built page as a reader would, against every rule above and the
 template's [Approval checks](../../spec-delivery/references/spec-template.md#approval-checks),
-including its duplicate scan, table count and form-versus-effectiveness pass:
-the table of contents and canvas, no repeated fact and no visible hash,
-zero tables, comparisons and costs drawn as bars, growth drawn as a line with
-its ceiling, tuning values and derivations disclosed rather than in the
-reading path, rejected alternatives faded or one line,
+which govern repeated facts, tables and form: the table of contents and
+canvas, no visible hash, each number in the form
+[Use the medium](#use-the-medium) gives it,
 self-explaining figures and their motion, the opening and shape, no
 paragraph that should be a component, product frames against real captures,
 diagram contrast in both appearances, keyboard operation and expanded print

@@ -390,8 +390,10 @@ over the rendered page before presenting it:
 3. **Form versus effectiveness.** For each block ask whether its form helps
    the reader judge the change or only looks formal: a list of in-scope
    items, pasted tuning values, a table of numbers a chart would show, an
-   acceptance list that restates the rules, or an interactive piece added
-   beside the text it should replace. Change the form, or remove the block.
+   acceptance list that restates the rules, a rejected alternative given more
+   than one line or an unfaded place in its comparison figure, or an
+   interactive piece added beside the text it should replace. Change the
+   form, or remove the block.
 
 Beyond the product context, supply
 the background this audience needs without repeating its product knowledge.

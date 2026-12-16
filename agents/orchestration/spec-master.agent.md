@@ -94,7 +94,8 @@ For writing-only work:
    Before writing prose, sort the content by shape: comparisons, growth,
    costs, mappings, lifecycles and before/after changes take the forms
    html-specifications.md's "Use the medium" names, tuning values and
-   derivations go into disclosures, and prose carries only what no form can.
+   derivations go where spec-template.md places them, and prose carries only
+   what no form can.
    The page ends at acceptance and discussion, with no closing line.
    State each fact once, name everything in
    descriptive words (never codes such as R1 or AC-3, including in ids and
@@ -145,9 +146,8 @@ For writing-only work:
    follows the discussion. Figures use the template's Mermaid blocks or chart
    shortcodes wherever those can draw them, no caption tells the reader how
    to read a figure, and at 320 CSS px only a genuinely two-dimensional
-   figure scrolls, inside its own frame. Run spec-template.md's three
-   approval passes on the rendered page (duplicate scan, zero tables, form
-   against effectiveness) and confirm print expands every state. Cut or fix a
+   figure scrolls, inside its own frame. Run spec-template.md's Approval
+   checks on the rendered page and confirm print expands every state. Cut or fix a
    page that fails before presenting it.
    When acceptance requires end-to-end behavior, load `acceptance-journeys`
    and write the Risky paths list spec-template.md describes, with no journey
