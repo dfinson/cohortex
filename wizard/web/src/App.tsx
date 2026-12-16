@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, CircleAlert, Loader2, MessageSquare, Pause, Pencil, Play, Search, Upload, X } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Clapperboard, Loader2, MessageSquare, Pause, Pencil, Play, Search, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,26 +16,37 @@ const pageOf = (step: Step) => `../${step}/`;
 
 const LABEL: Record<Stage, string> = { outline: "Outline", evidence: "Evidence", visual: "Visual direction", motion: "Motion", audio: "Audio", delivery: "Delivery" };
 const QUESTION: Record<Stage, string> = {
-  outline: "How should the story unfold?",
+  outline: "Which story should we tell?",
   evidence: "What should each part show?",
   visual: "How should the film look?",
   motion: "How should it move?",
   audio: "How should it sound?",
   delivery: "How will viewers watch it?",
 };
+const FIELD_QUESTION: Record<string, string> = {
+  voice: "Who should tell the story?",
+  narration: "How should the narration feel?",
+  music: "What should play under the voice?",
+  rhythm: "What should set the pace?",
+  sound: "How should actions sound?",
+  mix: "What should stand out in the mix?",
+  duration: "How long should the film run?",
+  format: "Which frame fits the screen?",
+  viewing: "Will viewers have the sound on?",
+};
 const LIBRARY_NOUN: Record<Stage, string> = { outline: "opening", evidence: "evidence", visual: "visual", motion: "motion", audio: "audio", delivery: "delivery" };
 // What choosing more than one option does on each stage that allows it.
 const PICKS: Partial<Record<Stage, string>> = {
-  evidence: "Each scene can use several sources.",
-  visual: "Combine a palette and type with templates or effects.",
-  motion: "Combine movements and transitions for the film.",
+  evidence: "What should viewers see? Choose one source or combine several.",
+  visual: "Pick a look or combine references for the film.",
+  motion: "Pick one movement or combine several across scenes.",
 };
 const KIND_WORDS: Record<string, string> = {
   template: "Template", skill: "Creative skill", brandkit: "Brand kit", "design-system": "Design system",
   component: "Component", technique: "Technique",
 };
 const SOURCE_WORDS: Record<string, string> = {
-  user: "You chose", remembered: "Remembered from your preferences", request: "From your request", only: "The only one offered",
+  remembered: "Saved preference", request: "From your request", only: "Only option",
 };
 
 const SUPPLIED_TRACK = "cohortex:option/music-supplied";
@@ -109,8 +120,9 @@ type Session = {
   library: { commit: string; catalogVersion?: string };
 };
 
-async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+async function api<T>(path: string, init?: { method?: string; body?: unknown; keepalive?: boolean }): Promise<T> {
   const res = await fetch(path, {
+    keepalive: init?.keepalive,
     method: init?.method ?? "GET",
     credentials: "same-origin",
     headers: init?.body !== undefined ? { "Content-Type": "application/json" } : undefined,
@@ -128,9 +140,10 @@ function DemoFrame({ src, title, active }: { src: string; title: string; active:
   const box = React.useRef<HTMLDivElement>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);
   const [scale, setScale] = React.useState(0.25);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    setScale(el.clientWidth / 1280);
     const resize = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / 1280));
     resize.observe(el);
     return () => resize.disconnect();
@@ -158,7 +171,6 @@ function DemoFrame({ src, title, active }: { src: string; title: string; active:
         onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ type: "motion-demo:seek", time: 4 }, "*")}
         title={`${title} example`}
         sandbox="allow-scripts"
-        loading="lazy"
         tabIndex={-1}
         aria-hidden="true"
         className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
@@ -179,7 +191,7 @@ function ExampleView({ item, assets, active }: { item: Item; assets: string; act
     const seen = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
     seen.observe(el);
     return () => seen.disconnect();
-  }, []);
+  }, [Boolean(item.example)]);
   if (!item.example) return null;
   return (
     <div ref={box} className="aspect-video min-w-0 w-full self-center">
@@ -364,7 +376,7 @@ function followOutline(before: WizardState, after: WizardState, session: Session
   return { state: { ...after, stages }, notices };
 }
 
-const filled = (f?: FieldValue) => Boolean(f && (f.id || f.value || f.length));
+const filled = (f?: FieldValue) => Boolean(f && (f.id || f.value?.trim() || f.length));
 
 const emptyStage = (stage: Stage): StageState => (FIELD_STAGES.includes(stage) ? { fields: {} } : stage === "evidence" ? { sections: {} } : { choices: [] });
 
@@ -373,22 +385,42 @@ function openingsFor(session: Session, outline: Outline) {
   return session.stages.outline.options.filter((o) => o.item?.shapes?.includes(outline.shape));
 }
 
-// The labels of the decisions in a stage that are still open. Your own words for the whole stage close it.
-function openDecisions(stage: Stage, s: StageState, session: Session, outline: Outline | null): string[] {
-  if (!s || s.settled || s.custom) return [];
+type Question = { id: string; label: string; title: string; answered: boolean; automatic?: boolean };
+
+// The guide, progress and review all use the same list. Automatic choices can be inspected without
+// requiring a confirmation. A custom direction can answer a whole stage.
+function questionsFor(stage: Stage, s: StageState, session: Session, outline: Outline | null): Question[] {
+  const question = { id: stage, label: LABEL[stage], title: QUESTION[stage], answered: Boolean(s.choices?.length) };
+  if (s.settled) return [{ ...question, answered: true, automatic: true }];
   if (FIELD_STAGES.includes(stage)) {
-    return (session.fields[stage as "audio" | "delivery"] ?? [])
-      .filter((f) => !filled(s.fields?.[f.name]) && !(stage === "delivery" && f.name === "duration" && outline?.lengths.length === 1))
-      .map((f) => f.label);
+    return session.fields[stage as "audio" | "delivery"].map((field) => {
+      const current = s.fields?.[field.name];
+      const item = field.options.find((o) => o.id === current?.id);
+      const automatic = (!current && field.name === "duration" && outline?.lengths.length === 1)
+        || Boolean(current?.value && !current.id && ["remembered", "request"].includes(current.source));
+      const details = item?.needsText ? current?.value?.trim() : item?.needsTrack && !item.trackOptional ? current?.measured?.path : true;
+      return { id: field.name, label: field.label, title: FIELD_QUESTION[field.name] ?? field.label,
+        automatic, answered: Boolean(automatic || (filled(current) && details)) };
+    });
   }
   if (stage === "outline") {
-    if (!outline) return ["the outline"];
-    return openingsFor(session, outline).length > 1 && !s.choices?.length ? ["the opening"] : [];
+    const order = { ...question, answered: Boolean(outline || s.custom) };
+    if (!outline) return [order];
+    const count = openingsFor(session, outline).length;
+    return [order, { id: "opening", label: "Opening", title: "How should it open?",
+      answered: Boolean(s.choices?.length || count <= 1 || s.custom), automatic: count <= 1 && !s.choices?.length && !s.custom }];
   }
   if (stage === "evidence" && outline) {
-    return outline.sections.filter((section) => section.evidence.length > 1 && !s.sections?.[section.id]?.length).map((section) => `"${section.heading}"`);
+    return outline.sections.map((section) => ({
+      id: `part-${section.id}`, label: section.heading, title: section.heading,
+      automatic: section.evidence.length <= 1, answered: section.evidence.length <= 1 || Boolean(s.sections?.[section.id]?.length),
+    }));
   }
-  return s.choices?.length ? [] : [LABEL[stage]];
+  return [question];
+}
+
+function openDecisions(stage: Stage, s: StageState, session: Session, outline: Outline | null): string[] {
+  return s.custom ? [] : questionsFor(stage, s, session, outline).filter((q) => !q.answered).map((q) => q.label);
 }
 
 // Mirrors the server: whole seconds per part and a total that is their sum. Narration drafted as words is timed at a
@@ -437,57 +469,49 @@ function chosenVoice(session: Session, state: WizardState): string | null {
   return audio?.fields?.voice?.value || null;
 }
 
-function describe(stage: Stage, s: StageState, names: (id: string) => string, session: Session, state: WizardState): string {
-  if (s.settled) return s.value ?? "";
-  if (FIELD_STAGES.includes(stage)) {
-    const parts = (session.fields[stage as "audio" | "delivery"] ?? []).map((f) => {
-      let v = s.fields?.[f.name];
-      const lengths = outlineOf(session, state)?.lengths ?? [];
-      if (!filled(v) && !s.custom && stage === "delivery" && f.name === "duration" && lengths.length === 1) v = { source: "only", length: lengths[0].id };
-      if (!filled(v)) return s.custom ? null : `${f.label}: still open`;
-      if (v!.length) {
-        const option = outlineOf(session, state)?.lengths.find((o) => o.id === v!.length);
-        if (option) return `${f.label}: ${option.covers}, ${lengthOf(option, paceFor(chosenVoice(session, state), session.context.paces)).label}`;
-      }
-      const label = v!.id ? names(v!.id) : null;
-      return `${f.label}: ${label && v!.value ? `${label}, ${v!.value}` : v!.value ?? label}`;
-    }).filter(Boolean);
-    return [s.custom, parts.join(". ")].filter(Boolean).join(". ");
-  }
+function reviewAnswers(stage: Stage, session: Session, state: WizardState, names: (id: string) => string) {
+  const s = state.stages[stage];
   const outline = outlineOf(session, state);
-  if (stage === "outline") {
-    const order = outline ? `${outline.title}: ${outline.sections.map((section) => section.heading).join(", then ")}` : null;
-    const only = outline && !s.choices?.length && !s.custom ? openingsFor(session, outline) : [];
-    const ids = s.choices?.length ? s.choices : only.length === 1 ? [only[0].id] : [];
-    const opening = ids.length ? `Opening: ${ids.map(names).join(", ")}` : null;
-    return [order, opening, s.custom].filter(Boolean).join(". ");
+  const questions = questionsFor(stage, s, session, outline);
+  const answers: { id: string; label: string; text: string; source?: string }[] = [];
+  const add = (q: Question, text?: string, source?: string) => {
+    answers.push({ id: q.id, label: q.label, text: text || "Not decided yet", source: source && SOURCE_WORDS[source] });
+  };
+  if (s.settled) {
+    add(questions[0], s.value, s.source);
+    return answers;
   }
-  if (stage === "evidence" && outline) {
-    const parts = outline.sections.map((section) => {
+  if (FIELD_STAGES.includes(stage)) {
+    for (const q of questions) {
+      const field = s.fields?.[q.id];
+      if (s.custom && !filled(field)) continue;
+      const cut = q.id === "duration" && outline?.lengths.find((l) => l.id === field?.length || (!field && q.automatic));
+      if (cut) {
+        const timed = lengthOf(cut, paceFor(chosenVoice(session, state), session.context.paces));
+        add(q, `${formatSeconds(timed.total)}: ${cut.covers}`, field?.source ?? "only");
+      } else if (q.id === "voice" && field?.value) add(q, spokenName(field.value), field.source);
+      else if (field?.measured?.path) add(q, fileName(field.measured.path), field.source);
+      else add(q, [field?.id && names(field.id), field?.value].filter(Boolean).join(", "), field?.source);
+    }
+  } else if (stage === "outline" && outline) {
+    add(questions[0], outline.title, s.source);
+    const opening = questions[1];
+    const id = opening.automatic ? openingsFor(session, outline)[0]?.id : s.choices?.[0];
+    if (!opening.automatic || id) add(opening, s.custom || (id && names(id)), opening.automatic ? "only" : undefined);
+    return answers;
+  } else if (stage === "evidence" && outline) {
+    outline.sections.forEach((section, i) => {
       const picked = s.sections?.[section.id] ?? [];
-      const ids = picked.length || s.custom || section.evidence.length !== 1 ? picked : section.evidence;
-      if (ids.length) return `${section.heading}: ${ids.map(names).join(", ")}`;
-      return section.evidence.length && !s.custom ? `${section.heading}: still open` : null;
-    }).filter(Boolean);
-    return [parts.join(". "), s.custom].filter(Boolean).join(". ");
+      if (s.custom && !picked.length) return;
+      const ids = picked.length || section.evidence.length !== 1 ? picked : section.evidence;
+      add(questions[i], section.evidence.length ? ids.map(names).join(", ") : "Narration only");
+    });
+  } else {
+    add(questions[0], [s.choices?.map(names).join(", "), s.custom].filter(Boolean).join(". "), s.source);
+    return answers;
   }
-  return [(s.choices ?? []).map(names).join(", "), s.custom].filter(Boolean).join(". ");
-}
-
-function sourceLine(stage: Stage, s: StageState, fields: Session["fields"]): string {
-  if (s.settled || !FIELD_STAGES.includes(stage)) {
-    const picked = Boolean(s.choices?.length || s.outline || Object.keys(s.sections ?? {}).length);
-    const base = SOURCE_WORDS[s.source ?? (picked || s.custom ? "user" : "")] ?? "";
-    return s.custom && !s.settled && picked ? `${base}, with your words` : base;
-  }
-  const bySource = new Map<string, string[]>();
-  for (const f of fields[stage as "audio" | "delivery"] ?? []) {
-    const v = s.fields?.[f.name];
-    if (!filled(v)) continue;
-    bySource.set(v!.source, [...(bySource.get(v!.source) ?? []), f.label]);
-  }
-  const line = [...bySource].map(([src, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[src] ?? src).toLowerCase()}`).join(". ");
-  return s.custom ? [line, "With your words"].filter(Boolean).join(". ") : line;
+  if (s.custom) add({ ...questions[0], label: "Direction" }, s.custom, s.source);
+  return answers;
 }
 
 function formatSeconds(seconds?: number) {
@@ -503,6 +527,30 @@ function formatSeconds(seconds?: number) {
 let sessionRequest: Promise<Session> | null = null;
 const loadSession = () => (sessionRequest ??= api<Session>("/_creative/api/session"));
 
+// Review threads are scoped to each document. Carry only the playhead position across pages.
+function useStageMotion(progress: number | null) {
+  React.useLayoutEffect(() => {
+    if (progress === null) return;
+    let previous: string | null;
+    try {
+      previous = sessionStorage.getItem("creative:stage");
+      sessionStorage.setItem("creative:stage", String(progress));
+    } catch (error) {
+      if (error instanceof DOMException && (error.name === "SecurityError" || error.name === "QuotaExceededError")) return;
+      throw error;
+    }
+    const from = Number(previous);
+    if (!previous || !Number.isFinite(from) || from === progress || reducedMotion()) return;
+    const easing = "cubic-bezier(0.2, 0, 0, 1)";
+    document.querySelector(".stage-cursor")?.animate(
+      [{ transform: `scaleX(${from})` }, { transform: `scaleX(${progress})` }], { duration: 320, easing });
+    document.querySelector(".studio main > section, .question")?.animate(
+      [{ opacity: 0, transform: `translateX(${Math.sign(progress - from) * 20}px)` }, { opacity: 1, transform: "none" }],
+      { duration: 260, easing },
+    );
+  }, [progress]);
+}
+
 export function App({ step: stepName }: { step: Step }) {
   const [session, setSession] = React.useState<Session | null>(null);
   const [state, setState] = React.useState<WizardState | null>(null);
@@ -510,12 +558,33 @@ export function App({ step: stepName }: { step: Step }) {
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
-  const [done, setDone] = React.useState<{ summary: { stage: string; text: string; source: string }[] } | null>(null);
+  const [done, setDone] = React.useState(false);
   const [completeError, setCompleteError] = React.useState<string | null>(null);
   const [completing, setCompleting] = React.useState(false);
   const [notices, setNotices] = React.useState<string[]>([]);
   const saveTimer = React.useRef<number | undefined>(undefined);
   const latest = React.useRef<WizardState | null>(null);
+  const [part, setPart] = React.useState(() => location.hash.slice(1));
+  const editing = new URLSearchParams(location.search).has("edit");
+  const outline = session && state ? outlineOf(session, state) : null;
+  const questions = session && state && stepName !== "summary" ? questionsFor(stepName, state.stages[stepName], session, outline) : [];
+  const question = questions.find((q) => q.id === part) ?? questions[0];
+  const position = questions.indexOf(question);
+  const here = STEPS.indexOf(stepName);
+  const progress = stepName === "summary" ? 1 : (here + (position + 1) / (stepName === "outline" ? 3 : questions.length + 1)) / STAGES.length;
+  useStageMotion(session && state ? progress : null);
+  React.useEffect(() => {
+    const restore = () => setPart(location.hash.slice(1));
+    const refresh = (event: PageTransitionEvent) => { if (event.persisted) location.reload(); };
+    window.addEventListener("popstate", restore);
+    window.addEventListener("pageshow", refresh);
+    return () => { window.removeEventListener("popstate", restore); window.removeEventListener("pageshow", refresh); };
+  }, []);
+  React.useLayoutEffect(() => {
+    if (!part) return;
+    document.querySelector<HTMLElement>(".question h2")?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [part]);
 
   const remember = React.useCallback((items: (Item | null | undefined)[]) => {
     setKnown((prev) => {
@@ -531,6 +600,15 @@ export function App({ step: stepName }: { step: Step }) {
         setSession(s);
         setState(s.state);
         latest.current = s.state;
+        if (stepName !== "summary" && !location.hash) {
+          const questions = questionsFor(stepName, s.state.stages[stepName], s, outlineOf(s, s.state));
+          const first = editing || !s.write || stepName === "outline" ? questions[0]
+            : questions.find((q) => !q.answered) ?? questions.find((q) => !q.automatic) ?? questions[0];
+          if (first) {
+            setPart(first.id);
+            history.replaceState(history.state, "", `#${first.id}`);
+          }
+        }
         const items: Item[] = [];
         for (const stage of STAGES) for (const o of s.stages[stage].options) if (o.item) items.push(o.item);
         for (const stage of FIELD_STAGES) for (const f of s.fields[stage as "audio" | "delivery"] ?? []) items.push(...f.options);
@@ -540,65 +618,70 @@ export function App({ step: stepName }: { step: Step }) {
         Promise.all(missing.map((id) => api<Item>(`/_creative/api/item?id=${encodeURIComponent(id)}`).catch(() => null))).then(remember);
       })
       .catch((e: Error) => setLoadError(e.message));
-  }, [remember]);
+  }, [remember, stepName, editing]);
 
-  // A change counts as saved only once the server has it: "Saving" shows from the change, saves are sent in order,
-  // and a change still waiting when the page is hidden or closed is sent with keepalive.
+  // Each stage reads its own session. Send pending edits before navigating, in the same order as autosaves.
   const saveTicket = React.useRef(0);
-  const saveChain = React.useRef<Promise<unknown>>(Promise.resolve());
-  const save = React.useCallback((next: WizardState) => {
+  const navigation = React.useRef(0);
+  const saveChain = React.useRef(Promise.resolve(true));
+  const flush = React.useCallback((keepalive = false, retry = false) => {
+    if (saveTimer.current === undefined && !retry) return saveChain.current;
     window.clearTimeout(saveTimer.current);
-    const ticket = ++saveTicket.current;
-    setSaving(true);
-    saveTimer.current = window.setTimeout(() => {
-      saveTimer.current = undefined;
-      saveChain.current = saveChain.current
-        .then(() => api<{ saved: boolean }>("/_creative/api/state", { method: "PUT", body: next }))
-        .then(() => { if (ticket === saveTicket.current) setSaveError(null); })
-        .catch((e: Error) => setSaveError(e.message))
-        .finally(() => { if (ticket === saveTicket.current) setSaving(false); });
-    }, 250);
+    saveTimer.current = undefined;
+    const ticket = saveTicket.current;
+    const body = latest.current;
+    saveChain.current = saveChain.current
+      .then(() => api<{ saved: boolean }>("/_creative/api/state", { method: "PUT", body, keepalive }))
+      .then(({ saved }) => {
+        if (!saved) throw new Error("The wizard did not confirm the save. Try again.");
+        if (ticket === saveTicket.current) setSaveError(null);
+        return true;
+      })
+      .catch((e: Error) => {
+        if (ticket === saveTicket.current) setSaveError(e.message);
+        return false;
+      })
+      .finally(() => { if (ticket === saveTicket.current) setSaving(false); });
+    return saveChain.current;
   }, []);
 
   React.useEffect(() => {
-    const flush = () => {
-      if (saveTimer.current === undefined || !latest.current) return;
-      window.clearTimeout(saveTimer.current);
-      saveTimer.current = undefined;
-      const ticket = saveTicket.current;
-      void fetch("/_creative/api/state", { method: "PUT", keepalive: true, credentials: "same-origin",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify(latest.current) })
-        .then((res) => { if (ticket === saveTicket.current) { setSaveError(res.ok ? null : `Request failed (${res.status})`); setSaving(false); } })
-        .catch(() => {});
-    };
-    const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
-    window.addEventListener("pagehide", flush);
+    const onHide = () => { void flush(true); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") onHide(); };
+    window.addEventListener("pagehide", onHide);
     document.addEventListener("visibilitychange", onVisibility);
-    return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onVisibility); };
-  }, []);
+    return () => { window.removeEventListener("pagehide", onHide); document.removeEventListener("visibilitychange", onVisibility); };
+  }, [flush]);
 
   // Only the owner's link can change the direction, and only until it is sent; reviewers see the same pages read-only.
   const writable = Boolean(session?.write && !session.completed && !done);
-  const update = React.useCallback((fn: (draft: WizardState) => WizardState) => {
-    if (!writable) return;
-    setState((prev) => {
-      if (!prev) return prev;
-      const next = fn(prev);
-      latest.current = next;
-      save(next);
-      return next;
-    });
-  }, [save, writable]);
 
   // A pick can make a later pick no longer fit; that later decision reopens and the reason is shown.
   const setStage = (stage: Stage, value: StageState) => {
     const base = latest.current ?? state;
-    if (!base || !session) return;
+    if (!base || !session || !writable) return;
     const proposed = { ...base, stages: { ...base.stages, [stage]: value } };
     const { state: cascaded, notices: changed } = followOutline(base, proposed, session, known);
     const { state: next, notices: reopened } = reconcile(cascaded, known, session);
-    update(() => next);
+    latest.current = next;
+    setState(next);
+    ++navigation.current;
+    ++saveTicket.current;
+    window.clearTimeout(saveTimer.current);
+    setSaving(true);
+    saveTimer.current = window.setTimeout(flush, 250);
     setNotices([...changed, ...reopened]);
+  };
+
+  const navigate = async (url: string) => {
+    const request = ++navigation.current;
+    const saved = await flush(false, Boolean(saveError) && !saving);
+    if (request !== navigation.current) return;
+    if (!saved) return window.scrollTo({ top: 0 });
+    if (url.startsWith("#")) {
+      history.pushState(null, "", url);
+      setPart(url.slice(1));
+    } else window.location.assign(url);
   };
 
   if (loadError) {
@@ -610,17 +693,11 @@ export function App({ step: stepName }: { step: Step }) {
     );
   }
   if (!session || !state) {
-    return <div className="flex items-center py-12 text-muted-foreground"><Loader2 className="mr-2 size-5 animate-spin" />Opening the creative wizard</div>;
+    return <div className="studio-loading flex items-center py-12 text-muted-foreground"><Loader2 className="mr-2 size-5 animate-spin" />Opening the creative wizard</div>;
   }
 
   const names = (id: string) => known[id]?.name ?? id;
-  const isSkipped = (stage: Stage) => Boolean(state.stages[stage]?.settled);
-  const here = STEPS.indexOf(stepName);
-  const nextStep = (): Step => {
-    for (let i = here + 1; i < STEPS.length; i++) if (STEPS[i] === "summary" || !isSkipped(STEPS[i] as Stage)) return STEPS[i];
-    return "summary";
-  };
-  const stepLabel = (step: Step) => (step === "summary" ? "Review and send" : LABEL[step]);
+  const stepLabel = (step: Step) => (step === "summary" ? "Review" : LABEL[step]);
   // An option is offered only when it fits every pick asked before it; a later pick it clashes with reopens instead.
   const blockedBy = (item: Item, stage: Stage, field?: string) => {
     const rank = rankOf(stage, field, session.fields);
@@ -632,50 +709,50 @@ export function App({ step: stepName }: { step: Step }) {
     return null;
   };
 
-  const outline = outlineOf(session, state);
-  const untouched = (stage: Stage) => {
-    const s = state.stages[stage];
-    return !s || (!s.settled && !s.custom && !s.outline && !s.choices?.length && !Object.values(s.sections ?? {}).some((ids) => ids.length)
-      && !Object.values(s.fields ?? {}).some(filled));
-  };
-  const rows = () => STAGES.map((stage) => ({
-    stage,
-    text: untouched(stage) ? "Not decided yet" : describe(stage, state.stages[stage], names, session, state),
-    source: untouched(stage) ? "" : sourceLine(stage, state.stages[stage], session.fields),
-    open: openDecisions(stage, state.stages[stage], session, outline).length > 0,
-  }));
+  const rows = () => STAGES.map((stage) => ({ stage, answers: reviewAnswers(stage, session, state, names) }));
 
   const sent = done || session.completed;
   const statusLine = sent ? "" : !session.write ? "Read only"
     : saving ? "Saving" : saveError ? "Not saved" : "Saved";
 
-  const next = nextStep();
+  const custom = stepName !== "summary" && Boolean(state.stages[stepName].custom?.trim());
+  const visible = (q: Question) => !writable || !q.automatic;
+  const nextQuestion = (!custom || !writable || (stepName === "outline" && outline)) && (editing
+    ? questions.find((q) => q.id !== question.id && !q.answered)
+    : questions.slice(position + 1).find(visible) ?? (writable && questions.slice(0, position).find((q) => !q.answered)));
+  const next = editing ? "summary" : STAGES.slice(here + 1).find((stage) =>
+    (!writable || (!state.stages[stage].settled && !state.stages[stage].custom))
+    && questionsFor(stage, state.stages[stage], session, outline).some(visible)) ?? "summary";
+  const previousQuestion = !editing && questions.slice(0, position).reverse().find(visible);
+  const previous = STAGES.slice(0, here).reverse().flatMap((stage) => {
+    const s = state.stages[stage];
+    const parts = questionsFor(stage, s, session, outline).filter(visible);
+    const last = s.custom ? parts[0] : parts.at(-1);
+    return last ? [{ stage, id: last.id }] : [];
+  })[0];
+  const goToQuestion = (id: string) => {
+    if (id !== question.id) void navigate(`#${id}`);
+  };
   const title = session.context.title || session.film;
   const openByStage = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session, outline) })).filter((o) => o.labels.length);
   const openCount = openByStage.reduce((n, o) => n + o.labels.length, 0);
-  const openText = openByStage.map((o) => `${LABEL[o.stage]}: ${o.labels.join(", ")}`).join(". ");
+  const resume = (stage: Stage) => {
+    const missing = questionsFor(stage, state.stages[stage], session, outline).find((q) => !q.answered);
+    return pageOf(stage) + (missing ? `#${missing.id}` : "");
+  };
 
   const complete = () => {
     setCompleting(true);
     setCompleteError(null);
     window.clearTimeout(saveTimer.current);
     saveTimer.current = undefined;
-    api<{ completed: boolean; summary: { stage: string; text: string; source: string }[] }>("/_creative/api/complete", { method: "POST", body: { state: latest.current } })
-      .then((r) => setDone({ summary: r.summary }))
+    api<{ completed: boolean }>("/_creative/api/complete", { method: "POST", body: { state: latest.current } })
+      .then((r) => {
+        if (!r.completed) throw new Error("The wizard did not confirm delivery.");
+        setDone(true);
+      })
       .catch((e: Error & { status?: number }) => setCompleteError(e.status === 409 ? "This direction was already sent to Technical Demo." : e.message))
       .finally(() => setCompleting(false));
-  };
-
-  // Each crumb carries its stage's state as a mark, with the detail in its tooltip.
-  const markOf = (step: Step): { kind: "current" | "done" | "settled" | "open" | "send"; text: string } => {
-    if (step === "summary") return { kind: "send", text: sent ? "Sent" : openCount ? `${openCount} decision${openCount === 1 ? "" : "s"} left` : "Ready to send" };
-    const s = state.stages[step];
-    if (step === stepName) return { kind: "current", text: "Choosing now" };
-    if (s?.settled) return { kind: "settled", text: `Settled: ${s.value ?? ""}` };
-    const labels = openDecisions(step, s, session, outline);
-    if (untouched(step)) return { kind: "open", text: "Not chosen yet" };
-    if (labels.length) return { kind: "open", text: `Still open: ${labels.join(", ")}` };
-    return { kind: "done", text: describe(step, s, names, session, state) };
   };
 
   const banners = (
@@ -698,7 +775,7 @@ export function App({ step: stepName }: { step: Step }) {
       <section className="space-y-5">
         <div className="flex items-center gap-3"><Check className="size-6 text-emerald-400" /><h2 className="text-2xl font-semibold">Sent to Technical Demo</h2></div>
         <p className="text-muted-foreground">The agent now writes the script for this direction.</p>
-        <SummaryList rows={(done?.summary ?? null)?.map((row) => ({ stage: row.stage as Stage, text: row.text, source: row.source })) ?? rows()} />
+        <SummaryList rows={rows()} />
       </section>
     );
   } else if (stepName === "summary") {
@@ -707,28 +784,26 @@ export function App({ step: stepName }: { step: Step }) {
         <h2 className="text-2xl font-semibold">Your creative direction</h2>
         <SummaryList
           rows={rows()}
-          onEdit={writable ? (stage) => {
-            if (state.stages[stage].settled) setStage(stage, emptyStage(stage));
-            window.location.href = pageOf(stage);
-          } : undefined}
+          onEdit={writable && !completing ? (stage, id) => void navigate(`${pageOf(stage)}?edit#${id}`) : undefined}
         />
         {completeError ? <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300">{completeError}</p> : null}
       </section>
     );
   } else {
     body = (
-      <fieldset disabled={!writable && (stepName !== "evidence" || state.stages.evidence.settled)} className="contents">
+      <fieldset disabled={!writable} className="contents">
         <StageView
           stage={stepName}
           session={session}
           value={state.stages[stepName]}
           onChange={(v) => setStage(stepName, v)}
-          names={names}
           known={known}
           remember={remember}
           blockedBy={blockedBy}
           state={state}
-          footer={null}
+          question={question}
+          position={position}
+          count={questions.length}
         />
       </fieldset>
     );
@@ -736,60 +811,47 @@ export function App({ step: stepName }: { step: Step }) {
 
   return (
     <div className="studio mx-auto min-h-screen max-w-7xl px-4 pt-3 md:px-8">
-      <header className="review-ui mb-5 border-b">
+      <header className="review-ui">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <h1 className="text-lg font-semibold leading-snug">{title}</h1>
+          <h1 className="film-title"><Clapperboard aria-hidden />{title}</h1>
           <div className="page-tools flex flex-wrap items-center gap-3 text-sm">
+            {stepName !== "summary" && (!editing || nextQuestion || (!question.answered && !custom)) ? <Button variant="ghost" onClick={() => void navigate(pageOf("summary"))}>Review brief</Button> : null}
             <CommentsButton />
-            <a className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" href="../annotations/">All comments</a>
             <ShareHost />
           </div>
         </div>
-        <nav aria-label="Wizard stages">
-          <ol className="flex flex-wrap items-center gap-x-4 md:gap-x-7">
-            {STEPS.map((step) => {
-              const current = step === stepName;
-              const mark = markOf(step);
-              return (
-                <li key={step}>
-                  <a
-                    href={pageOf(step)}
-                    aria-current={current ? "step" : undefined}
-                    title={mark.text}
-                    className={cn("tap flex items-center gap-1.5 border-b-2 py-2 text-sm font-medium transition-colors",
-                      current ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}
-                  >
-                    {mark.kind === "done" || mark.kind === "settled" ? <Check aria-hidden className="size-4 text-primary" /> : null}
-                    {stepLabel(step)}
-                    <span className="sr-only">: {mark.text}</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+        <div className="stage-track" role="progressbar" aria-label="Position in the brief"
+          aria-valuenow={Math.round(progress * 100)} aria-valuetext={stepName === "summary" ? "Review" : `${stepLabel(stepName)}, ${here + 1} of ${STAGES.length}`}>
+          <span className="stage-cursor" style={{ transform: `scaleX(${progress})` }} />
+        </div>
       </header>
 
-      <main className="min-w-0 space-y-6 pb-44 sm:pb-28">
+      <main className="min-w-0">
         {banners}
         {body}
       </main>
 
       <div className="wizard-tray review-ui">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 md:px-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 md:px-8">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 text-sm">
             {sent ? <span>Sent to Technical Demo</span>
-              : openCount ? <a href={pageOf(openByStage[0].stage)} title={openText} className="hover:underline">{openCount} decision{openCount === 1 ? "" : "s"} remaining</a>
-              : <span>Ready to send</span>}
+              : previousQuestion ? <Button variant="ghost" onClick={() => goToQuestion(previousQuestion.id)}>Back</Button>
+              : previous && !editing ? <Button variant="ghost" disabled={completing} onClick={() => void navigate(`${pageOf(previous.stage)}#${previous.id}`)}>Back</Button> : null}
+            {stepName === "summary" && openCount && !sent ? <span>{openCount} decision{openCount === 1 ? "" : "s"} remaining</span> : null}
             <span className="text-muted-foreground" aria-live="polite">{statusLine}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {stepName !== "summary" ? (
-              <Button asChild><a href={pageOf(next)}>Next: {stepLabel(next)}</a></Button>
+              <Button className="continue" disabled={writable && !question.answered && !custom}
+                onClick={() => nextQuestion ? goToQuestion(nextQuestion.id) : void navigate(pageOf(next))}>
+                {nextQuestion ? (stepName === "evidence" ? "Next scene" : `Next: ${nextQuestion.label}`) : next === "summary" ? "Review the brief" : `Next: ${stepLabel(next)}`}
+              </Button>
+            ) : openCount && writable ? (
+              <Button className="continue" onClick={() => void navigate(resume(openByStage[0].stage))}>Finish {LABEL[openByStage[0].stage]}</Button>
             ) : writable ? (
               <Button
                 onClick={complete}
-                reason={openText ? `Still undecided: ${openText}. Choose an option or write your own.` : completing ? "Sending" : null}
+                className="continue" reason={completing ? "Sending" : null}
               >
                 {completing ? <Loader2 className="animate-spin" /> : <Check />}Complete and send to Technical Demo
               </Button>
@@ -846,17 +908,31 @@ function ShareHost() {
   }, []);
   return <span ref={ref} className="contents" />;
 }
-function SummaryList({ rows, onEdit }: { rows: { stage: Stage; text: string; source: string; open?: boolean }[]; onEdit?: (stage: Stage) => void }) {
+function SummaryList({ rows, onEdit }: {
+  rows: { stage: Stage; answers: ReturnType<typeof reviewAnswers> }[];
+  onEdit?: (stage: Stage, id: string) => void;
+}) {
   return (
-    <ul className="divide-y rounded-lg border bg-card">
-      {rows.map((row) => (
-        <li key={row.stage} className="grid gap-2 px-4 py-3 sm:grid-cols-[10rem_1fr_auto] sm:items-start">
-          <span className="font-medium">{LABEL[row.stage] ?? row.stage}</span>
-          <span className="min-w-0">
-            <span className={cn("block break-words", row.open && "text-amber-300")}>{row.text}</span>
-            {row.source ? <span className="block text-sm text-muted-foreground">{row.source}</span> : null}
-          </span>
-          {onEdit ? <Button variant="outline" size="sm" onClick={() => onEdit(row.stage)}><Pencil />Edit</Button> : null}
+    <ul className="divide-y">
+      {rows.map(({ stage, answers }) => (
+        <li key={stage} className="grid gap-2 py-3 sm:grid-cols-[10rem_1fr] sm:items-start">
+          <h3 className="py-1 font-semibold text-primary">{LABEL[stage]}</h3>
+          <div>
+            {answers.map(({ id, label, text, source }) => {
+              const content = <>
+                {label !== LABEL[stage] ? <span className="text-muted-foreground">{label}: </span> : null}
+                {text}
+                {source ? <span className="ml-3 text-sm text-muted-foreground">{source}</span> : null}
+              </>;
+              return onEdit ? (
+                <button key={label + id} type="button" className="group flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-card"
+                  aria-label={`Edit ${label}: ${text}`} onClick={() => onEdit(stage, id)}>
+                  <span className="flex-1">{content}</span>
+                  <Pencil aria-hidden className="size-3.5 text-primary opacity-50 group-hover:opacity-100" />
+                </button>
+              ) : <p className="px-2 py-1" key={label + id}>{content}</p>;
+            })}
+          </div>
         </li>
       ))}
     </ul>
@@ -868,16 +944,17 @@ type StageProps = {
   session: Session;
   value: StageState;
   onChange: (v: StageState) => void;
-  names: (id: string) => string;
   known: Record<string, Item>;
   remember: (items: Item[]) => void;
   blockedBy: (item: Item, stage: Stage, field?: string) => string | null;
   state: WizardState;
-  footer: React.ReactNode;
+  question: Question;
+  position: number;
+  count: number;
 };
 
 function StageView(props: StageProps) {
-  const { stage, session, value, onChange, footer } = props;
+  const { stage, session, value, onChange, question, position, count } = props;
   const launch = session.stages[stage];
   const unavailable = (value.unavailable ?? []).length > 0;
   if (value.settled) {
@@ -888,15 +965,19 @@ function StageView(props: StageProps) {
           <p><span className="text-muted-foreground">{SOURCE_WORDS[value.source ?? "request"] ?? value.source}: </span>{value.value}</p>
           <Button className="mt-3" variant="outline" size="sm" onClick={() => onChange(emptyStage(stage))}><Pencil />Edit</Button>
         </div>
-        {footer}
       </section>
     );
   }
   return (
-    <section className="space-y-5">
-      <div className="space-y-1">
-        <h2 className="text-2xl font-semibold">{QUESTION[stage]}</h2>
-        {launch.status === "open" && PICKS[stage] && (stage !== "evidence" || outlineOf(session, props.state)?.sections.some((section) => section.evidence.length > 1)) ? (
+    <section key={question.id} className="question" data-stage={stage} data-question={question.id}>
+      <div className="question-heading">
+        <p className="question-index">
+          {STAGES.indexOf(stage) + 1} of {STAGES.length} <ChevronRight aria-hidden />
+          {LABEL[stage]}
+          {count > 1 && question.id !== stage ? <><ChevronRight aria-hidden />{stage === "evidence" ? `Scene ${position + 1} of ${count}` : question.label}</> : null}
+        </p>
+        <h2 tabIndex={-1}>{question.title}</h2>
+        {launch.status === "open" && PICKS[stage] && (stage !== "evidence" || (!question.automatic && question.id !== stage)) ? (
           <p className="text-muted-foreground">{PICKS[stage]}</p>
         ) : null}
         {unavailable && !FIELD_STAGES.includes(stage) ? <UnavailableNote /> : null}
@@ -910,12 +991,12 @@ function StageView(props: StageProps) {
         : stage === "evidence" ? <EvidenceStage {...props} />
         : FIELD_STAGES.includes(stage) ? <FieldStage {...props} />
         : <ChoiceStage {...props} />}
-      {stage !== "motion" && stage !== "visual" ? (
+      {stage !== "motion" && stage !== "visual" && (stage !== "outline" || !launch.outlines?.length || question.id === "opening") ? (
         <fieldset className="contents" disabled={!session.write || session.completed}>
-          <CustomDirection stage={stage} value={value} onChange={onChange} />
+          <CustomDirection stage={stage} value={value} onChange={onChange}
+            required={(stage === "outline" || stage === "evidence") && question.id === stage} />
         </fieldset>
       ) : null}
-      {footer}
     </section>
   );
 }
@@ -924,27 +1005,28 @@ function UnavailableNote() {
   return <p className="text-sm text-muted-foreground">Your saved preference couldn't be read. Choose one here.</p>;
 }
 
-function CustomDirection({ stage, value, onChange }: { stage: Stage; value: StageState; onChange: (v: StageState) => void }) {
-  const [writing, setWriting] = React.useState(Boolean(value.custom));
+function CustomDirection({ stage, value, onChange, required = false }: { stage: Stage; value: StageState; onChange: (v: StageState) => void; required?: boolean }) {
+  const [writing, setWriting] = React.useState(Boolean(value.custom) || required);
   return (
-    <div className="space-y-3">
+    <div className="custom-direction space-y-3">
       {writing ? (
         <div className="space-y-2">
-          <label className="block font-medium" htmlFor={`custom-${stage}`}>Your own direction for {LABEL[stage].toLowerCase()}</label>
+          <label className="block font-medium" htmlFor={`custom-${stage}`}>{stage === "outline" && value.outline ? "Your opening" : `Your ${LABEL[stage].toLowerCase()}`}</label>
           <Textarea
             id={`custom-${stage}`}
             value={value.custom ?? ""}
             maxLength={2000}
-            placeholder="Describe it in your own words. This overrides the list."
-            onChange={(e) => onChange({ ...value, custom: e.target.value, source: e.target.value ? "user" : value.source })}
+            placeholder={stage === "outline" ? "Describe how the film starts." : "Add your direction for this stage."}
+            onChange={(e) => onChange({ ...value, ...(stage === "outline" && value.outline ? { choices: [] } : {}),
+              custom: e.target.value.trim() ? e.target.value : undefined, source: e.target.value ? "user" : value.source })}
           />
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        {!writing ? <Button variant="secondary" onClick={() => setWriting(true)}><Pencil />Write my own</Button> : (
+      {!required ? <div className="flex flex-wrap gap-2">
+        {!writing ? <Button variant="ghost" onClick={() => setWriting(true)}><Pencil />{FIELD_STAGES.includes(stage) || stage === "evidence" ? `Describe all ${LABEL[stage].toLowerCase()} choices` : "Write my own"}</Button> : (
           <Button variant="ghost" onClick={() => { setWriting(false); const { custom: _c, ...rest } = value; onChange(rest); }}><X />Remove my words</Button>
         )}
-      </div>
+      </div> : null}
     </div>
   );
 }
@@ -1007,10 +1089,11 @@ function Deck({ label, start = 0, children }: { label: string; start?: number; c
     setIndex((i) => i + by);
   }, []);
   React.useLayoutEffect(() => {
-    if (keyboard.current) ref.current?.querySelector<HTMLElement>("[data-front] [data-select]")?.focus({ preventScroll: true });
+    const front = ref.current?.querySelector<HTMLElement>("[data-front]");
+    if (keyboard.current && !front?.contains(document.activeElement)) front?.querySelector<HTMLElement>("[data-select]")?.focus({ preventScroll: true });
     keyboard.current = false;
   }, [index]);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const observer = new ResizeObserver(() => setWidth(el.clientWidth));
@@ -1039,11 +1122,11 @@ function Deck({ label, start = 0, children }: { label: string; start?: number; c
     return () => el.removeEventListener("wheel", wheel);
   }, [count, turn]);
   const down = (e: React.PointerEvent) => {
-    if (!e.isPrimary || e.button !== 0 || !step) return;
+    dragged.current = false;
+    if (!e.isPrimary || e.button !== 0 || !step || e.target instanceof HTMLTextAreaElement) return;
     const x = e.clientX;
     const target = e.currentTarget as HTMLElement;
     let lastX = x, lastTime = e.timeStamp, speed = 0;
-    dragged.current = false;
     const move = (m: PointerEvent) => {
       if (m.pointerId !== e.pointerId) return;
       const moved = m.clientX - x;
@@ -1072,6 +1155,7 @@ function Deck({ label, start = 0, children }: { label: string; start?: number; c
     window.addEventListener("pointercancel", up);
   };
   const key = (e: React.KeyboardEvent) => {
+    if (e.target instanceof HTMLTextAreaElement) return;
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     turn(e.key === "ArrowRight" ? 1 : -1);
@@ -1082,8 +1166,8 @@ function Deck({ label, start = 0, children }: { label: string; start?: number; c
       onPointerDown={down} onKeyDown={key} onClickCapture={(e) => {
         if (dragged.current && e.detail) { e.stopPropagation(); e.preventDefault(); }
       }}
-      className="relative grid touch-pan-y select-none grid-cols-1 justify-items-center overflow-clip py-3 [perspective:1800px]">
-      {[-2, -1, 0, 1, 2].map((slot) => {
+      className="outline-deck relative grid touch-pan-y select-none grid-cols-1 justify-items-center overflow-clip py-3 [perspective:1800px]">
+      {width > 0 && [-2, -1, 0, 1, 2].map((slot) => {
         const i = index + slot;
         const offset = slot + (drag ?? 0) / (step || 1);
         const reach = Math.min(Math.abs(offset), 1);
@@ -1092,18 +1176,19 @@ function Deck({ label, start = 0, children }: { label: string; start?: number; c
           <div key={i} data-front={slot === 0 ? "" : undefined} aria-hidden={!shown || undefined}
             onClickCapture={() => turn(slot)}
             style={{
-              width: card || "80%",
+              width: card,
               gridArea: "1 / 1",
               transform: `translateX(${offset * step}px) rotateY(${-Math.sign(offset) * reach * 23}deg) scale(${1 - reach * 0.16})`,
-              opacity: shown ? 1 - reach * (compact ? 1 : 0.22) : 0,
+              opacity: shown ? 1 - reach * (compact ? 1 : 0.28) : 0,
               zIndex: 20 - Math.round(Math.abs(offset) * 4),
               pointerEvents: shown ? undefined : "none",
             }}
-            className={cn("flex [&>*]:w-full", drag === null && width && "transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none")}>
+            className={cn("flex [&>*]:w-full", drag === null && "transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none")}>
             <DeckFront.Provider value={slot === 0}>{children[((i % count) + count) % count]}</DeckFront.Provider>
           </div>
         );
       })}
+      {compact && width > 0 ? <p className="col-start-1 row-start-2 mt-4 text-sm text-muted-foreground">Drag to compare or use the left and right keys</p> : null}
     </div>
   );
 }
@@ -1114,7 +1199,7 @@ function OptionCard({ item, assets, picked, recommended, reason, onToggle }: {
   return (
     <SelectCard picked={picked} onToggle={onToggle}>
       <ExampleView item={item} assets={assets} />
-      <div className="space-y-2 p-3">
+      <div className="field-answer space-y-2 p-3">
         <div className={cn("flex flex-wrap items-center gap-2", !item.example && "pr-9")}>
           <SelectTitle className="font-semibold">{item.name}</SelectTitle>
           {KIND_WORDS[item.kind] ? <Badge tip={kindTip(item)}>{KIND_WORDS[item.kind]}</Badge> : null}
@@ -1139,39 +1224,12 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
   const fits = (item: Item, picked: boolean) => picked || !blockedBy(item, stage);
   const shown = options.filter((o) => o.item && fits(o.item, choices.includes(o.id)));
   const all: Option[] = [...shown, ...extra.map((item) => ({ id: item.id, item }))];
-  const [focusId, setFocusId] = React.useState<string | null>(null);
-  const focused = all.find((o) => o.id === focusId) ?? all.find((o) => choices.includes(o.id)) ?? all.find((o) => o.recommended) ?? all[0];
   return (
     <>
-      {focused ? (
-        <div className="space-y-3">
-          <SelectCard as="div" picked={choices.includes(focused.id)} onToggle={() => toggle(focused.id)} className="monitor grid items-center">
-            <ExampleView key={focused.id} active item={focused.item as Item} assets={session.assets} />
-            <div className="space-y-3 px-6 py-4 pr-12">
-              <div className="flex flex-wrap items-center gap-2">
-                <SelectTitle className="w-full text-2xl font-semibold leading-tight tracking-tight">{focused.item!.name}</SelectTitle>
-                {KIND_WORDS[focused.item!.kind] ? <Badge tip={kindTip(focused.item!)}>{KIND_WORDS[focused.item!.kind]}</Badge> : null}
-                {focused.recommended ? <span className="text-sm text-primary">Recommended</span> : null}
-              </div>
-              {focused.reason || focused.item!.description ? <p className="max-w-prose text-muted-foreground">{focused.reason || focused.item!.description}</p> : null}
-            </div>
-          </SelectCard>
-          {all.length > 1 ? (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3" aria-label="All options">
-              {all.map((o) => (
-                <SelectCard key={o.id} picked={choices.includes(o.id)} onHover={() => setFocusId(o.id)} onToggle={() => { setFocusId(o.id); toggle(o.id); }}
-                  className={cn("rounded-md", o.id === focused.id && !choices.includes(o.id) && "border-foreground/60")}>
-                  <ExampleView item={o.item as Item} active={false} assets={session.assets} />
-                  <SelectTitle className="block w-full px-2 py-1.5 text-sm leading-snug">{o.item!.name}</SelectTitle>
-                </SelectCard>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+      <Preview label={LABEL[stage]} options={all} selected={choices} assets={session.assets} onChoose={toggle} thumbnails />
       {!shown.length && !extra.length ? <Empty>No options were picked for this stage. Search the library or write your own.</Empty> : null}
-      <div className="flex flex-wrap items-start gap-3 [&>div]:flex-1">
-        <Button variant="outline" onClick={() => setBrowsing(true)}><Search />Search the {LIBRARY_NOUN[stage]} library</Button>
+      <div className="alternatives">
+        <Button variant="ghost" onClick={() => setBrowsing(true)}><Search />Browse library</Button>
         <CustomDirection stage={stage} value={value} onChange={onChange} />
       </div>
       <LibrarySheet open={browsing} onOpenChange={setBrowsing} stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} fits={(item) => fits(item, choices.includes(item.id))} />
@@ -1179,47 +1237,114 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
   );
 }
 
-function OutlineStage({ stage, session, value, onChange, state, known, remember, blockedBy }: StageProps) {
+function OtherOutline({ text, selected, onChange }: { text: string; selected: boolean; onChange: (text: string) => void }) {
+  const front = React.useContext(DeckFront);
+  const input = React.useRef<HTMLTextAreaElement>(null);
+  const edit = () => {
+    if (!selected && text.trim()) onChange(text);
+    input.current?.focus({ preventScroll: true });
+  };
+  return (
+    <SelectCard as="div" picked={selected} onToggle={edit} className="outline-paper write-outline">
+      <div className="outline-cover">
+        <Pencil aria-hidden />
+        <SelectTitle>Other</SelectTitle>
+      </div>
+      <Textarea ref={input} aria-label="Your outline and opening" placeholder="Write your own outline and opening."
+        className={cn("flex-1 resize-none select-text", !front && "pointer-events-none")}
+        tabIndex={front ? 0 : -1} maxLength={2000} value={text}
+        onChange={(e) => onChange(e.currentTarget.value)} />
+    </SelectCard>
+  );
+}
+
+function Preview({ label, options, selected, assets, onChoose, thumbnails }: {
+  label: string; options: Option[]; selected: string[]; assets: string; onChoose?: (id: string) => void; thumbnails?: boolean;
+}) {
+  const [preview, setPreview] = React.useState<string>();
+  const active = options.find((o) => o.id === preview) ?? options.find((o) => o.id === selected.at(-1))
+    ?? options.find((o) => o.recommended) ?? options[0];
+  if (!active?.item) return null;
+  return (
+    <div className="preview-studio">
+      <figure>
+        <div className="preview-screen" onClick={onChoose ? () => onChoose(active.id) : undefined}>
+          {active.item.example ? <ExampleView item={active.item} assets={assets} active />
+            : <p className="grid aspect-video place-items-center p-6">{active.item.name}</p>}
+        </div>
+        <figcaption className="preview-caption">
+          {options.map(({ id, item, reason }) => (
+            <p key={id} aria-hidden={active.id !== id}>{reason || item?.description}</p>
+          ))}
+        </figcaption>
+      </figure>
+      <ul className="scroll-thin" aria-label={label}>
+        {options.map(({ id, item, recommended, reason }) => (
+          <li key={id}>
+            <button type="button" aria-pressed={selected.includes(id)} disabled={!onChoose}
+              data-preview={active.id === id || undefined}
+              aria-description={reason || item?.description}
+              onMouseEnter={() => setPreview(id)} onFocus={() => setPreview(id)} onClick={() => onChoose?.(id)}>
+              {thumbnails && item?.example ? <span className="preview-thumb"><ExampleView item={item} assets={assets} active={false} /></span> : null}
+              <span className="flex flex-1 flex-wrap items-center gap-x-3 font-semibold">
+                {item?.name}
+                {recommended ? <span className="text-sm font-normal text-primary">Recommended</span> : null}
+              </span>
+              <Check className={cn("size-4 shrink-0 text-primary", !selected.includes(id) && "invisible")} aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function OutlineStage({ stage, session, value, onChange, state, known, remember, blockedBy, question }: StageProps) {
   const [browsing, setBrowsing] = React.useState(false);
   const launch = session.stages.outline;
   const outlines = launch.outlines ?? [];
   const chosen = outlineOf(session, state);
+  const [draft, setDraft] = React.useState(!chosen ? value.custom ?? "" : "");
+  const [editing, setEditing] = React.useState(Boolean(value.custom && !chosen));
+  const write = (text: string) => {
+    setDraft(text);
+    setEditing(true);
+    onChange({ ...value, outline: undefined, choices: [], custom: text.trim() ? text : undefined, source: "user" });
+  };
   const choices = value.choices ?? [];
   const opens = (item?: Item | null) => Boolean(item && chosen && item.shapes?.includes(chosen.shape));
   const choose = (id: string) => {
     if (value.outline === id) return;
+    setEditing(false);
     const next = outlines.find((o) => o.id === id);
-    onChange({ ...value, outline: id, choices: choices.filter((c) => next && known[c]?.shapes?.includes(next.shape)), source: "user" });
+    onChange({ ...value, custom: undefined, outline: id, choices: choices.filter((c) => next && known[c]?.shapes?.includes(next.shape)), source: "user" });
   };
   // A film has one opening, so choosing one replaces the last.
-  const toggle = (id: string) => onChange({ ...value, choices: choices.includes(id) ? [] : [id], source: "user" });
+  const toggle = (id: string) => onChange({ ...value, custom: undefined, choices: choices.includes(id) ? [] : [id], source: "user" });
   const fits = (item: Item) => opens(item) && (choices.includes(item.id) || !blockedBy(item, stage));
   const openers = launch.options.filter((o) => o.item && fits(o.item));
   const extra = choices.filter((id) => !launch.options.some((o) => o.id === id)).map((id) => known[id]).filter(Boolean) as Item[];
-  const only = openers.length === 1 && !choices.length ? openers[0] : null;
+  const only = openers.length === 1 && !choices.length && !value.custom ? openers[0] : null;
   const pace = paceFor(chosenVoice(session, state), session.context.paces);
   const pickedLength = state.stages.delivery?.fields?.duration?.length;
   return (
     <>
-      {outlines.length ? (
-        <Deck label="Outlines" start={Math.max(0, outlines.findIndex((o) => o.id === chosen?.id || (!chosen && o.recommended)))}>
-          {outlines.map((o) => {
+      {question.id === "opening" ? null : outlines.length ? (
+        <Deck label="Outlines" start={editing ? outlines.length : Math.max(0, outlines.findIndex((o) => o.id === chosen?.id || (!chosen && o.recommended)))}>
+          {[...outlines.map((o, index) => {
             const on = chosen?.id === o.id;
             const length = o.lengths.find((l) => l.id === pickedLength) ?? o.lengths.find((l) => l.recommended) ?? o.lengths[0];
             const order = o.sections.map((s) => s.id);
             return (
-              <SelectCard key={o.id} as="div" picked={on} onToggle={() => choose(o.id)} className="flex cursor-grab flex-col gap-4 px-6 py-5 active:cursor-grabbing">
-                <div className="min-w-0 space-y-1.5 pr-10">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SelectTitle className="text-xl font-semibold leading-snug">{o.title}</SelectTitle>
-                    {o.recommended ? <span className="text-sm font-medium text-primary">Recommended</span> : null}
-                  </div>
-                  {o.reason ? <p className="text-sm text-muted-foreground">{o.reason}</p> : null}
+              <SelectCard key={o.id} as="div" picked={on} onToggle={() => choose(o.id)} className={`outline-paper cover-${index % 3}`}>
+                <div className="outline-cover">
+                  {o.recommended ? <span className="recommendation">Recommended</span> : null}
+                  <SelectTitle>{o.title}</SelectTitle>
                 </div>
-                <ol className="flex-1 space-y-2" aria-label={`${o.title}, its parts in order`}>
+                <ol className="outline-parts" aria-label={`${o.title}, its parts in order`}>
                   {o.sections.map((section, i) => (
-                    <li key={section.id} className="flex items-start gap-2.5">
-                      <span className="shrink-0 tabular-nums text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
+                    <li key={section.id}>
+                      <span className="tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                       <span className="font-medium">{section.heading}</span>
                     </li>
                   ))}
@@ -1227,43 +1352,36 @@ function OutlineStage({ stage, session, value, onChange, state, known, remember,
                 {length ? (() => {
                   const timed = lengthOf(length, pace);
                   return (
-                    <div className="flex items-center gap-3">
+                    <div className="outline-runtime">
                       <div className="flex-1"><LengthBar length={timed} order={order} /></div>
                       <span className="shrink-0 font-medium tabular-nums">{formatSeconds(timed.total)}</span>
                     </div>
                   );
                 })() : null}
+                {o.reason ? <p className="outline-reason">{o.reason}</p> : null}
               </SelectCard>
             );
-          })}
+          }), <OtherOutline key="custom-outline" text={draft} selected={editing} onChange={write} />]}
         </Deck>
       ) : <Empty>No outline was drafted for this film. Write your own below.</Empty>}
-      {chosen ? (
-        <div className="space-y-3">
-          <h3 className="text-lg font-semibold">{only ? "How it opens" : "How should it open?"}</h3>
-          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-4">
-            {openers.map((o) => (
-              <OptionCard key={o.id} item={o.item as Item} assets={session.assets} picked={Boolean(only) || choices.includes(o.id)} recommended={o.recommended} reason={o.reason}
-                onToggle={only ? undefined : () => toggle(o.id)} />
-            ))}
-            {extra.map((item) => (
-              <OptionCard key={item.id} item={item} assets={session.assets} picked onToggle={() => toggle(item.id)} />
-            ))}
-          </ul>
+      {chosen && question.id === "opening" ? (
+        <>
+          <Preview label="Openings" key={chosen.id} options={[...openers, ...extra.map((item) => ({ id: item.id, item }))]}
+            selected={only ? [only.id] : choices} assets={session.assets}
+            onChoose={only || !session.write || session.completed ? undefined : toggle} />
           {!openers.length && !extra.length ? <Empty>No opening was picked for this outline. Search the library or write your own.</Empty> : null}
-          <Button variant="outline" onClick={() => setBrowsing(true)}><Search />Search the whole {LIBRARY_NOUN[stage]} library</Button>
+          <Button variant="ghost" onClick={() => setBrowsing(true)}><Search />Browse library</Button>
           <LibrarySheet open={browsing} onOpenChange={setBrowsing} stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} fits={fits} />
-        </div>
-      ) : outlines.length ? <p className="text-sm text-muted-foreground">Choose an outline to see the openings that fit it.</p> : null}
+        </>
+      ) : null}
     </>
   );
 }
 
-function EvidenceStage({ stage, session, value, onChange, state, blockedBy }: StageProps) {
+function EvidenceStage({ stage, session, value, onChange, state, blockedBy, question }: StageProps) {
   const outline = outlineOf(session, state);
-  const [scene, setScene] = React.useState(() => window.location.hash.replace(/^#part-/, ""));
   const byId = new Map(session.stages.evidence.options.map((o) => [o.id, o]));
-  if (!outline) return <Empty>Evidence is chosen for each part of the outline. Choose an outline first, or write your own.</Empty>;
+  if (!outline) return <Empty>{state.stages.outline.custom ? "Describe what viewers should see as your outline unfolds." : "Choose an outline first, or describe the evidence in your own words."}</Empty>;
   const toggle = (sectionId: string, id: string) => {
     const current = value.sections?.[sectionId] ?? [];
     const nextIds = current.includes(id) ? current.filter((c) => c !== id) : [...current, id];
@@ -1272,61 +1390,15 @@ function EvidenceStage({ stage, session, value, onChange, state, blockedBy }: St
     const any = Object.keys(sections).length > 0;
     onChange({ ...value, for: outline.id, sections, source: any || value.custom ? "user" : undefined });
   };
-  const partsOf = (section: Section) => {
-    const picked = value.sections?.[section.id] ?? [];
-    const options = section.evidence.map((id) => byId.get(id)).filter((o): o is Option => Boolean(o?.item))
-      .filter((o) => picked.includes(o.id) || !blockedBy(o.item as Item, stage));
-    // A part offered one piece of evidence shows it without asking.
-    const single = section.evidence.length === 1;
-    return { picked, options, single };
-  };
-  const active = outline.sections.find((s) => s.id === scene)
-    ?? outline.sections.find((s) => s.evidence.length > 1 && !value.sections?.[s.id]?.length)
-    ?? outline.sections[0];
-  const current = partsOf(active);
-  const showScene = (id: string) => {
-    setScene(id);
-    window.history.replaceState(null, "", `#part-${id}`);
-  };
-  return (
-    <>
-    <ol className="storyboard scroll-thin" aria-label="The film, part by part">
-      {outline.sections.map((section, i) => {
-        const { picked, options, single } = partsOf(section);
-        const shows = single ? options : options.filter((o) => picked.includes(o.id));
-        return (
-          <li key={section.id} className="flex">
-            <button type="button" aria-pressed={active === section} aria-controls="scene-evidence"
-              onClick={(e) => {
-                showScene(section.id);
-                e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-              }}
-              className="flex w-full flex-col overflow-hidden rounded-lg bg-card text-left hover:bg-accent aria-pressed:ring-2 aria-pressed:ring-primary">
-              {shows.length ? <div className="pointer-events-none w-full"><ExampleView item={shows[0].item!} assets={session.assets} /></div> : (
-                <span className="flex aspect-video w-full items-center justify-center bg-background/50 text-4xl font-light tabular-nums text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
-              )}
-              <span className="px-3 pt-2 font-medium">{section.heading}</span>
-              <span className="px-3 pb-2 text-sm text-muted-foreground">
-                {shows.length ? shows.map((o) => o.item!.name).join(", ") : options.length ? "Choose evidence" : "Narration"}
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-    <fieldset id="scene-evidence" disabled={!session.write || session.completed} className="space-y-3">
-      <legend className="text-xl font-semibold">{active.heading}</legend>
-      {current.options.length ? (
-        <ul className="evidence-options grid gap-4 lg:grid-cols-2">
-          {current.options.map((o) => (
-            <OptionCard key={o.id} item={o.item!} assets={session.assets} picked={current.single || current.picked.includes(o.id)} recommended={o.recommended} reason={o.reason}
-              onToggle={current.single ? undefined : () => { showScene(active.id); toggle(active.id, o.id); }} />
-          ))}
-        </ul>
-      ) : <p className="text-sm text-muted-foreground">The narration carries this part.</p>}
-    </fieldset>
-    </>
-  );
+  const active = outline.sections.find((s) => `part-${s.id}` === question.id) ?? outline.sections[0];
+  const single = active.evidence.length === 1 && !value.custom;
+  const picked = single ? active.evidence : value.sections?.[active.id] ?? [];
+  const options = active.evidence.map((id) => byId.get(id))
+    .filter((o): o is Option => Boolean(o?.item && (picked.includes(o.id) || !blockedBy(o.item, stage))));
+  if (!active.evidence.length) return <Empty>The narration carries this part.</Empty>;
+  if (!options.length) return <Empty>These sources conflict with an earlier choice. Describe the evidence below.</Empty>;
+  return <Preview label={active.heading} options={options} selected={picked} assets={session.assets}
+    onChoose={single ? undefined : (id) => toggle(active.id, id)} />;
 }
 
 const PART_COLORS = ["bg-primary", "bg-blue-400/70", "bg-sky-200", "bg-blue-500", "bg-indigo-300"];
@@ -1434,7 +1506,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   );
 }
 
-function FieldStage({ stage, session, value, onChange, blockedBy, state }: StageProps) {
+function FieldStage({ stage, session, value, onChange, blockedBy, state, question }: StageProps) {
   const fields = session.fields[stage as "audio" | "delivery"] ?? [];
   const setField = (name: string, entry: FieldValue | null) => {
     const next = { ...(value.fields ?? {}) };
@@ -1442,11 +1514,8 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
     onChange({ ...value, fields: next });
   };
   return (
-    <div className="space-y-5">
-      {stage === "delivery" && session.context.audience ? (
-        <p className="text-muted-foreground">Audience: <span className="text-foreground">{session.context.audience}</span></p>
-      ) : null}
-      {fields.map((field) => {
+    <div className="field-stage">
+      {fields.filter((field) => field.name === question.id).map((field) => {
         const current = value.fields?.[field.name];
         const isUnavailable = (value.unavailable ?? []).includes(field.name);
         const launched = field.name === "music" ? session.context.tracks ?? [] : [];
@@ -1461,16 +1530,16 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
         }
         return (
           <fieldset key={field.name} className="min-w-0 space-y-3">
-            <legend className="text-lg font-semibold">{field.label}</legend>
+            <legend className="sr-only">{field.label}</legend>
             {isUnavailable ? <UnavailableNote /> : null}
             {current && !current.id && current.value ? (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">{field.name === "voice" ? spokenName(current.value) : current.value}</span>
-                <span className="text-sm text-muted-foreground">{SOURCE_WORDS[current.source] ?? current.source}</span>
+                {SOURCE_WORDS[current.source] ? <span className="text-sm text-muted-foreground">{SOURCE_WORDS[current.source]}</span> : null}
                 <Button size="sm" variant="outline" onClick={() => setField(field.name, null)}><Pencil />Change</Button>
               </div>
             ) : (
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="group" aria-label={field.label}>
+              <ul className={field.name === "format" ? "grid gap-4 sm:grid-cols-3" : "field-options"} role="group" aria-label={field.label}>
                 {launched.map((track) => (
                   <SuppliedTrack key={track.path} track={track} picked={launchedPick && current?.value === track.path}
                     onToggle={() => setField(field.name, launchedPick && current?.value === track.path ? null
@@ -1478,7 +1547,7 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
                 ))}
                 {field.options.filter((item) => pickedItem?.id === item.id || !blockedBy(item, stage, field.name)).map((item) => (
                   <OptionCard key={item.id} item={item} assets={session.assets} picked={pickedItem?.id === item.id}
-                    reason={session.stages[stage].fieldReasons?.[item.id]}
+                    reason={item.id === SUPPLIED_TRACK && launched.length ? "Choose a different audio file." : session.stages[stage].fieldReasons?.[item.id]}
                     onToggle={() => setField(field.name, pickedItem?.id === item.id ? null : { source: "user", id: item.id })} />
                 ))}
               </ul>
@@ -1498,6 +1567,9 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
           </fieldset>
         );
       })}
+      {stage === "delivery" && question.id === "viewing" && session.context.audience ? (
+      <p className="mt-5 text-sm text-muted-foreground">{session.context.audience}</p>
+      ) : null}
     </div>
   );
 }
@@ -1516,10 +1588,7 @@ function LengthField({ label, current, options, sections, noOutline, pace, onCha
     ?? cuts.find((cut) => cut.option.recommended) ?? cuts[0];
   return (
     <fieldset className="min-w-0 space-y-3">
-      <legend className="flex flex-wrap items-center gap-2">
-        <span className="text-lg font-semibold">{label}</span>
-        <span className="text-sm text-muted-foreground">{current ? SOURCE_WORDS[current.source] ?? current.source : single ? SOURCE_WORDS.only : "Not chosen yet"}</span>
-      </legend>
+      <legend className="sr-only">{label}</legend>
       {noOutline && !options.length ? <p className="text-sm text-muted-foreground">Each length is built from the outline's parts. Choose an outline first, or write your own length.</p> : null}
       <ul className="flex flex-wrap gap-3" role="group" aria-label={label}
         onMouseLeave={() => setPreview(undefined)} onBlur={() => setPreview(undefined)}>

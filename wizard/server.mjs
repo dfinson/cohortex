@@ -58,7 +58,8 @@ export function writeSite({ session, siteDir, port, sharePort }) {
   mkdirSync(join(siteDir, "data"), { recursive: true });
 
   // Each stage is its own full-page app view, so comments stay with the stage they were made on.
-  writeFileSync(join(siteDir, "content", "_index.md"), front({ title, type: "app", redirect: `/${PAGES[0].stage}/` }));
+  const first = PAGES.find(({ stage }) => !session.state.stages[stage]?.settled);
+  writeFileSync(join(siteDir, "content", "_index.md"), front({ title, type: "app", redirect: `/${first.stage}/` }));
   PAGES.forEach((page, index) => {
     writeFileSync(join(siteDir, "content", `${page.stage}.md`), front({ title: page.title, type: "app", page: page.stage, weight: 10 + index }));
   });

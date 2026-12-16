@@ -24,6 +24,14 @@
     display: flex; align-items: center; justify-content: center; font-size: 26px; box-sizing: border-box; }
   .code div { height: 44px; padding-left: 24px; white-space: pre; }
   .hl { position: absolute; left: 0; right: 0; top: 28px; height: 44px; background: rgba(88,166,255,.18); border-left: 6px solid #58a6ff; }
+  .opening { background: #111f33; color: #eef5ff; }
+  .opening .big { top: 110px; left: 80px; right: 80px; font-size: 98px; letter-spacing: -.05em; }
+  .opening .answer { position: absolute; left: 80px; top: 548px; font-size: 44px; }
+  .opening .bar { position: absolute; top: 480px; left: 80px; width: 1120px; height: 12px;
+    background: repeating-linear-gradient(to right, currentColor 0 180px, transparent 180px 188px); transform-origin: left; }
+  .opening .accent { color: #83baff; }
+  #failure-first { background: #301c26; }
+  #failure-first .accent { color: #ff9b86; }
 </style>
 </head>
 <body>
@@ -35,19 +43,16 @@
   <div class="big" id="rf-how" style="top:440px;font-size:40px;color:#8b949e">Then the reasons, in order</div>
 </section>
 
-<section class="scene" id="failure-first">
-  <div class="title">Problem first</div>
-  <div class="box mono" style="left:64px;top:140px;width:1152px;height:300px;padding:28px;font-size:26px">
-    <div>$ deploy --prod</div>
-    <div id="ff-err" style="color:#ff7b72">error: config missing, deploy stopped</div>
-  </div>
-  <div class="pill ok" id="ff-fix" style="left:64px;top:500px">Now it works</div>
+<section class="scene opening" id="failure-first">
+  <div class="big">The scene changes.<br><span class="accent">The voice falls behind.</span></div>
+  <div class="bar accent" id="ff-bar"></div>
+  <div class="answer" id="ff-fix">The cut comes halfway through a sentence.</div>
 </section>
 
-<section class="scene" id="question-first">
-  <div class="title">Question first</div>
-  <div class="big" id="qf-q" style="top:220px">Why does the build take <span class="accent">six minutes</span>?</div>
-  <div class="big" id="qf-a" style="top:430px;font-size:40px;color:#8b949e">The film answers it, step by step</div>
+<section class="scene opening" id="question-first">
+  <div class="big">When should we<br><span class="accent">cut to the next scene?</span></div>
+  <div class="bar accent" id="qf-bar"></div>
+  <div class="answer" id="qf-a">Listen for the end of the sentence.</div>
 </section>
 
 <section class="scene" id="app-capture">
@@ -143,11 +148,13 @@
   var draw = {
     "result-first": function (t) { show($("rf-result"), span(t, 0, 1)); show($("rf-badge"), span(t, 0.8, 1.6)); show($("rf-how"), span(t, 3, 4)); },
     "failure-first": function (t) {
-      var err = $("ff-err"); err.style.opacity = span(t, 0.8, 1.4);
-      err.style.transform = "translateX(" + (t > 1.4 && t < 2.2 ? Math.sin(t * 40) * 6 : 0) + "px)";
-      show($("ff-fix"), span(t, 4, 5));
+      $("ff-bar").style.transform = "scaleX(" + span(t, 0, 2) + ")";
+      show($("ff-fix"), span(t, 2, 2.4));
     },
-    "question-first": function (t) { show($("qf-q"), span(t, 0, 1.2)); show($("qf-a"), span(t, 3.5, 4.5)); },
+    "question-first": function (t) {
+      $("qf-bar").style.transform = "scaleX(" + span(t, 0, 2) + ")";
+      show($("qf-a"), span(t, 2, 2.4));
+    },
     "app-capture": function (t) {
       var c = $("ac-cursor"), p = span(t, 0.5, 2.5);
       c.style.left = (100 + p * 340) + "px"; c.style.top = (450 - p * 110) + "px";

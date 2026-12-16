@@ -210,11 +210,18 @@ background. It prints one JSON line per event and never opens a browser:
 - `{"event":"closed"}` when stopped, or `{"event":"error","error":"..."}`
   with exit 2 for a bad launch or a review server that did not start.
 
-The bottom tray links to the first outstanding decision's stage and shows
-the save status and next step. The breadcrumb across the top shows progress
-and links to every stage, including Review and send. Comments sit beside Share.
+The wizard asks one question at a time. The top shows progress and links to
+Review brief. Back returns to the previous question. The bottom tray shows
+save status and names the next decision. The guide skips settled stages,
+remembered fields and automatic choices. Review brief shows them for editing.
+Comments stay with their stage.
+
 Drag the outline deck or use the left and right keys to compare outlines.
-Press Enter on a focused outline or click a card to select it.
+Press Enter on a focused outline or click a card to select it. Other takes
+an outline and opening in the user's own words. For a proposed outline, the
+opening and each scene with competing sources get their own preview. Hover
+or focus to compare, then click to select. Evidence, visual direction and
+motion allow several picks. Browse library opens search on demand.
 
 The Summary page ends with Complete and send to Technical Demo. It writes the
 brief and records the completion, and the run ends.
