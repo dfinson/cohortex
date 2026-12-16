@@ -29,9 +29,14 @@ the proposed change and why it matters, and what the reader is asked to
 approve. Combine these functions rather than writing separate context,
 problem, outcome, proposal and scope summaries. Supply the product background
 this audience needs, not a product tour or a fixed sentence count. This
-orientation survives every trim. Name a material exclusion or real fork here
-when it changes the approval boundary. Explain alternatives beside the choice
-they justify, not in another opening inventory.
+orientation survives every trim. It states the outcome without restating what
+the architecture figure shows. Name a material exclusion or real fork here
+when it changes the approval boundary. There is no in-scope list: the
+proposal is the scope. Name a non-goal only when a reader would reasonably
+expect it to be included. Explain alternatives beside the choice
+they justify, not in another opening inventory: a rejected alternative is
+faded in the figure that compares it or takes one line beside the choice it
+lost to.
 A change to visible behavior also shows the screen today beside the proposed
 screen, true to form. Account for every newly reachable state. Stages sharing
 an interaction pattern can reuse one representative view with their distinct
@@ -56,7 +61,11 @@ supportable recommendation and is cheap to change later is a rule.
 Describe behavior in product terms. File, module, function and field names,
 per-file change lists, code-path walkthroughs and how values are resolved
 internally belong to delivery and the conversation, not this page. So do
-links to source, commits or line ranges. For a bug, the reproduction and why
+links to source, commits or line ranges. Tuning parameters (buffer, pool and
+batch sizes, thresholds, timeouts, retry counts) are implementation detail
+too: show the choice and its reason, and put the values behind a disclosure
+beside it. How a number was derived goes in a disclosure beside that number,
+never in the reading path. For a bug, the reproduction and why
 the work was filed are product facts the page states. An uncertainty the
 approver must weigh becomes a rule or a real fork. An exact
 interface appears only when it is itself what the reader approves: a public
@@ -141,7 +150,8 @@ design and mechanisms judgeable before implementation, each in the form
 without its surrounding text. Keep the precise
 contract visible beside the explanation. Do not add a summary or decorative
 images above an unchanged text wall. State each fact once and link to it
-rather than restating it. Bounded interactions may let the reader
+rather than restating it: every number and claim has one home across the
+opening, body, figures and acceptance. Bounded interactions may let the reader
 change an assumption while acceptance criteria remain fixed. Provide reset,
 accessible static/print equivalents and no implication of approval.
 
@@ -149,10 +159,11 @@ Use no tables unless there is no other way to present necessary information.
 Being shorter, conventional, agent-parseable, or useful for tracking is not
 sufficient. This template needs no tables, and no disguised table of labelled
 fragments. When a sentence or short list cannot carry shaped content (cases,
-options, steps, states, variants), use the component that
-design-writing's HTML specification guidance maps to that shape. Prose
-connects and explains them. A list of one-line rules carries a small change's
-cases without one.
+options, steps, states, variants, quantities), use the component that
+design-writing's HTML specification guidance maps to that shape. Numbers are
+never a reason for a table: comparisons, trends and costs have chart forms
+there. Prose connects and explains them. A list of one-line rules carries a
+small change's cases without one.
 
 Explain experience and reasoning at guide level. The opening orients,
 Experience owns behavior, How adds mechanisms and tradeoffs, and Acceptance
@@ -255,8 +266,10 @@ that the shared view cannot explain.
 
 Keep the behavioral contract here, organized around the user's flow or
 meaningful groups of rules. State each independently assessable rule once,
-with its trigger and outcome. Keep exact business values, constraints and
-preserved behavior the reviewer could reasonably fear this change breaks.
+with its trigger and outcome. Where a risky path demonstrates a rule, place
+a "Verified by" link beside the rule to that path (the template's verified-by
+component), so the reader meets the rule and its evidence together. Keep
+exact business values, constraints and preserved behavior the reviewer could reasonably fear this change breaks.
 Let screens carry visible layout and interaction, with text supplying rules
 they cannot establish. Do not narrate controls already visible.
 Distinguish observed failures from proposals.
@@ -300,8 +313,10 @@ recipe.
 ## Acceptance
 
 Use decisive observable checks against the contract above, not a second
-requirements catalogue. A check names what evidence establishes success and
-may cover related rules while keeping distinct pass conditions explicit.
+requirements catalogue. Keep it a short summary that links back to the rules
+it checks: a criterion names what evidence establishes success, never the
+rule again. A check may cover related rules while keeping distinct pass
+conditions explicit.
 Follow with **Risky paths** for failures that need a real flow to expose them:
 name the predicted defect, real entry point and observable result, not a
 click-by-click script or a compound inventory of every edge case. Preserve
@@ -356,7 +371,21 @@ padded one: restore the reviewer-facing material it lacks, not the removed
 detail.
 Show a left-hand table of contents only with at least two entries (none for
 a small change), few headings and meaningful section and
-question names. Each fact appears once. Beyond the product context, supply
+question names. Each fact appears once. Prove it with three explicit passes
+over the rendered page before presenting it:
+
+1. **Duplicate scan.** List every number and claim across the opening,
+   body, figures and acceptance. Keep one home for each and turn every other
+   occurrence into a link or delete it.
+2. **Table count.** The count is zero unless a table carries necessary
+   information no other form can, under the no-tables rule above.
+3. **Form versus effectiveness.** For each block ask whether its form helps
+   the reader judge the change or only looks formal: a list of in-scope
+   items, pasted tuning values, a table of numbers a chart would show, an
+   acceptance list that restates the rules, or an interactive piece added
+   beside the text it should replace. Change the form, or remove the block.
+
+Beyond the product context, supply
 the background this audience needs without repeating its product knowledge.
 Introduce relevant context before actions and use connected complete
 sentences that name who acts, not fragments or a legend for internal labels. Question answers

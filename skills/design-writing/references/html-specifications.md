@@ -22,7 +22,11 @@ npm `hugo-extended` package. Starlight's look (header, sidebar, tabs, asides,
 code frames, fonts and widths) is carried over as Hugo templates, CSS and fonts
 under Starlight's MIT license, with no Hugo theme underneath. Reuse the stored
 Hugo spec-site template at the durable location the host's environment memory
-records. It provides Mermaid code blocks and donut, bars and line shortcodes.
+records. It provides Mermaid code blocks (with added, changed, removed and
+excluded classes), donut, bars (grouped, with faded rows) and line (with a
+ceiling and a what-if slider) shortcodes, a states toggle for before and after
+views of one figure, disclosures and a verified-by link from a rule to its
+risky path. The template's README documents each under Figures.
 Use the [adaptive review authoring guidance](../assets/adaptive-review/README.md)
 for the reading scale, local comment placement, section widths and on-demand
 tutorial. It supplies procedures and static tutorial resources, not a copy-only
@@ -200,9 +204,14 @@ Choose components by the shape of the content, not by formula:
 - **Playground** for options or flags that combine: a control per option
   drives a live result in the true-to-form frame, for example the command's
   actual output with those flags, and highlights the governing requirement.
-- **Before/after toggle or drag slider** over the same frame.
+- **Before/after toggle or drag slider** over the same frame. A change to how
+  parts fit together toggles the architecture figure itself between today and
+  proposed (the template's states toggle), with added, changed and removed
+  parts marked, rather than two separate figures or a paragraph of moves.
 - **Variant tabs** for per-platform, per-client or per-role differences over a
   shared frame, with the differences highlighted.
+- **Sequence diagram** for a lifecycle that crosses parts: who acts, in what
+  order, and what each step hands on, rather than numbered prose.
 - **Stepped diagram or scrubbable timeline** for mechanisms and sequences:
   Next reveals one stage at a time and highlights what it changes and which
   requirements it enforces, with Previous, Reset and Show all. Each step
@@ -222,11 +231,34 @@ Choose components by the shape of the content, not by formula:
   that govern it.
 - **Hover-or-focus detail and disclosures** for definitions, rationale,
   edge-case detail, citations and appendix entries, attached to what they
-  qualify, instead of separate paragraphs or tables.
+  qualify, instead of separate paragraphs or tables. Tuning values and the
+  derivation of a number go in a disclosure beside the choice or number they
+  support.
+
+Numbers have forms too, and a table is never one of them:
+
+- **Grouped bars** for a quality comparison across options: one group per
+  measure, one bar per option, the chosen option emphasized and rejected
+  options faded, so the reason for the choice is visible at a glance.
+- **Line with a ceiling and a what-if slider** for a value that grows with an
+  input (load, data size, users): the line, the limit it must stay under, and
+  a slider that moves the reader's point along the input with its value shown.
+- **Paired bars** for costs: today beside proposed for each cost, with the
+  estimation method in a disclosure beside the chart.
+- **Mapping diagram** for how one set of things maps onto another (projects to
+  banks, tenants to stores): a Mermaid flowchart or sankey with excluded items
+  drawn in the excluded class.
+- **Explorable example** for a correction or transformation rule: one real
+  input the reader can change, showing the output and which rule produced it.
+
+Interactive pieces replace text. They never sit beside the prose they repeat.
+Each one removes the paragraph, list or table that carried its content, and a
+block that still needs its prose is the wrong form.
 
 Every component has keyboard operation, visible focus, accessible names and a
 reduced-motion mode. Print and no-JS rendering show every step, branch, screen,
-state and option expanded.
+state and option expanded: a states toggle prints every state with its name,
+and a what-if slider prints at its default point.
 
 Remove repetition and separate independently assessable rules before choosing
 components. Cards group comparable choices or bounded concepts, not every
@@ -443,8 +475,12 @@ For an example, exercise every named branch and reset against its written
 rule. Preserve usable static content when optional interaction is unavailable.
 
 Check the built page as a reader would, against every rule above and the
-template's [Approval checks](../../spec-delivery/references/spec-template.md#approval-checks):
+template's [Approval checks](../../spec-delivery/references/spec-template.md#approval-checks),
+including its duplicate scan, table count and form-versus-effectiveness pass:
 the table of contents and canvas, no repeated fact and no visible hash,
+zero tables, comparisons and costs drawn as bars, growth drawn as a line with
+its ceiling, tuning values and derivations disclosed rather than in the
+reading path, rejected alternatives faded or one line,
 self-explaining figures and their motion, the opening and shape, no
 paragraph that should be a component, product frames against real captures,
 diagram contrast in both appearances, keyboard operation and expanded print

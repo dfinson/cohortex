@@ -13,10 +13,11 @@ When a change alters how parts fit together, draw it in up to three views, each 
 - Each view carries an SVG `title` and `desc`. At 320 CSS px no view widens the page or shrinks its labels: it reflows or stacks, or, when a genuinely two-dimensional diagram cannot, it stays inside its own frame and offers a full-size view. A chain or column of boxes is not two-dimensional: it stacks, and the template's Mermaid blocks redraw a left-to-right flowchart top-down at phone width. A flowchart keeps at most two parts side by side in any row so that redraw fits; group or split a view that needs more.
 - Draw a view with the template's Mermaid blocks when they can express it, which also gives the full-size link, rather than hand-drawn SVG or a page-specific shortcode.
 - Only the sequence view moves: it steps through the run, then offers a replay.
+- When the change is the point of the figure, draw one layers or dependency view that toggles between today and proposed with the template's states toggle, marking parts with the added, changed and removed Mermaid classes, rather than two separate figures. Print shows both states, each named.
 
 ## Specification sites
 
-The shared spec-site template the host's environment memory records provides Mermaid code blocks and donut, bars and line shortcodes. Fix a site figure or component in that shared template first, then rebuild each site from it.
+The shared spec-site template the host's environment memory records provides the Mermaid blocks, chart shortcodes, states toggle and disclosures that [visual specifications](../../design-writing/references/html-specifications.md) lists, documented in the template's README under Figures. Fix a site figure or component in that shared template first, then rebuild each site from it.
 
 Follow the caller's presentation contract: map figure colors to the site's contrast-checked tokens so they stay legible in light and dark, and split or step-reveal a dense mechanism rather than adding nodes. Keep one screen and its explanation together, with consequential questions beside it. Present screen sequences through the caller's screen journey component.
 

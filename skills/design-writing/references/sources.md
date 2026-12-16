@@ -34,6 +34,17 @@ Atlassian even suggests a questions table. Its format recommendation does not
 override this repository's human-specification policy. Sources also do not
 establish a universal word count or prove that a new prompt improves outcomes.
 
+## Specification figures and interactive forms
+
+Reviewed online on 2026-12-16:
+
+- [Kate Moran, NN/g: choosing chart types](https://www.nngroup.com/articles/choosing-chart-types/) supports choosing the chart from the comparison the reader must make: bars grouped so the compared values sit side by side, paired bars for before and after, lines for trends over time, and avoiding stacked bars because readers misjudge their unaligned segments.
+- [Bret Victor: Explorable Explanations](https://worrydream.com/ExplorableExplanations/) supports reactive documents, where the reader changes an assumption and sees the consequence, and explorable examples that make an abstract rule concrete. These ground the what-if slider and the explorable correction example.
+
+The rule that interactive pieces replace the prose they carry, and that print
+expands every state, is a local user requirement, not a conclusion from these
+sources.
+
 ## Intent alignment, precision and execution boundaries
 
 Reviewed on 2026-11-10. These precedents inform the distinction between human
