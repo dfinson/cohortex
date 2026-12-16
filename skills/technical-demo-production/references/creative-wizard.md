@@ -87,30 +87,38 @@ Write `<film>.launch.json` in the film's workspace:
   fonts (`fontDisplay`, `fontBody`, `fontMono`) read from the subject's own
   sources, plus optional `radius` and `swatches`. Colors are hex, `rgb()`,
   `hsl()`, `oklch()` or `oklab()` values copied from those sources, never
-  guessed. Without at least `bg` and `fg` there is nothing to show, so the
-  option is not offered. It is offered,
-  never preselected. A settled stage's
+  guessed. The option appears when `bg` and `fg` are both present, and it
+  starts unselected. A settled stage's
   `source` is `remembered` or `request`; a launch that settles a stage from
   something found in the subject is refused.
 - A choice stage takes every genuinely different option the agent suggests,
-  each from that stage, with no cap; one may be `recommended`, none is
-  preselected. Each `reason` says what the option would do for this film, not
-  what the item is in general. A shortlisted option must have a preview (a
-  clip, still or demo the library carries); an item without one can still be
-  found in the library browser, but a launch that shortlists it is refused.
+  each from that stage, with no cap; one may be `recommended`, and every
+  option starts unselected. Each `reason` says what the option would do for
+  this film. The page shows the item's general description beside it. A
+  shortlisted option has a preview (a clip, still or demo the library
+  carries). Items with no preview stay reachable in the library browser, and a
+  launch that shortlists one is refused.
 - Audio (voice, narration, music, rhythm, sound, mix) and delivery (duration,
   format, viewing) are fields the page always shows. `fieldReasons` maps an
   option of that stage to what choosing it would mean for this film (at most
   300 characters); the page shows it above the option's general description.
   Give one for every field option the film makes a real difference to.
+- Every string the page shows is reader-facing text: the title, audience,
+  scope, `whole` and `startsFrom`, each outline's title and reason, each
+  section's heading, `says` and `link`, each length's text, every option
+  `reason` and every `fieldReasons` entry. Write them with
+  `reasoning-first-writing`. Before launching, check each one against its
+  positive-statement rule: it says what the thing is, does or leaves open,
+  and any negation it keeps is a fact from the source, an absent state or a
+  warning, with the positive fact first. Rewrite every string that fails.
 - `title` is the film's short display name (at most 80 characters), shown in
-  the page header. Without it the page shows `film` with its hyphens as spaces.
+  the page header. When it is absent, the header shows `film` with its hyphens
+  as spaces.
 - `shape`, `startsFrom` and `whole` are required. `shape` names the order the
   explanation takes, one of the shapes in `reasoning-first-writing`
   (`process`, `system`, `concept`, `argument`, `comparison`, `finding`,
   `incident`, `proposal`, `defect`). `startsFrom` is where the viewer starts,
-  for example the person typing their request, not the first artifact the
-  system writes. `whole` states the whole idea in a sentence or two. The page
+  for example the person typing their request. `whole` states the whole idea in a sentence or two. The page
   shows these three first, and every outline is built from them.
 - The outline stage replaces the old story stage. A launch that still names
   `story` is refused, and a remembered `story` preference is read as
@@ -123,14 +131,13 @@ Write `<film>.launch.json` in the film's workspace:
   where each preview is authored once.
 - The outline stage's `options` are openings, the way the first section is
   presented. Each must fit the shape of an outline on offer (its `shapes`
-  in the library). When the user picks an outline, openings that do not fit
-  its shape are dropped. An opening is required only when an offered one fits
+  in the library). When the user picks an outline, the page keeps the
+  openings that fit its shape. An opening is required only when an offered one fits
   the chosen outline; otherwise the outline alone completes the stage.
 - Lengths belong to each outline, never to delivery: a launch with
   `delivery.lengths` is refused. Each length lists its parts, each naming its
-  `section`, and must cover every section. A shorter film goes less deep in
-  each section instead of leaving one out, so a length that drops a section
-  is refused. A part is a recording with its measured `seconds` or narration
+  `section`, and must cover every section. A shorter film covers every section
+  at less depth, and a length that drops a section is refused. A part is a recording with its measured `seconds` or narration
   with the `words` of its drafted lines. Narration is timed at the chosen
   voice's measured pace from `context.paces`, a number recorded after an
   earlier film in that voice. When the chosen voice has no recorded pace, the
@@ -147,16 +154,15 @@ Write `<film>.launch.json` in the film's workspace:
 - Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
 - Music offers no music, an original track from Suno, a track the user
   supplies and Write my own. Choosing Suno decides the source
-  only: its prompt is written later, from the timed cut (see below). If the
-  user already has a Suno track, they can add it there, but they do not have
-  to. `tracks` are the absolute paths of audio files the user already gave;
+  only: its prompt is written later, from the timed cut (see below). A user who
+  already has a Suno track can add it there, as an option. `tracks` are the absolute paths of audio files the user already gave;
   each is measured and playable on the page, and choosing one makes it the
   film's music. The user adds another track by choosing the file, which the
   page uploads into `<film>.tracks/` beside the launch file, or by entering
   its full path. Either way the wizard measures it and plays it back.
 - The user closes every open decision with an option, a library item or
-  their own words; Complete and send to Technical Demo stays unavailable and
-  names what is still open until they have.
+  their own words. Complete and send to Technical Demo becomes available once
+  every decision is closed, and until then it names what is still open.
 - `previous` names the earlier brief when reopening one stage; mark every
   other stage `settled` and the brief keeps their earlier decisions unchanged.
 
@@ -183,8 +189,8 @@ background. It prints one JSON line per event and never opens a browser:
 - `{"event":"closed"}` when stopped, or `{"event":"error","error":"..."}`
   with exit 2 for a bad launch or a review server that did not start.
 
-The Summary page has Complete and send to Technical Demo instead of Approve:
-it writes the brief and records the completion, which ends the run.
+The Summary page ends with Complete and send to Technical Demo. It writes the
+brief and records the completion, and the run ends.
 
 When the user wants colleagues to comment, the owner page's Share hosts the
 review port through a dev tunnel, as `spec-delivery`'s collaborative review

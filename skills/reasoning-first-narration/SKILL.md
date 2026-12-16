@@ -70,7 +70,7 @@ These examples show variety. They are illustrative only; never reuse their wordi
 - Give a new idea and its on-screen evidence time to land; coordinate inspection holds with the production owner instead of filling every pause.
 - Remove unnecessary repetition and section recaps. The close may return to the opening's frame to show it is complete.
 - Exclude, case-insensitive: "let's dive in", "without further ado", "it is important to note", "we will now proceed", "this functionality enables", "game-changing", "seamless", "in summary". Replace filler with precise information, not a synonym.
-- Do not insert a scripted "Not X, not Y, but Z" sequence; keep supported contrasts.
+- Apply the foundation's positive-statement rule to every line: say what happens and what the viewer sees. A supported contrast stays, positive side first. A scripted "Not X, not Y, but Z" sequence is cut.
 
 ### G4. Delivery
 

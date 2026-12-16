@@ -60,7 +60,7 @@
     { "id": "cohortex:option/rhythm-follow-narration", "kind": "option", "field": "rhythm", "name": "Cut to the narration", "description": "Scene changes follow the spoken lines and the evidence.", "category": "Rhythm", "tags": ["rhythm"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
     { "id": "cohortex:option/rhythm-follow-action", "kind": "option", "field": "rhythm", "name": "Cut to the on-screen action", "description": "Scene changes land on what happens on screen: a command finishing, a page loading, a click.", "category": "Rhythm", "tags": ["rhythm"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/cue-synced-demo" },
     { "id": "cohortex:option/rhythm-custom", "kind": "option", "field": "rhythm", "name": "Write my own", "description": "Describe the rhythm in your own words.", "category": "Rhythm", "tags": ["rhythm"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production", "needsText": true },
-    { "id": "cohortex:option/sound-none", "kind": "option", "field": "sound", "name": "No sound effects", "description": "Nothing beyond voice and music.", "category": "Sound design", "tags": ["sound"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
+    { "id": "cohortex:option/sound-none", "kind": "option", "field": "sound", "name": "No sound effects", "description": "Voice and music only.", "category": "Sound design", "tags": ["sound"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
     { "id": "cohortex:option/sound-subtle-ui", "kind": "option", "field": "sound", "name": "Subtle interface sounds", "description": "Quiet clicks, keys and whooshes under real actions.", "category": "Sound design", "tags": ["sound"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
     { "id": "cohortex:option/sound-custom", "kind": "option", "field": "sound", "name": "Write my own", "description": "Describe the sound world in your own words.", "category": "Sound design", "tags": ["sound"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production", "needsText": true },
     { "id": "cohortex:option/mix-narration-forward", "kind": "option", "field": "mix", "name": "Narration forward", "description": "Voice clear on top; music ducked beneath it and faded in and out.", "category": "Mix", "tags": ["mix"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
@@ -75,7 +75,7 @@
   ],
   "conflicts": [
     { "name": "needs-music", "reason": "This needs music, and no music was chosen.", "sides": [{ "tags": ["no-music"] }, { "tags": ["needs-music"] }] },
-    { "name": "orientation", "reason": "Its frame shape does not match the chosen format.", "sides": [{ "formats": ["landscape"] }, { "formats": ["portrait"] }] },
-    { "name": "orientation-square", "reason": "Its frame shape does not match the chosen format.", "sides": [{ "formats": ["square"] }, { "formats": ["landscape", "portrait"] }] }
+    { "name": "orientation", "reason": "Its frame shape differs from the chosen format.", "sides": [{ "formats": ["landscape"] }, { "formats": ["portrait"] }] },
+    { "name": "orientation-square", "reason": "Its frame shape differs from the chosen format.", "sides": [{ "formats": ["square"] }, { "formats": ["landscape", "portrait"] }] }
   ]
 }

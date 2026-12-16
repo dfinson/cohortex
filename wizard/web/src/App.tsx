@@ -56,11 +56,11 @@ const fileName = (path: string) => {
 // What each kind of library entry is, for people who have not met OpenMotion's or HyperFrames' terms before.
 const KIND_TIPS: Record<string, string> = {
   template: "A complete OpenMotion video design, with its own scenes, look and motion. The preview is its real demo. The agent rebuilds this film in that style.",
-  skill: "A written OpenMotion method or recipe for one effect or look, not a finished clip. The preview shows what following it produces. The agent follows the method in this film.",
-  brandkit: "A real product's colours and type, collected by OpenMotion. The film borrows the palette and fonts, not the product's logo or content.",
+  skill: "A written OpenMotion method or recipe for one effect or look. The preview shows what following it produces, and the agent follows the method in this film.",
+  brandkit: "A real product's colours and type, collected by OpenMotion. The film borrows its palette and fonts.",
   "design-system": "A full OpenMotion style document: colours, type, spacing, corners and shadows that every scene of the film follows.",
   component: "A HyperFrames building block: working code for one animated element, such as a caption style or a transition. The agent adapts its code into the film.",
-  technique: "A Cohortex method for opening the explanation or showing the evidence, such as a real terminal capture or a traced diagram. It shapes what is on screen, not the styling.",
+  technique: "A Cohortex method for opening the explanation or showing the evidence, such as a real terminal capture or a traced diagram. It shapes what appears on screen.",
 };
 const KIND_TIPS_EXTRA: Record<string, string> = {
   block: "A HyperFrames block is a whole ready-made scene, larger than a component, which is one element inside a scene.",
@@ -1061,7 +1061,7 @@ function EvidenceStage({ stage, session, value, onChange, state, blockedBy }: St
                   <OptionCard key={o.id} item={o.item as Item} stage={stage} assets={session.assets} picked={picked.includes(o.id)} recommended={o.recommended} reason={o.reason} onToggle={() => toggle(section.id, o.id)} />
                 ))}
               </ul>
-            ) : <p className="text-sm text-muted-foreground">Nothing is offered for this part. The narration carries it.</p>}
+            ) : <p className="text-sm text-muted-foreground">The narration carries this part.</p>}
           </li>
         );
       })}
