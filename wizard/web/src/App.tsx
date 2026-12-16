@@ -24,18 +24,6 @@ const QUESTION: Record<Stage, string> = {
   delivery: "How will people watch it?",
 };
 const LIBRARY_NOUN: Record<Stage, string> = { outline: "opening", evidence: "evidence", visual: "visual", motion: "motion", audio: "audio", delivery: "delivery" };
-// The order each shape of explanation takes, from reasoning-first-writing, so an outline's shape reads as a plan.
-const SHAPE_ORDER: Record<string, string> = {
-  process: "Process: what starts it, the steps, the outcome",
-  system: "System: the map, one path through it, the map again",
-  concept: "Concept: the problem, the idea, an instance, its limits",
-  argument: "Argument: the answer, then the reasons",
-  comparison: "Comparison: the difference, the baseline, the consequence",
-  finding: "Finding: the question, the result, the evidence, the caveats",
-  incident: "Incident: the outcome, then the chain of causes",
-  proposal: "Proposal: the context, the problem, the proposal, the decision",
-  defect: "Defect: the mechanism, the consequence, the ask",
-};
 const KIND_WORDS: Record<string, string> = {
   template: "Template", skill: "Creative skill", brandkit: "Brand kit", "design-system": "Design system",
   component: "Component", technique: "Technique",
@@ -685,7 +673,6 @@ export function App({ step: stepName }: { step: Step }) {
     body = (
       <section className="space-y-5">
         <h2 className="text-2xl font-semibold">Your creative direction</h2>
-        <FilmWhole session={session} />
         <SummaryList
           rows={rows()}
           onEdit={writable ? (stage) => {
@@ -943,19 +930,6 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
   );
 }
 
-// The whole film in one place, before any of its parts: what the viewer should understand, what starts it, and its order.
-function FilmWhole({ session }: { session: Session }) {
-  const { whole, startsFrom, shape } = session.context;
-  if (!whole && !startsFrom && !shape) return null;
-  return (
-    <div className="space-y-1 rounded-lg border bg-card px-4 py-3" data-whole>
-      {whole ? <p className="font-medium">{whole}</p> : null}
-      {startsFrom ? <p className="text-sm text-muted-foreground">It starts from: <span className="text-foreground">{startsFrom}</span></p> : null}
-      {shape ? <p className="text-sm text-muted-foreground">{SHAPE_ORDER[shape] ?? shape}</p> : null}
-    </div>
-  );
-}
-
 function OutlineStage({ stage, session, value, onChange, state, known, remember, blockedBy }: StageProps) {
   const [browsing, setBrowsing] = React.useState(false);
   const launch = session.stages.outline;
@@ -977,7 +951,6 @@ function OutlineStage({ stage, session, value, onChange, state, known, remember,
   const extra = choices.filter((id) => !launch.options.some((o) => o.id === id)).map((id) => known[id]).filter(Boolean) as Item[];
   return (
     <>
-      <FilmWhole session={session} />
       {outlines.length ? (
         <ul className="space-y-4">
           {outlines.map((o) => {
@@ -988,7 +961,6 @@ function OutlineStage({ stage, session, value, onChange, state, known, remember,
                   <span className="text-lg font-semibold">{o.title}</span>
                   {o.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
                 </div>
-                <p className="text-sm text-muted-foreground">{SHAPE_ORDER[o.shape] ?? o.shape}</p>
                 <ol className="space-y-2">
                   {o.sections.map((section, i) => (
                     <li key={section.id} className="grid grid-cols-[1.5rem_1fr] gap-x-2">

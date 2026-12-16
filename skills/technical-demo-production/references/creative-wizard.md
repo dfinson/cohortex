@@ -104,7 +104,7 @@ Write `<film>.launch.json` in the film's workspace:
   300 characters); the page shows it above the option's general description.
   Give one for every field option the film makes a real difference to.
 - Every string the page shows is reader-facing text: the title, audience,
-  scope, `whole` and `startsFrom`, each outline's title and reason, each
+  scope, each outline's title and reason, each
   section's heading, `says` and `link`, each length's text, every option
   `reason` and every `fieldReasons` entry. Write them with
   `reasoning-first-writing`. Before launching, check each one against its
@@ -118,8 +118,9 @@ Write `<film>.launch.json` in the film's workspace:
   explanation takes, one of the shapes in `reasoning-first-writing`
   (`process`, `system`, `concept`, `argument`, `comparison`, `finding`,
   `incident`, `proposal`, `defect`). `startsFrom` is where the viewer starts,
-  for example the person typing their request. `whole` states the whole idea in a sentence or two. The page
-  shows these three first, and every outline is built from them.
+  for example the person typing their request. `whole` states the whole idea in a sentence or two. Every
+  outline is built from these three, and the brief carries them. The page
+  shows each outline as its title, its numbered sections and its reason.
 - The outline stage replaces the old story stage. A launch that still names
   `story` is refused, and a remembered `story` preference is read as
   `outline`. `outlines` are the orders the film could take, at least one when
