@@ -173,9 +173,13 @@ export function validateLaunch(launch, itemsById) {
     if (stage === "visual" && identity && itemsById.get("cohortex:option/identity-derived")?.example && !options.some((option) => option.id === "cohortex:option/identity-derived")) {
       options.push({ id: "cohortex:option/identity-derived", reason: identity.from ? `${identity.value} (read from ${identity.from})` : identity.value, recommended: false });
     }
+    // A decision is asked only between two or more genuinely different options; one option is settled, not asked.
+    if (!outlines && !FIELD_STAGES.includes(stage) && stage !== "evidence" && options.length < 2) {
+      throw new Error(`The ${stage} stage offers ${options.length} option${options.length === 1 ? "" : "s"}. Offer at least two genuinely different options, or settle the stage.`);
+    }
     normalized.stages[stage] = { status: "open", options };
     if (outlines) {
-      if (!outlines.length) throw new Error("An open outline stage needs at least one outline of the film for the user to choose.");
+      if (outlines.length < 2) throw new Error("An open outline stage needs at least two genuinely different outlines. With one, settle the stage with it.");
       normalized.stages[stage].outlines = outlines;
     }
     if (FIELD_STAGES.includes(stage)) normalized.stages[stage].fieldReasons = validateFieldReasons(entry?.fieldReasons, stage, itemsById);
@@ -425,12 +429,19 @@ export function validateState(state, launch, itemsById, rules) {
     } else {
       if (stage === "outline" && outlineId !== null) stageOut.outline = outlineId;
       stageOut.choices = [];
+      const before = chosen.length;
       for (const choice of Array.isArray(input.choices) ? input.choices : []) {
         const id = isObject(choice) ? choice.id : choice;
         // An opening that does not fit the chosen outline's shape is dropped when the outline changes.
         if (stage === "outline" && outline && !(itemsById.get(id)?.shapes ?? []).includes(outline.shape)) continue;
         const item = pick(id, stage);
         if (!stageOut.choices.includes(item.id)) stageOut.choices.push(item.id);
+      }
+      // The film opens one way, so the opening is a single pick: the latest one wins.
+      if (stage === "outline" && stageOut.choices.length > 1) {
+        const last = stageOut.choices.at(-1);
+        chosen.splice(before, chosen.length - before, itemsById.get(last));
+        stageOut.choices = [last];
       }
     }
     out.stages[stage] = stageOut;
@@ -449,7 +460,7 @@ function measuredOnly({ path, seconds, lufs, truePeak }) {
   return { path, seconds, lufs, truePeak };
 }
 
-const SOURCE_WORDS = { user: "You chose", remembered: "Remembered from your preferences", request: "From your request" };
+const SOURCE_WORDS = { user: "You chose", remembered: "Remembered from your preferences", request: "From your request", only: "The only one offered" };
 
 // Turns the completed state into the versioned brief. Settled stages carried from a previous brief keep that
 // brief's decision unchanged, so reopening one stage replaces only that stage.
@@ -479,7 +490,11 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
       const fields = classification.fields[stage].map((field) => field.name);
       const decision = {};
       for (const field of fields) {
-        const value = entry.fields?.[field];
+        let value = entry.fields?.[field];
+        // An outline with one length has nothing to ask: that length is the film's, unless the user wrote their own.
+        if (!value && !entry.custom && stage === "delivery" && field === "duration" && outline?.lengths.length === 1) {
+          value = { source: "only", length: outline.lengths[0].id };
+        }
         if (!value) { if (!entry.custom) missing.push(`${stage}.${field}`); continue; }
         const out = { source: value.source };
         if (value.id) { out.id = value.id; chosenIds.push(value.id); if (recommended(stage, value.id)) out.recommended = true; }
@@ -508,10 +523,13 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
     if (stage === "evidence" && outline) {
       const picked = entry.for === outline.id && isObject(entry.sections) ? entry.sections : {};
       decision.sections = outline.sections.map((section) => {
-        const ids = picked[section.id] ?? [];
+        let ids = picked[section.id] ?? [];
+        // A part offered one piece of evidence shows it without asking.
+        const only = !ids.length && !entry.custom && section.evidence.length === 1;
+        if (only) ids = section.evidence;
         if (section.evidence.length && !ids.length && !entry.custom) missing.push(`evidence for "${section.heading}"`);
         chosenIds.push(...ids);
-        return { id: section.id, heading: section.heading,
+        return { id: section.id, heading: section.heading, ...(only ? { only: true } : {}),
           choices: ids.map((id) => (recommended(stage, id) ? { id, recommended: true } : { id })) };
       });
       if (entry.custom) decision.custom = entry.custom;
@@ -523,14 +541,17 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
       if (!outline && !entry.custom) { missing.push("outline"); continue; }
       if (outline) decision.outline = outline;
       // An opening is needed when an offered opening suits the chosen outline, unless the user wrote their own.
-      const fitting = options(stage).some((option) => !outline || (itemsById.get(option.id)?.shapes ?? []).includes(outline.shape));
-      if (fitting && !entry.choices?.length && !entry.custom) { missing.push("outline opening"); continue; }
+      // When exactly one suits it, that opening is the film's without asking.
+      const fitting = options(stage).filter((option) => !outline || (itemsById.get(option.id)?.shapes ?? []).includes(outline.shape));
+      if (fitting.length === 1 && !entry.choices?.length && !entry.custom) {
+        decision.choices = [{ id: fitting[0].id, only: true, ...(fitting[0].recommended ? { recommended: true } : {}) }];
+      } else if (fitting.length && !entry.choices?.length && !entry.custom) { missing.push("outline opening"); continue; }
     }
     if (entry.choices?.length) decision.choices = entry.choices.map((id) => (recommended(stage, id) ? { id, recommended: true } : { id }));
     if (entry.custom) decision.custom = entry.custom;
     if (!decision.outline && !decision.choices && !decision.custom) { missing.push(stage); continue; }
     decisions[stage] = decision;
-    chosenIds.push(...(entry.choices ?? []));
+    chosenIds.push(...(decision.choices ?? []).map((choice) => choice.id));
     summary.push({ stage, text: describeDecision(decision, nameOf, stage), source: SOURCE_WORDS[decision.source] ?? decision.source });
   }
   if (missing.length) throw new Error(`Still undecided: ${missing.join(", ")}. Choose an option or write your own.`);
@@ -576,17 +597,17 @@ function describeDecision(decision, nameOf, stage) {
   if (FIELD_STAGES.includes(stage) && !decision.source) {
     const parts = Object.entries(decision).filter(([key, value]) => key !== "custom" && isObject(value))
       .map(([key, value]) => `${fieldLabel(stage, key)}: ${value.value ?? nameOf(value.id)}`);
-    return [decision.custom, parts.join("; ")].filter(Boolean).join(". ");
+    return [decision.custom, parts.join(". ")].filter(Boolean).join(". ");
   }
   if (Array.isArray(decision.sections)) {
     const parts = decision.sections.map((section) =>
       `${section.heading}: ${section.choices?.length ? section.choices.map((choice) => nameOf(choice.id)).join(", ") : "narration only"}`);
-    return [parts.join("; "), decision.custom].filter(Boolean).join(". ");
+    return [parts.join(". "), decision.custom].filter(Boolean).join(". ");
   }
   const names = (decision.choices ?? []).map((choice) => nameOf(choice.id));
   const order = isObject(decision.outline)
     ? `${decision.outline.title}: ${decision.outline.sections.map((section) => section.heading).join(", then ")}` : null;
-  const opening = names.length ? `${order ? "Opening: " : ""}${names.join("; ")}` : null;
+  const opening = names.length ? `${order ? "Opening: " : ""}${names.join(", ")}` : null;
   return [order, opening, decision.custom].filter(Boolean).join(". ") || decision.value || "";
 }
 
@@ -597,7 +618,7 @@ function sourceLine(decision, stage) {
     if (!isObject(value)) continue;
     bySource.set(value.source, [...(bySource.get(value.source) ?? []), fieldLabel(stage, key)]);
   }
-  return [...bySource].map(([source, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[source] ?? source).toLowerCase()}`).join("; ");
+  return [...bySource].map(([source, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[source] ?? source).toLowerCase()}`).join(". ");
 }
 
 function run(command, args) {

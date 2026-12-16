@@ -92,8 +92,15 @@ Write `<film>.launch.json` in the film's workspace:
   `source` is `remembered` or `request`; a launch that settles a stage from
   something found in the subject is refused.
 - A choice stage takes every genuinely different option the agent suggests,
-  each from that stage, with no cap; one may be `recommended`, and every
-  option starts unselected. Each `reason` says what the option would do for
+  each from that stage, with no cap and at least two when the stage is open.
+  A decision with one option is settled and stated. A launch that leaves a
+  choice stage open with one option is refused. One option may be
+  `recommended`, and every option starts unselected. The user can choose
+  several, and the page says what that does: in visual, everything chosen
+  goes into one look (a design system or brand kit sets the colors and type,
+  and templates, creative skills and components add to it); in motion,
+  everything chosen goes into the film together; in evidence, each piece
+  chosen for a part appears in that part. Each `reason` says what the option would do for
   this film. The page shows the item's general description beside it. A
   shortlisted option has a preview (a clip, still or demo the library
   carries). Items with no preview stay reachable in the library browser, and a
@@ -123,7 +130,7 @@ Write `<film>.launch.json` in the film's workspace:
   shows each outline as its title, its numbered sections and its reason.
 - The outline stage replaces the old story stage. A launch that still names
   `story` is refused, and a remembered `story` preference is read as
-  `outline`. `outlines` are the orders the film could take, at least one when
+  `outline`. `outlines` are the orders the film could take, at least two when
   the stage is open. Each has a short lowercase `id`, a `title`, its `shape`
   and at least two `sections` in the order the viewer meets them. Each
   section has an `id`, a `heading` and what it `says`. Every section after
@@ -133,8 +140,10 @@ Write `<film>.launch.json` in the film's workspace:
 - The outline stage's `options` are openings, the way the first section is
   presented. Each must fit the shape of an outline on offer (its `shapes`
   in the library). When the user picks an outline, the page keeps the
-  openings that fit its shape. An opening is required only when an offered one fits
-  the chosen outline; otherwise the outline alone completes the stage.
+  openings that fit its shape, and the user chooses one of them. When several
+  fit, an opening is required. When exactly one fits, the page shows it as the
+  film's opening and the brief carries it with `only: true`. When none fits,
+  the outline alone completes the stage.
 - Lengths belong to each outline, never to delivery: a launch with
   `delivery.lengths` is refused. Each length lists its parts, each naming its
   `section`, and must cover every section. A shorter film covers every section
@@ -146,9 +155,11 @@ Write `<film>.launch.json` in the film's workspace:
   "31 s, narration timed at Ada's measured pace". A launch with narration
   drafted as words and no measured pace is refused: give the part's measured
   `seconds` instead. A length option with no parts is refused. The user can
-  also write their own length.
+  also write their own length. An outline with one length shows it as the
+  film's length, and the brief records its source as `only`.
 - Evidence is chosen per section of the chosen outline, from that section's
-  `evidence`. A section with no evidence is narration only. Choosing another
+  `evidence`. A section with no evidence is narration only. A section offering one piece
+  of evidence shows it, and the brief carries that section with `only: true`. Choosing another
   outline clears the evidence and length picked for the previous one.
 - A settled outline stage may carry its `outline` (or `decision.outline`), so
   evidence and lengths still follow its sections.
@@ -209,10 +220,11 @@ same launch file resumes where the user left off, with its comments.
 audience, shape, where the viewer starts, the whole idea, objectives,
 constraints, evidence, preferences with their sources, one decision per stage,
 the references of chosen items and a readable `summary`. Each decision's
-`source` is `user`, `remembered` or `request`; `recommended: true` marks an
+`source` is `user`, `remembered`, `request` or `only` (the one option
+offered); `recommended: true` marks an
 option the agent suggested, which stays the user's choice when picked.
 `custom` is the user's own words. The outline decision carries the chosen
-`outline` with its sections and links, and the opening in `choices`. The
+`outline` with its sections and links, and the one opening in `choices`. The
 evidence decision lists `sections`, each with its heading and the evidence
 chosen for it. Delivery's duration carries the chosen length's parts with
 their sections, its total and, when narration is timed from words, the voice
