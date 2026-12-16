@@ -122,7 +122,8 @@ Write `<film>.launch.json` in the film's workspace:
 - The outline stage's `options` are openings, the way the first section is
   presented. Each must fit the shape of an outline on offer (its `shapes`
   in the library). When the user picks an outline, openings that do not fit
-  its shape are dropped.
+  its shape are dropped. An opening is required only when an offered one fits
+  the chosen outline; otherwise the outline alone completes the stage.
 - Lengths belong to each outline, never to delivery: a launch with
   `delivery.lengths` is refused. Each length lists its parts, each naming its
   `section`, and must cover every section. A shorter film goes less deep in

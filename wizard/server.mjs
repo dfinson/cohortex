@@ -526,8 +526,9 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
     if (stage === "outline") {
       if (!outline && !entry.custom) { missing.push("outline"); continue; }
       if (outline) decision.outline = outline;
-      // An opening is needed when openings were offered, unless the user wrote their own.
-      if (options(stage).length && !entry.choices?.length && !entry.custom) { missing.push("outline opening"); continue; }
+      // An opening is needed when an offered opening suits the chosen outline, unless the user wrote their own.
+      const fitting = options(stage).some((option) => !outline || (itemsById.get(option.id)?.shapes ?? []).includes(outline.shape));
+      if (fitting && !entry.choices?.length && !entry.custom) { missing.push("outline opening"); continue; }
     }
     if (entry.choices?.length) decision.choices = entry.choices.map((id) => (recommended(stage, id) ? { id, recommended: true } : { id }));
     if (entry.custom) decision.custom = entry.custom;
