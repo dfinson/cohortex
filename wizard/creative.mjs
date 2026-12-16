@@ -17,6 +17,7 @@ export const SOURCES = ["user", "remembered", "request"];
 export const SHAPES = ["process", "system", "concept", "argument", "comparison", "finding", "incident", "proposal", "defect"];
 const FIELD_STAGES = ["audio", "delivery"];
 const ELEVEN_MUSIC = "cohortex:option/music-eleven";
+const SUNO = "cohortex:option/music-suno";
 const MAX_BODY = 256 * 1024;
 const MAX_TEXT = 2000;
 const FILM = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -262,7 +263,7 @@ function validateOutline(raw) {
 function validateFieldReasons(raw, stage, itemsById) {
   const out = {};
   for (const [id, reason] of Object.entries(isObject(raw) ? raw : {})) {
-    if (stage === "audio" && id.startsWith("cohortex:option/rhythm-")) continue;
+    if (stage === "audio" && (id.startsWith("cohortex:option/rhythm-") || id === "cohortex:option/music-custom")) continue;
     const item = itemsById.get(id);
     if (!item?.field || !item.stages?.includes(stage)) throw new Error(`${JSON.stringify(id)} is not a ${stage} choice, so it cannot carry a reason.`);
     const value = text(reason, 300);
@@ -393,7 +394,13 @@ export function validateState(state, launch, itemsById, rules) {
     }
     if (FIELD_STAGES.includes(stage)) {
       stageOut.fields = {};
+      if (stage === "audio" && text(input.musicNote)) stageOut.musicNote = text(input.musicNote);
       for (const [field, value] of Object.entries(isObject(input.fields) ? input.fields : {})) {
+        // Keep an older style note for the director, but reopen the missing source.
+        if (stage === "audio" && field === "music" && value?.id === "cohortex:option/music-custom") {
+          if (text(value.value)) stageOut.musicNote = text(value.value);
+          continue;
+        }
         // Earlier launches asked the user to time edits. Retire that field without
         // accepting a contradictory saved brief or discarding the other answers.
         if (stage === "audio" && field === "rhythm") {
@@ -415,9 +422,13 @@ export function validateState(state, launch, itemsById, rules) {
           if (!custom) throw new Error(`Text for ${stage}.${field} is too long.`);
           entry.value = custom;
         }
-        if (entry.id === ELEVEN_MUSIC) {
-          if (entry.value?.length > 500) throw new Error("Keep the music direction to 500 characters.");
-        } else if (isObject(value.measured)) entry.measured = measuredOnly(value.measured);
+        if (entry.id !== ELEVEN_MUSIC && isObject(value.measured)) entry.measured = measuredOnly(value.measured);
+        if (entry.id === ELEVEN_MUSIC || (entry.id === SUNO && !entry.measured)) {
+          const direction = value.direction ?? (entry.id === ELEVEN_MUSIC ? entry.value : null);
+          if (direction != null && (typeof direction !== "string" || direction.length > 500)) throw new Error("Keep the music prompt to 500 characters.");
+          if (direction?.trim()) entry.direction = direction.trim();
+          delete entry.value;
+        }
         if (value.length !== undefined && value.length !== null) {
           if (stage !== "delivery" || field !== "duration" || !allLengths.some((option) => option.id === value.length)) {
             throw new Error(`${JSON.stringify(value.length)} is not a length option for this film.`);
@@ -479,7 +490,19 @@ function measuredOnly({ path, seconds, lufs, truePeak }) {
   return { path, seconds, lufs, truePeak };
 }
 
-const SOURCE_WORDS = { user: "You chose", remembered: "Remembered from your preferences", request: "From your request", only: "The only one offered" };
+const SOURCE_WORDS = { user: "You chose", remembered: "Remembered from your preferences", request: "From your request", only: "The only one offered", production: "Production" };
+
+function musicDirection(launch, state, itemsById) {
+  if (launch.context.musicDirection) return launch.context.musicDirection;
+  const visual = [...(state.stages.visual.choices ?? []), ...(state.stages.motion.choices ?? [])];
+  const tags = visual.flatMap((id) => itemsById.get(id)?.tags ?? []);
+  const instruments = tags.includes("interface animation") || tags.includes("product demo")
+    ? "Soft synth pulses and muted percussion"
+    : "Warm piano, soft strings and light percussion";
+  const energy = tags.includes("product demo") || launch.context.shape === "argument"
+    ? "Build energy toward the reveal." : "Keep a steady, unhurried pace.";
+  return `${instruments}. ${energy} Leave space for the narrator.`;
+}
 
 // Turns the completed state into the versioned brief. Settled stages carried from a previous brief keep that
 // brief's decision unchanged, so reopening one stage replaces only that stage.
@@ -516,10 +539,11 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
         }
         if (!value) { if (!entry.custom) missing.push(`${stage}.${field}`); continue; }
         const out = { source: value.source };
-        if (value.id === ELEVEN_MUSIC) {
-          if (!value.value) { missing.push("music direction"); continue; }
-          out.direction = value.value;
+        if (value.id === ELEVEN_MUSIC || (value.id === SUNO && !value.measured)) {
+          out.direction = value.direction ?? musicDirection(launch, state, itemsById);
+          if (entry.musicNote) out.note = entry.musicNote;
         }
+        if (value.id === "cohortex:option/music-supplied" && !value.measured) { missing.push("music file"); continue; }
         if (value.id) { out.id = value.id; chosenIds.push(value.id); if (recommended(stage, value.id)) out.recommended = true; }
         const label = value.id ? nameOf(value.id) : null;
         if (value.value || label) out.value = value.value && label ? `${label}: ${value.value}` : value.value ?? label;
@@ -618,7 +642,7 @@ function fieldLabel(stage, key) {
 function describeDecision(decision, nameOf, stage) {
   if (!decision) return "";
   if (FIELD_STAGES.includes(stage) && !decision.source) {
-    const parts = Object.entries(decision).filter(([key, value]) => key !== "custom" && key !== "rhythm" && isObject(value))
+    const parts = Object.entries(decision).filter(([key, value]) => key !== "custom" && key !== "rhythm" && isObject(value) && value.source !== "production")
       .map(([key, value]) => `${fieldLabel(stage, key)}: ${value.value ?? nameOf(value.id)}`);
     return [decision.custom, parts.join(". ")].filter(Boolean).join(". ");
   }
@@ -638,7 +662,7 @@ function sourceLine(decision, stage) {
   if (!FIELD_STAGES.includes(stage) || decision.source) return SOURCE_WORDS[decision.source] ?? decision.source;
   const bySource = new Map();
   for (const [key, value] of Object.entries(decision)) {
-    if (key === "rhythm" || !isObject(value)) continue;
+    if (key === "rhythm" || !isObject(value) || value.source === "production") continue;
     bySource.set(value.source, [...(bySource.get(value.source) ?? []), fieldLabel(stage, key)]);
   }
   return [...bySource].map(([source, keys]) => `${keys.join(", ")}: ${(SOURCE_WORDS[source] ?? source).toLowerCase()}`).join(". ");
@@ -875,7 +899,6 @@ export function creativeHandler(session, { store } = {}) {
   const itemView = (item) => item && ({
     id: item.id, kind: item.kind, source: item.source, name: item.name, description: item.description, category: item.category,
     tags: item.tags, stages: item.stages, shapes: item.shapes, field: item.field, needsText: item.needsText, needsTrack: item.needsTrack,
-    trackOptional: item.trackOptional,
     license: item.license, use: item.use, version: item.version, example: item.example, format: item.format, conflicts: item.conflicts,
   });
   let finished = false;
@@ -924,7 +947,7 @@ export function creativeHandler(session, { store } = {}) {
         }
         const fieldOptions = {};
         for (const stage of FIELD_STAGES) {
-          fieldOptions[stage] = classification.fields[stage].map((field) => ({ ...field,
+          fieldOptions[stage] = classification.fields[stage].filter((field) => !field.production).map((field) => ({ ...field,
             options: items.filter((item) => item.field === field.name && item.stages.includes(stage)).map(itemView) }));
         }
         return send(res, 200, {
@@ -933,7 +956,8 @@ export function creativeHandler(session, { store } = {}) {
             decision: launch.stages[stage].decision ?? null, outlines: launch.stages[stage].outlines ?? null,
             outline: launch.stages[stage].outline ?? null,
             fieldReasons: launch.stages[stage].fieldReasons ?? {}, options: options[stage] }])),
-          fields: fieldOptions, conflicts: rules.map(({ name, reason }) => ({ name, reason })), state: session.state,
+          fields: fieldOptions, musicDirection: musicDirection(launch, session.state, itemsById),
+          conflicts: rules.map(({ name, reason }) => ({ name, reason })), state: session.state,
           revision: (previous?.revision ?? 0) + 1, assets, write, completed: completed(),
           library: { commit: info.commit, catalogVersion: info.manifest.catalogVersion },
         });
@@ -962,7 +986,7 @@ export function creativeHandler(session, { store } = {}) {
         if (completed()) return send(res, 409, { error: "The brief is already complete." });
         const request = await body(req);
         const prompt = text(request?.direction, 500);
-        if (!prompt) throw new Error("Describe the music in 1 to 500 characters.");
+        if (!prompt) throw new Error("A music prompt must be 1 to 500 characters.");
         const result = await elevenMusic(tracksDir, { model_id: MUSIC_MODEL, prompt, music_length_ms: SAMPLE_MS,
           force_instrumental: true }, request.approval, session.measure);
         if (result.track) playable.add(result.track.path);
@@ -1029,7 +1053,15 @@ export function creativeHandler(session, { store } = {}) {
           session.state.launch = launchHash;
           writeAtomic(statePath, session.state);
         }
-        const { brief } = compileBrief(launch, session.state, itemsById, { previous, library: info });
+        // Production decisions never become user answers or require a wizard step.
+        const finalState = structuredClone(session.state);
+        const audio = finalState.stages.audio;
+        if (!audio.settled && !audio.custom) {
+          for (const field of classification.fields.audio) {
+            if (field.production) audio.fields[field.name] ??= { source: "production", value: field.production };
+          }
+        }
+        const { brief } = compileBrief(launch, finalState, itemsById, { previous, library: info });
         writeAtomic(briefPath, brief);
         finished = true;
         if (closedPath) writeAtomic(closedPath, { time: new Date().toISOString(), quote: "Brief completed in the creative wizard", brief: briefPath, revision: brief.revision });

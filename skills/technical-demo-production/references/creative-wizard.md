@@ -112,7 +112,7 @@ Write `<film>.launch.json` in the film's workspace:
   renders, voice samples or model calls. Hover or focus previews an option.
   Clicking it changes the pick. Items with no preview stay reachable in the library browser, and a
   launch that shortlists one is refused.
-- Audio (voice, narration, music, sound, mix) and delivery (duration,
+- Audio (voice, narration style, music) and delivery (duration,
   format, viewing) are fields the page always shows. `fieldReasons` maps an
   option of that stage to what choosing it would mean for this film (at most
   300 characters); the page shows it in place of the option's general
@@ -176,22 +176,23 @@ Write `<film>.launch.json` in the film's workspace:
 - A settled outline stage may carry its `outline` (or `decision.outline`), so
   evidence and lengths still follow its sections.
 - Formats are HyperFrames' preset frames: 16:9, 9:16 and 1:1.
-- The editor times picture changes to the explanation and visible action.
-  Do not offer a rhythm choice in the wizard or in chat.
-- Music offers no music, Eleven Music, Suno, a track the user supplies and
-  Describe the music. Treat a description as a note for the editor, not
-  permission to send it to a provider or spend credits.
-  For Eleven Music, draft `context.musicDirection` from the
+- The editor times picture changes to the explanation and visible action,
+  chooses effects and balances the audio. Do not ask the user to make those
+  production decisions in the wizard or in chat. Respect explicit requests.
+- Music offers no music, Eleven Music, Suno and a track the user supplies.
+  Write `context.musicDirection` for the user from the
   intended feeling, visual style and pacing, in up to 500 characters of
   musical language. Leave out private context, names, lyrics and source
-  material. The owner can edit the description and generate a 12-second
-  instrumental sample at the displayed estimate. The sample previews a style,
+  material. Selecting either provider is enough. Edit prompt opens the draft
+  for that provider. Use the resulting `direction` in the brief, including
+  any edits. The owner can generate a 12-second Eleven Music instrumental
+  sample at the displayed estimate. The sample previews a style,
   not the final recording. Choosing Eleven Music saves the direction without
   authorizing a purchase. The server uses `ELEVENLABS_API_KEY` from its own
   environment. Never put a key in the launch, browser or brief.
-  Choosing Suno decides the source
-  only: its prompt is written later, from the timed cut (see below). A user who
-  already has a Suno track can add it there, as an option. `tracks` are the absolute paths of audio files the user already gave;
+  For Suno, add timing to the draft once the cut exists (see below). A user
+  who already has a Suno track can supply it as a file.
+  `tracks` are the absolute paths of audio files the user already gave;
   each is measured and playable on the page, and choosing one makes it the
   film's music. The user adds another track by choosing the file, which the
   page uploads into `<film>.tracks/` beside the launch file, or by entering
@@ -259,8 +260,8 @@ same launch file resumes where the user left off, with its comments.
 audience, shape, where the viewer starts, the whole idea, objectives,
 constraints, evidence, preferences with their sources, one decision per stage,
 the references of chosen items and a readable `summary`. Each decision's
-`source` is `user`, `remembered`, `request` or `only` (the one option
-offered); `recommended: true` marks an
+`source` is `user`, `remembered`, `request`, `production` (editor-owned
+sound and mix) or `only` (the one option offered). `recommended: true` marks an
 option the agent suggested, which stays the user's choice when picked.
 `custom` is the user's own words. The outline decision carries the chosen
 `outline` with its sections and links, and the one opening in `choices`. The
@@ -280,13 +281,13 @@ later revisions keep them unless that stage is reopened.
 A supplied music track arrives with `measured` length, integrated loudness and
 true peak. Use its length when planning runtime.
 
-A Suno choice without a track is settled as the source, not the music. Write
-its prompt once the storyboard and timed cut exist, because the track has to
+A Suno choice without a track is settled as the source, not the music. Keep
+the brief's `direction` and add timing once the storyboard and timed cut exist, because the track has to
 fit them: the total length, where each section and beat change falls, the
 pacing, the motion and look, and where the narration speaks and the music
 sits under it. Give the user the prompt in the conversation. They hand the
 generated track back through the wizard (relaunch with `previous` and only
-the audio stage open, where they choose the file or enter its path), by a full
+the audio stage open, using A track you supply), by a full
 path or in chat. Measure its length, loudness and true peak, then fit the cut
 to it.
 

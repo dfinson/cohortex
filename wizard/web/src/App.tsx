@@ -28,8 +28,6 @@ const FIELD_QUESTION: Record<string, string> = {
   voice: "Who should tell the story?",
   narration: "How should the narration feel?",
   music: "What should play under the voice?",
-  sound: "How should actions sound?",
-  mix: "What should stand out in the mix?",
   duration: "How long should the film run?",
   format: "Which frame fits the screen?",
   viewing: "Will viewers have the sound on?",
@@ -51,6 +49,7 @@ const SOURCE_WORDS: Record<string, string> = {
 
 const SUPPLIED_TRACK = "cohortex:option/music-supplied";
 const ELEVEN_MUSIC = "cohortex:option/music-eleven";
+const SUNO = "cohortex:option/music-suno";
 const trackSrc = (path: string) => `/_creative/api/track?path=${encodeURIComponent(path)}`;
 // An uploaded track is stored in the launch's .tracks folder with a content hash added to its name; show the name the user chose.
 const fileName = (path: string) => {
@@ -85,12 +84,12 @@ type Example =
   | { type: "script"; text: string };
 type Item = {
   id: string; kind: string; source?: string; name: string; description?: string; category?: string; tags?: string[]; stages?: string[];
-  field?: string; needsText?: boolean; needsTrack?: boolean; trackOptional?: boolean; license?: string; use?: string; version?: string; example?: Example | null;
+  field?: string; needsText?: boolean; needsTrack?: boolean; license?: string; use?: string; version?: string; example?: Example | null;
   format?: string; conflicts?: { rule: string; side: number }[]; shapes?: string[];
 };
 type Option = { id: string; reason?: string; recommended?: boolean; item: Item | null };
 type Measured = { path?: string; seconds?: number; lufs?: number; truePeak?: number };
-type FieldValue = { source: string; id?: string; value?: string; measured?: Measured; length?: string };
+type FieldValue = { source: string; id?: string; value?: string; direction?: string; measured?: Measured; length?: string };
 type LengthPart = { label: string; seconds: number | null; words: number | null; section?: string };
 type LengthOption = { id: string; covers: string; reason?: string; recommended?: boolean; parts: LengthPart[] };
 type Section = { id: string; heading: string; says: string; link?: string; evidence: string[] };
@@ -104,7 +103,8 @@ type WizardState = { version: 1; launch: string; step: number; stages: Record<St
 type Preference = { stage: string; field?: string; value?: string; source: string; from?: string };
 type Session = {
   film: string;
-  context: { title?: string; intent?: string; audience?: string; shape?: string; startsFrom?: string; whole?: string; musicDirection?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
+  musicDirection: string;
+  context: { title?: string; intent?: string; audience?: string; shape?: string; startsFrom?: string; whole?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
   stages: Record<Stage, {
     status: string; value: string | null; source: string | null; options: Option[];
     decision: Record<string, { name?: string } & Record<string, unknown>> | null;
@@ -440,7 +440,7 @@ function questionsFor(stage: Stage, s: StageState, session: Session, outline: Ou
       const item = field.options.find((o) => o.id === current?.id);
       const automatic = (!current && field.name === "duration" && outline?.lengths.length === 1)
         || Boolean(current?.value && !current.id && ["remembered", "request"].includes(current.source));
-      const details = item?.needsText || item?.id === ELEVEN_MUSIC ? current?.value?.trim() : item?.needsTrack && !item.trackOptional ? current?.measured?.path : true;
+      const details = item?.needsText ? current?.value?.trim() : item?.needsTrack ? current?.measured?.path : true;
       return { id: field.name, label: field.label, title: FIELD_QUESTION[field.name] ?? field.label,
         automatic, answered: Boolean(automatic || (filled(current) && details)) };
     });
@@ -642,9 +642,9 @@ export function App({ step: stepName }: { step: Step }) {
         setSession(s);
         setState(s.state);
         latest.current = s.state;
-        if (stepName === "audio" && location.hash === "#rhythm") {
-          setPart("sound");
-          history.replaceState(history.state, "", "#sound");
+        if (stepName === "audio" && ["#rhythm", "#sound", "#mix"].includes(location.hash)) {
+          setPart("music");
+          history.replaceState(history.state, "", "#music");
         } else if (stepName !== "summary" && !location.hash) {
           const questions = questionsFor(stepName, s.state.stages[stepName], s, outlineOf(s, s.state));
           const first = editing || !s.write || stepName === "outline" ? questions[0]
@@ -1055,7 +1055,7 @@ function StageView(props: StageProps) {
         : stage === "evidence" ? <EvidenceStage {...props} />
         : FIELD_STAGES.includes(stage) ? <FieldStage {...props} />
         : <ChoiceStage {...props} />}
-      {stage !== "motion" && stage !== "visual" && (stage !== "outline" || !launch.outlines?.length || question.id === "opening") ? (
+      {stage !== "motion" && stage !== "visual" && (stage !== "audio" || value.custom) && (stage !== "outline" || !launch.outlines?.length || question.id === "opening") ? (
         <fieldset className="contents" disabled={!session.write || session.completed}>
           <CustomDirection stage={stage} value={value} onChange={onChange}
             required={(stage === "outline" || stage === "evidence") && question.id === stage} />
@@ -1605,18 +1605,6 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   );
 }
 
-function musicDirection(session: Session, state: WizardState, known: Record<string, Item>) {
-  if (session.context.musicDirection) return session.context.musicDirection;
-  const visual = [...(state.stages.visual.choices ?? []), ...(state.stages.motion.choices ?? [])];
-  const tags = visual.flatMap((id) => known[id]?.tags ?? []);
-  const instruments = tags.includes("interface animation") || tags.includes("product demo")
-    ? "Soft synth pulses and muted percussion"
-    : "Warm piano, soft strings and light percussion";
-  const energy = state.stages.audio.fields?.narration?.id === "cohortex:option/narration-energetic"
-    ? "Build energy toward the reveal." : "Keep a steady, unhurried pace.";
-  return `${instruments}. ${energy} Leave space for the narrator.`;
-}
-
 type MusicEstimate = { seconds: number; estimatedUsd: number; configured: boolean; quote: string; track?: Measured };
 
 function MusicSample({ direction }: { direction: string }) {
@@ -1653,7 +1641,7 @@ function MusicSample({ direction }: { direction: string }) {
           {busy ? <><Loader2 className="animate-spin" />Generating sample</> : `Generate ${result.seconds}s sample`}
         </Button>
         <span className="text-sm text-muted-foreground">
-          About ${result.estimatedUsd.toFixed(2)} USD. Only this description goes to ElevenLabs.
+          About ${result.estimatedUsd.toFixed(2)} USD. Only the prompt goes to ElevenLabs.
         </span>
       </> : result ? <Tip content="Set ELEVENLABS_API_KEY on this computer and restart the wizard.">
         <span tabIndex={0} className="text-sm text-muted-foreground underline decoration-dotted underline-offset-4">Connect ElevenLabs to hear a sample.</span>
@@ -1663,7 +1651,32 @@ function MusicSample({ direction }: { direction: string }) {
   );
 }
 
-function FieldStage({ stage, session, value, onChange, blockedBy, state, question, known }: StageProps) {
+function MusicPrompt({ current, session, onChange }: { current: FieldValue; session: Session; onChange: (value: FieldValue) => void }) {
+  const [editing, setEditing] = React.useState(false);
+  const direction = current.direction?.trim() || session.musicDirection;
+  const eleven = current.id === ELEVEN_MUSIC;
+  if (current.measured?.path) return <TrackPlayer path={current.measured.path} seconds={current.measured.seconds} />;
+  if (!session.write || session.completed) return null;
+  return (
+    <div className="space-y-2 px-3 pb-3" onClick={(e) => e.stopPropagation()}>
+      {editing ? <Textarea autoFocus aria-label={eleven ? "Eleven Music prompt" : "Suno prompt"} className="min-h-16"
+        rows={2} maxLength={500} value={current.direction ?? session.musicDirection}
+        placeholder={session.musicDirection} onChange={(e) => onChange({ ...current, direction: e.target.value })} /> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="ghost" aria-expanded={editing} tip={editing ? undefined : direction}
+          onClick={() => {
+            if (editing && !current.direction?.trim()) onChange({ ...current, direction: undefined });
+            setEditing(!editing);
+          }}>
+          {editing ? <><Check />Done</> : <><Pencil />Edit prompt</>}
+        </Button>
+        {eleven ? <MusicSample key={direction} direction={direction} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function FieldStage({ stage, session, value, onChange, blockedBy, state, question }: StageProps) {
   const fields = session.fields[stage as "audio" | "delivery"] ?? [];
   const setField = (name: string, entry: FieldValue | null) => {
     const next = { ...(value.fields ?? {}) };
@@ -1704,17 +1717,11 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state, questio
                 ))}
                 {field.options.filter((item) => pickedItem?.id === item.id || !blockedBy(item, stage, field.name)).map((item) => (
                   <OptionCard key={item.id} item={item} assets={session.assets} picked={pickedItem?.id === item.id}
-                    reason={item.id === SUPPLIED_TRACK && launched.length ? "Choose a different audio file." : session.stages[stage].fieldReasons?.[item.id]}
-                    onToggle={() => setField(field.name, pickedItem?.id === item.id ? null : { source: "user", id: item.id,
-                      ...(item.id === ELEVEN_MUSIC ? { value: musicDirection(session, state, known) } : {}) })}>
-                    {item.id === ELEVEN_MUSIC && current?.id === ELEVEN_MUSIC ? (
-                      <div className="space-y-2 px-3 pb-3" onClick={(e) => e.stopPropagation()}>
-                        <Textarea aria-label="Music description" className="min-h-16" rows={2} maxLength={500}
-                          value={current.value ?? ""} placeholder="Describe the sound you want"
-                          onChange={(e) => setField(field.name, { ...current, value: e.target.value })} />
-                        {session.write && !session.completed && current.value?.trim()
-                          ? <MusicSample key={current.value.trim()} direction={current.value.trim()} /> : null}
-                      </div>
+                    reason={item.id === SUPPLIED_TRACK && launched.length ? "Choose a different audio file."
+                      : item.id === SUNO ? item.description : session.stages[stage].fieldReasons?.[item.id]}
+                    onToggle={() => setField(field.name, pickedItem?.id === item.id ? null : { source: "user", id: item.id })}>
+                    {(item.id === ELEVEN_MUSIC || item.id === SUNO) && current?.id === item.id ? (
+                      <MusicPrompt current={current} session={session} onChange={(v) => setField(field.name, v)} />
                     ) : null}
                   </OptionCard>
                 ))}
@@ -1730,7 +1737,7 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state, questio
               />
             ) : null}
             {current && pickedItem?.needsTrack ? (
-              <TrackInput value={current} optional={Boolean(pickedItem.trackOptional)} onChange={(v) => setField(field.name, v)} />
+              <TrackInput value={current} onChange={(v) => setField(field.name, v)} />
             ) : null}
           </fieldset>
         );
@@ -1872,7 +1879,7 @@ const AUDIO_ACCEPT = "audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg,.opus";
 
 // A browser never reveals a chosen file's full path, so a picked file is uploaded to the wizard, which keeps it
 // beside the launch file and measures it. A typed path is measured where it is.
-function TrackInput({ value, optional, onChange }: { value: FieldValue; optional: boolean; onChange: (v: FieldValue) => void }) {
+function TrackInput({ value, onChange }: { value: FieldValue; onChange: (v: FieldValue) => void }) {
   const [path, setPath] = React.useState(value.measured?.path ? "" : value.value ?? "");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -1901,13 +1908,7 @@ function TrackInput({ value, optional, onChange }: { value: FieldValue; optional
   const m = value.measured;
   return (
     <div className="space-y-3 rounded-md border border-dashed px-3 py-3">
-      <p className="font-medium">{optional ? "Already generated it? Choose the downloaded track" : "Choose the track"}</p>
-      {optional ? (
-        <p className="text-sm text-muted-foreground">
-          You can leave this empty. The agent gives you the Suno prompt once the cut is timed, and you can hand the
-          track back here or in chat.
-        </p>
-      ) : null}
+      <p className="font-medium">Choose the track</p>
       <div className="flex flex-wrap items-center gap-2">
         <input ref={picker} type="file" accept={AUDIO_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden
           onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload(file); }} />
