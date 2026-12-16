@@ -66,7 +66,7 @@ Write `<film>.launch.json` in the film's workspace:
           "lengths": [
             { "covers": "Request through plan", "reason": "...", "recommended": true,
               "parts": [{ "label": "Typing the request", "section": "request", "seconds": "<measured>" },
-                        { "label": "Plan, narration", "section": "plan", "words": "<drafted count>" }] }
+                        { "label": "The plan", "section": "plan", "words": "<drafted count>" }] }
           ] }
       ]
     },
@@ -148,11 +148,13 @@ Write `<film>.launch.json` in the film's workspace:
   `delivery.lengths` is refused. Each length lists its parts, each naming its
   `section`, and must cover every section. A shorter film covers every section
   at less depth, and a length that drops a section is refused. A part is a recording with its measured `seconds` or narration
-  with the `words` of its drafted lines. Narration is timed at the chosen
+  with the `words` of its drafted lines. A part's `label` names what it shows, such as "The plan". The card
+  shows the timing method once for the whole length, so the label carries only the part's name. Narration is timed at the chosen
   voice's measured pace from `context.paces`, a number recorded after an
   earlier film in that voice. When the chosen voice has no recorded pace, the
   first measured voice's pace is used and the label names it, for example
-  "31 s, narration timed at Ada's measured pace". A launch with narration
+  "31 s, narration timed at Ada's measured pace". The label uses the voice's
+  spoken name, the part before any parenthetical description. A launch with narration
   drafted as words and no measured pace is refused: give the part's measured
   `seconds` instead. A length option with no parts is refused. The user can
   also write their own length. An outline with one length shows it as the
@@ -177,6 +179,8 @@ Write `<film>.launch.json` in the film's workspace:
   every decision is closed, and until then it names what is still open.
 - `previous` names the earlier brief when reopening one stage; mark every
   other stage `settled` and the brief keeps their earlier decisions unchanged.
+  The reopened stage carries its options again, at least two, like any open
+  stage.
 
 The wizard is built on the shared spec-site template that the installer
 places at `~/.cohortex/spec-site`, the same foundation as specifications and
@@ -200,6 +204,11 @@ background. It prints one JSON line per event and never opens a browser:
   then exit 0. The summary comes from the written brief.
 - `{"event":"closed"}` when stopped, or `{"event":"error","error":"..."}`
   with exit 2 for a bad launch or a review server that did not start.
+
+A tray along the bottom of every page counts the decisions left and links to
+the stages that hold them. It also holds Comments, Back and Next, and Review
+and send, which jumps to the Summary page. The breadcrumb across the top
+marks each stage as current, done, settled or open.
 
 The Summary page ends with Complete and send to Technical Demo. It writes the
 brief and records the completion, and the run ends.

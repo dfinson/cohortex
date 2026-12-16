@@ -313,7 +313,12 @@ export function lengthOf(option, pace = null) {
     return { label: part.label, seconds, ...(part.words ? { words: part.words } : {}), ...(part.section ? { section: part.section } : {}) };
   });
   return { covers: option.covers, parts, total, ...(words ? { pace: { voice: pace.voice, wordsPerSecond: pace.wordsPerSecond } } : {}),
-    label: words ? `${total} s, narration timed at ${pace.voice}'s measured pace` : `${total} s` };
+    label: words ? `${total} s, narration timed at ${spokenName(pace.voice)}'s measured pace` : `${total} s` };
+}
+
+// A voice's name without the provider and model details recorded after it in parentheses.
+function spokenName(voice) {
+  return voice.replace(/\s*\(.*\)\s*$/, "") || voice;
 }
 
 // The measured pace for the chosen voice. When that voice has none recorded, the first measured voice's pace is

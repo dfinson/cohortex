@@ -70,3 +70,35 @@
 .page-tools .share-ui.share-slot {
   margin-inline-start: 0;
 }
+
+/* The decision tray stays at the window's foot. It carries the comments button, so the floating one hides. */
+.wizard-tray {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--background) / 0.92);
+  backdrop-filter: blur(8px);
+  transition: right 0.2s ease, bottom 0.2s ease;
+}
+body:has(.wizard-tray) .annot-toggle {
+  display: none;
+}
+/* The comments panel takes a column on the right, so the tray ends where it begins. */
+@media (min-width: 50.01rem) {
+  :root.annot-open .wizard-tray {
+    right: var(--annot-panel-w);
+  }
+}
+/* On a phone the panel is a bottom sheet, so the tray sits on top of it. */
+@media (max-width: 50rem) {
+  :root.annot-open .wizard-tray {
+    bottom: 55vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wizard-tray {
+    transition: none;
+  }
+}

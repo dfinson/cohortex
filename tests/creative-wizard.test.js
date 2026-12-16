@@ -94,7 +94,9 @@ const launchFor = (overrides = {}) => ({
   contract: "cohortex.creative-wizard.launch/1", film: "dry-run", context: contextFor(),
   stages: { outline: { outlines: outlinesFor(), options: [{ id: QUESTION_FIRST, reason: "What will it touch?", recommended: true },
     { id: RESULT_FIRST, reason: "The plan is the result" }] },
-  evidence: { options: [{ id: TERMINAL, reason: "The real dry run" }, { id: CODE, reason: "Where the plan is built" }] } },
+  evidence: { options: [{ id: TERMINAL, reason: "The real dry run" }, { id: CODE, reason: "Where the plan is built" }] },
+  visual: { options: [{ id: "openmotion:brandkit/acme", reason: "Bold and dark" }, { id: "openmotion:design-system/mono", reason: "One plain typeface" }] },
+  motion: { options: [{ id: "openmotion:template/alpha", reason: "Eases out" }, { id: "openmotion:template/beta", reason: "A tall frame" }] } },
   ...overrides,
 });
 
@@ -311,8 +313,8 @@ test("the brief keeps each decision's source, the chosen outline and its evidenc
 
   // Reopen only Motion: every other stage is settled from the previous brief and comes back unchanged.
   const kept = ["outline", "visual", "evidence", "audio", "delivery"];
-  const reopen = launchFor({ previous: "dry-run.brief.json", context: launch.context, stages: Object.fromEntries(kept
-    .map((stage) => [stage, { status: "settled", source: brief.decisions[stage].source, decision: brief.decisions[stage] }])) });
+  const reopen = launchFor({ previous: "dry-run.brief.json", context: launch.context, stages: { ...Object.fromEntries(kept
+    .map((stage) => [stage, { status: "settled", source: brief.decisions[stage].source, decision: brief.decisions[stage] }])), motion: launchFor().stages.motion } });
   const reopened = validateLaunch(reopen, items);
   const next = validateState({ launch: "hash2", stages: { ...Object.fromEntries(kept.map((stage) => [stage, { settled: true }])),
     motion: { source: "user", choices: ["openmotion:template/alpha"] } } }, reopened, items, rules);
@@ -327,7 +329,7 @@ test("the brief keeps each decision's source, the chosen outline and its evidenc
   const fromStory = launchFor({ previous: "dry-run.brief.json", context: launch.context,
     stages: { ...Object.fromEntries(kept.filter((stage) => stage !== "outline")
       .map((stage) => [stage, { status: "settled", source: brief.decisions[stage].source, decision: brief.decisions[stage] }])),
-    outline: { status: "settled", source: "user", value: "As in the previous brief" } } });
+    outline: { status: "settled", source: "user", value: "As in the previous brief" }, motion: launchFor().stages.motion } });
   const fromStoryLaunch = validateLaunch(fromStory, items);
   const third = compileBrief(fromStoryLaunch, validateState({ launch: "hash3", stages: { ...Object.fromEntries(kept.map((stage) => [stage, { settled: true }])),
     motion: { source: "user", choices: ["openmotion:template/alpha"] } } }, fromStoryLaunch, items, rules), items, { previous: legacy, library }).brief;

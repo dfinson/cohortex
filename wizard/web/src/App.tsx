@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Loader2, Pencil, Search, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, Circle, CircleAlert, CircleDot, Loader2, MessageSquare, Pencil, Search, Send, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,7 @@ const QUESTION: Record<Stage, string> = {
   visual: "How should the film look?",
   motion: "How should it move?",
   audio: "How should it sound?",
-  delivery: "How will people watch it?",
+  delivery: "How will viewers watch it?",
 };
 const LIBRARY_NOUN: Record<Stage, string> = { outline: "opening", evidence: "evidence", visual: "visual", motion: "motion", audio: "audio", delivery: "delivery" };
 // What choosing more than one option does on each stage that allows it.
@@ -47,7 +47,7 @@ const fileName = (path: string) => {
   return parts.pop()?.endsWith(".tracks") ? name.replace(/-[0-9a-f]{12}(\.[^.]+)$/, "$1") : name;
 };
 
-// What each kind of library entry is, for people who have not met OpenMotion's or HyperFrames' terms before.
+// What each kind of library entry is, for users who have not met OpenMotion's or HyperFrames' terms before.
 const KIND_TIPS: Record<string, string> = {
   template: "A complete OpenMotion video design, with its own scenes, look and motion. The preview is its real demo. The agent rebuilds this film in that style.",
   skill: "A written OpenMotion method or recipe for one effect or look. The preview shows what following it produces, and the agent follows the method in this film.",
@@ -406,9 +406,24 @@ function lengthOf(option: LengthOption, pace: Pace | null) {
     const raw = part.seconds ?? (part.words && pace ? part.words / pace.wordsPerSecond : null);
     const seconds = raw === null ? null : Math.max(1, Math.round(raw));
     if (seconds !== null) total += seconds;
-    return { label: part.label, seconds, words: part.words };
+    return { label: part.label, seconds, words: part.words, section: part.section };
   });
-  return { parts, total, label: words && pace ? `${total} s, narration timed at ${pace.voice}'s measured pace` : `${total} s` };
+  const timedAt = words && pace ? `Narration timed at ${spokenName(pace.voice)}'s measured pace` : null;
+  return { parts, total, timedAt, label: timedAt ? `${total} s, narration timed at ${spokenName(pace.voice!)}'s measured pace` : `${total} s` };
+}
+
+// A length in words a user reads aloud: "45 seconds", "1 minute 6 seconds".
+function spokenLength(total: number): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (total < 60) return unit(total, "second");
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return s ? `${unit(m, "minute")} ${unit(s, "second")}` : unit(m, "minute");
+}
+
+// A voice's name without the provider and model details recorded after it in parentheses.
+function spokenName(voice: string): string {
+  return voice.replace(/\s*\(.*\)\s*$/, "") || voice;
 }
 
 function paceFor(voice: string | null, paces: Pace[] | undefined): Pace | null {
@@ -614,7 +629,7 @@ export function App({ step: stepName }: { step: Step }) {
     for (let i = here - 1; i >= 0; i--) if (!isSkipped(STEPS[i] as Stage)) return STEPS[i];
     return null;
   };
-  const stepLabel = (step: Step) => (step === "summary" ? "Summary" : LABEL[step]);
+  const stepLabel = (step: Step) => (step === "summary" ? "Review and send" : LABEL[step]);
   // An option is offered only when it fits every pick asked before it; a later pick it clashes with reopens instead.
   const blockedBy = (item: Item, stage: Stage, field?: string) => {
     const rank = rankOf(stage, field, session.fields);
@@ -647,6 +662,38 @@ export function App({ step: stepName }: { step: Step }) {
   const back = prevStep();
   const next = nextStep();
   const title = session.context.title || session.film;
+  const openByStage = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session, outline) })).filter((o) => o.labels.length);
+  const openCount = openByStage.reduce((n, o) => n + o.labels.length, 0);
+  const openText = openByStage.map((o) => `${LABEL[o.stage]}: ${o.labels.join(", ")}`).join(". ");
+
+  const complete = () => {
+    setCompleting(true);
+    setCompleteError(null);
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = undefined;
+    api<{ completed: boolean; summary: { stage: string; text: string; source: string }[] }>("/_creative/api/complete", { method: "POST", body: { state: latest.current } })
+      .then((r) => setDone({ summary: r.summary }))
+      .catch((e: Error & { status?: number }) => setCompleteError(e.status === 409 ? "This direction was already sent to Technical Demo." : e.message))
+      .finally(() => setCompleting(false));
+  };
+
+  // Each crumb carries its stage's state as a mark, with the detail in its tooltip.
+  const markOf = (step: Step): { kind: "current" | "done" | "settled" | "open" | "send"; text: string } => {
+    if (step === "summary") return { kind: "send", text: sent ? "Sent" : openCount ? `${openCount} decision${openCount === 1 ? "" : "s"} left` : "Ready to send" };
+    const s = state.stages[step];
+    if (step === stepName) return { kind: "current", text: "Choosing now" };
+    if (s?.settled) return { kind: "settled", text: `Settled: ${s.value ?? ""}` };
+    const labels = openDecisions(step, s, session, outline);
+    if (untouched(step)) return { kind: "open", text: "Not chosen yet" };
+    if (labels.length) return { kind: "open", text: `Still open: ${labels.join(", ")}` };
+    return { kind: "done", text: describe(step, s, names, session, state) };
+  };
+  const openLinks = openByStage.map((o, i) => (
+    <React.Fragment key={o.stage}>
+      {i ? (i === openByStage.length - 1 ? " and " : ", ") : null}
+      <a className="underline-offset-4 hover:underline" href={pageOf(o.stage)} title={o.labels.join(", ")}>{LABEL[o.stage]}</a>
+    </React.Fragment>
+  ));
 
   const banners = (
     <>
@@ -661,9 +708,6 @@ export function App({ step: stepName }: { step: Step }) {
       ) : null}
     </>
   );
-  const backLink = back
-    ? <Button asChild variant="outline"><a href={pageOf(back)}><ArrowLeft />Back: {stepLabel(back)}</a></Button>
-    : <span />;
 
   let body: React.ReactNode;
   if (stepName === "summary" && sent) {
@@ -675,18 +719,6 @@ export function App({ step: stepName }: { step: Step }) {
       </section>
     );
   } else if (stepName === "summary") {
-    const complete = () => {
-      setCompleting(true);
-      setCompleteError(null);
-      window.clearTimeout(saveTimer.current);
-      saveTimer.current = undefined;
-      api<{ completed: boolean; summary: { stage: string; text: string; source: string }[] }>("/_creative/api/complete", { method: "POST", body: { state: latest.current } })
-        .then((r) => setDone({ summary: r.summary }))
-        .catch((e: Error & { status?: number }) => setCompleteError(e.status === 409 ? "This direction was already sent to Technical Demo." : e.message))
-        .finally(() => setCompleting(false));
-    };
-    const openText = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session, outline) }))
-      .filter((o) => o.labels.length).map((o) => `${LABEL[o.stage]}: ${o.labels.join(", ")}`).join(". ");
     body = (
       <section className="space-y-5">
         <h2 className="text-2xl font-semibold">Your creative direction</h2>
@@ -698,42 +730,24 @@ export function App({ step: stepName }: { step: Step }) {
           } : undefined}
         />
         {completeError ? <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300">{completeError}</p> : null}
-        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-          {backLink}
-          {writable ? (
-            <Button
-              size="lg"
-              onClick={complete}
-              reason={openText ? `Still undecided: ${openText}. Choose an option or write your own.` : completing ? "Sending" : null}
-            >
-              {completing ? <Loader2 className="animate-spin" /> : <Check />}Complete and send to Technical Demo
-            </Button>
-          ) : null}
-        </div>
       </section>
     );
   } else {
     body = (
-      <>
-        <fieldset disabled={!writable} className="contents">
-          <StageView
-            stage={stepName}
-            session={session}
-            value={state.stages[stepName]}
-            onChange={(v) => setStage(stepName, v)}
-            names={names}
-            known={known}
-            remember={remember}
-            blockedBy={blockedBy}
-            state={state}
-            footer={null}
-          />
-        </fieldset>
-        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-          {backLink}
-          <Button asChild><a href={pageOf(next)}>Next: {stepLabel(next)}<ArrowRight /></a></Button>
-        </div>
-      </>
+      <fieldset disabled={!writable} className="contents">
+        <StageView
+          stage={stepName}
+          session={session}
+          value={state.stages[stepName]}
+          onChange={(v) => setStage(stepName, v)}
+          names={names}
+          known={known}
+          remember={remember}
+          blockedBy={blockedBy}
+          state={state}
+          footer={null}
+        />
+      </fieldset>
     );
   }
 
@@ -750,40 +764,110 @@ export function App({ step: stepName }: { step: Step }) {
             <a className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" href="../annotations/">All comments</a>
           </div>
         </div>
-        <nav aria-label="Wizard stages">
-          <ol className="flex flex-wrap items-stretch gap-1">
+        <nav aria-label="Wizard stages" className="scroll-thin -mx-1 overflow-x-auto px-1 pb-1">
+          <ol className="flex min-w-max items-center gap-1">
             {STEPS.map((step, i) => {
               const current = step === stepName;
-              const s = step === "summary" ? null : state.stages[step];
-              const status = step === "summary" ? (sent ? "Sent" : "Review and send")
-                : current ? "Choosing now"
-                : s?.settled ? "Settled"
-                : s && !untouched(step) ? describe(step, s, names, session, state).replace(/\s*\([^)]*\)/g, "")
-                : "Not chosen yet";
+              const mark = markOf(step);
               return (
                 <li key={step} className="flex items-center gap-1">
                   {i ? <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : null}
                   <a
                     href={pageOf(step)}
                     aria-current={current ? "step" : undefined}
-                    className={cn("tap block max-w-[11rem] rounded-md border px-3 py-1.5 text-left transition-colors", current ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent")}
+                    title={mark.text}
+                    className={cn("tap flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-sm transition-colors",
+                      current ? "border-primary bg-primary/10 font-medium" : "border-transparent hover:bg-accent")}
                   >
-                    <span className="block text-sm font-medium">{stepLabel(step)}</span>
-                    <span className="block truncate text-xs text-muted-foreground" title={status}>{status}</span>
+                    <StepMark kind={mark.kind} />
+                    {stepLabel(step)}
+                    {mark.kind === "settled" ? <span className="text-xs text-muted-foreground">Settled</span> : null}
+                    <span className="sr-only">: {mark.text}</span>
                   </a>
                 </li>
               );
             })}
           </ol>
         </nav>
-        <p className="text-xs text-muted-foreground" aria-live="polite">{statusLine}</p>
       </header>
 
-      <main className="min-w-0 space-y-6 pb-24">
+      <main className="min-w-0 space-y-6 pb-44 sm:pb-28">
         {banners}
         {body}
       </main>
+
+      <div className="wizard-tray review-ui">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 md:px-6">
+          <div className="min-w-0 flex-1 text-sm">
+            {sent ? <p className="font-medium text-emerald-300">Sent to Technical Demo</p>
+              : openCount ? <p><span className="font-medium text-amber-300">{openCount} decision{openCount === 1 ? "" : "s"} left</span> in {openLinks}</p>
+              : <p className="font-medium text-emerald-300">Every decision is made</p>}
+            <p className="text-xs text-muted-foreground" aria-live="polite">{statusLine}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <CommentsButton />
+            {back ? <Button asChild variant="outline"><a href={pageOf(back)}><ArrowLeft />Back: {stepLabel(back)}</a></Button> : null}
+            {stepName !== "summary" ? (
+              <>
+                {next !== "summary" ? <Button asChild variant="secondary"><a href={pageOf("summary")}><Send />Review and send</a></Button> : null}
+                <Button asChild><a href={pageOf(next)}>Next: {stepLabel(next)}<ArrowRight /></a></Button>
+              </>
+            ) : writable ? (
+              <Button
+                onClick={complete}
+                reason={openText ? `Still undecided: ${openText}. Choose an option or write your own.` : completing ? "Sending" : null}
+              >
+                {completing ? <Loader2 className="animate-spin" /> : <Check />}Complete and send to Technical Demo
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </div>
     </div>
+  );
+}
+
+function StepMark({ kind }: { kind: "current" | "done" | "settled" | "open" | "send" }) {
+  if (kind === "current") return <CircleDot aria-hidden className="size-4 shrink-0 text-primary" />;
+  if (kind === "done") return <Check aria-hidden className="size-4 shrink-0 text-emerald-400" />;
+  if (kind === "settled") return <Check aria-hidden className="size-4 shrink-0 text-muted-foreground" />;
+  if (kind === "send") return <Send aria-hidden className="size-4 shrink-0 text-muted-foreground" />;
+  return <Circle aria-hidden className="size-4 shrink-0 text-muted-foreground" />;
+}
+
+// The spec site floats its comments button over the page's corner. The tray carries it instead and opens the same panel.
+function CommentsButton() {
+  const [toggle, setToggle] = React.useState<HTMLElement | null>(null);
+  const [count, setCount] = React.useState("");
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    let target: HTMLElement | null = null;
+    const read = () => {
+      setCount(target?.querySelector(".annot-count")?.textContent?.trim() ?? "");
+      setOpen(target?.getAttribute("aria-expanded") === "true");
+    };
+    const own = new MutationObserver(read);
+    const find = () => {
+      const found = document.querySelector<HTMLElement>(".annot-toggle");
+      if (!found || found === target) return;
+      target = found;
+      setToggle(found);
+      own.disconnect();
+      own.observe(found, { subtree: true, childList: true, characterData: true, attributes: true });
+      read();
+    };
+    const page = new MutationObserver(find);
+    page.observe(document.body, { childList: true, subtree: true });
+    find();
+    return () => { page.disconnect(); own.disconnect(); };
+  }, []);
+  if (!toggle) return null;
+  const n = Number(count) || 0;
+  return (
+    <Button variant="ghost" aria-expanded={open} onClick={() => toggle.click()}>
+      <MessageSquare />Comments
+      {n ? <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">{n}<span className="sr-only"> open</span></span> : null}
+    </Button>
   );
 }
 
@@ -895,33 +979,62 @@ function CustomDirection({ stage, value, onChange }: { stage: Stage; value: Stag
   );
 }
 
+const SelectContext = React.createContext<{ picked: boolean; onToggle?: () => void }>({ picked: false });
+
+// Hovering a card highlights it and clicking anywhere on it chooses it. Its title is the real toggle button, so
+// keyboard and screen reader users reach it there, and controls inside the card, such as a player, keep their clicks.
+function SelectCard({ picked, onToggle, onHover, className, children, as: Tag = "li" }: {
+  picked: boolean; onToggle?: () => void; onHover?: () => void; className?: string; children: React.ReactNode; as?: "li" | "div";
+}) {
+  const click = (e: React.MouseEvent) => {
+    if (!onToggle || (e.target as HTMLElement).closest("a,button,audio,video[controls],input,textarea,select")) return;
+    if (window.getSelection()?.toString()) return;
+    onToggle();
+  };
+  return (
+    <SelectContext.Provider value={{ picked, onToggle }}>
+      <Tag onClick={click} onMouseEnter={onHover} onFocus={onHover} className={cn("relative overflow-hidden rounded-lg border bg-card transition-[border-color,background-color,box-shadow]",
+        onToggle && "cursor-pointer hover:border-foreground/50 hover:bg-accent/40 has-[[data-select]:focus-visible]:ring-2 has-[[data-select]:focus-visible]:ring-ring",
+        picked && "border-primary ring-2 ring-primary hover:border-primary", className)}>
+        {picked ? (
+          <span aria-hidden className="pointer-events-none absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md">
+            <Check className="size-4" />
+          </span>
+        ) : null}
+        {children}
+      </Tag>
+    </SelectContext.Provider>
+  );
+}
+
+function SelectTitle({ className, children }: { className?: string; children: React.ReactNode }) {
+  const { picked, onToggle } = React.useContext(SelectContext);
+  if (!onToggle) return <span className={className}>{children}</span>;
+  return (
+    <button type="button" data-select aria-pressed={picked} onClick={onToggle} className={cn("text-left focus-visible:outline-none", className)}>
+      {children}
+    </button>
+  );
+}
+
 // With no onToggle the option is the only one offered: it shows as settled, with `settled` saying what it does.
 function OptionCard({ item, stage, assets, picked, recommended, reason, onToggle, settled }: {
   item: Item; stage: Stage; assets: string; picked: boolean; recommended?: boolean; reason?: string; onToggle?: () => void; settled?: string;
 }) {
   return (
-    <li className={cn("overflow-hidden rounded-lg border bg-card transition-colors", picked ? "border-primary ring-1 ring-primary" : "")}>
+    <SelectCard picked={picked} onToggle={onToggle}>
       <ExampleView item={item} stage={stage} assets={assets} />
       <div className="space-y-2 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold">{item.name}</span>
+          <SelectTitle className="font-semibold">{item.name}</SelectTitle>
           {KIND_WORDS[item.kind] ? <Badge tip={kindTip(item)}>{KIND_WORDS[item.kind]}</Badge> : null}
           {recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
         </div>
         {reason ? <p className="text-sm">{reason}</p> : null}
         {item.description ? <p className="line-clamp-3 text-sm text-muted-foreground">{item.description}</p> : null}
-        {onToggle ? (
-          <Button
-            variant={picked ? "default" : "outline"}
-            size="sm"
-            aria-pressed={picked}
-            onClick={onToggle}
-          >
-            {picked ? <><Check />Chosen</> : "Choose"}
-          </Button>
-        ) : <p className="flex items-center gap-1.5 text-sm font-medium"><Check className="size-4" />{settled}</p>}
+        {!onToggle && settled ? <p className="text-sm font-medium">{settled}</p> : null}
       </div>
-    </li>
+    </SelectCard>
   );
 }
 
@@ -937,16 +1050,40 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
   // Options that clash with an earlier pick are left out, not greyed out.
   const fits = (item: Item, picked: boolean) => picked || !blockedBy(item, stage);
   const shown = options.filter((o) => o.item && fits(o.item, choices.includes(o.id)));
+  const all: Option[] = [...shown, ...extra.map((item) => ({ id: item.id, item }))];
+  const [focusId, setFocusId] = React.useState<string | null>(null);
+  const focused = all.find((o) => o.id === focusId) ?? all.find((o) => choices.includes(o.id)) ?? all.find((o) => o.recommended) ?? all[0];
   return (
     <>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.map((o) => (
-          <OptionCard key={o.id} item={o.item as Item} stage={stage} assets={session.assets} picked={choices.includes(o.id)} recommended={o.recommended} reason={o.reason} onToggle={() => toggle(o.id)} />
-        ))}
-        {extra.map((item) => (
-          <OptionCard key={item.id} item={item} stage={stage} assets={session.assets} picked onToggle={() => toggle(item.id)} />
-        ))}
-      </ul>
+      {focused ? (
+        <div className="space-y-3">
+          <SelectCard as="div" picked={choices.includes(focused.id)} onToggle={() => toggle(focused.id)} className="grid lg:grid-cols-[3fr_2fr]">
+            <ExampleView key={focused.id} item={focused.item as Item} stage={stage} assets={session.assets} />
+            <div className="space-y-3 p-4 pr-12">
+              <div className="flex flex-wrap items-center gap-2">
+                <SelectTitle className="text-lg font-semibold">{focused.item!.name}</SelectTitle>
+                {KIND_WORDS[focused.item!.kind] ? <Badge tip={kindTip(focused.item!)}>{KIND_WORDS[focused.item!.kind]}</Badge> : null}
+                {focused.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
+              </div>
+              {focused.reason ? <p>{focused.reason}</p> : null}
+              {focused.item!.description ? <p className="text-sm text-muted-foreground">{focused.item!.description}</p> : null}
+            </div>
+          </SelectCard>
+          {all.length > 1 ? (
+            <ul className="scroll-thin flex gap-3 overflow-x-auto pb-2" aria-label="All options">
+              {all.map((o) => (
+                <SelectCard key={o.id} picked={choices.includes(o.id)} onHover={() => setFocusId(o.id)} onToggle={() => { setFocusId(o.id); toggle(o.id); }}
+                  className={cn("w-44 shrink-0 rounded-md", o.id === focused.id && !choices.includes(o.id) && "border-foreground/60")}>
+                  <span className="pointer-events-none relative block aspect-video overflow-hidden">
+                    <span className="absolute left-0 top-0 block w-[200%] origin-top-left scale-50"><ExampleView item={o.item as Item} stage={stage} assets={session.assets} /></span>
+                  </span>
+                  <SelectTitle className="block w-full truncate px-2 py-1.5 text-sm">{o.item!.name}</SelectTitle>
+                </SelectCard>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       {!shown.length && !extra.length ? <Empty>No options were picked for this stage. Search the library or write your own.</Empty> : null}
       <Button variant="outline" onClick={() => setBrowsing(true)}><Search />Search the whole {LIBRARY_NOUN[stage]} library</Button>
       <LibrarySheet open={browsing} onOpenChange={setBrowsing} stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} fits={(item) => fits(item, choices.includes(item.id))} />
@@ -972,35 +1109,54 @@ function OutlineStage({ stage, session, value, onChange, state, known, remember,
   const openers = launch.options.filter((o) => o.item && fits(o.item));
   const extra = choices.filter((id) => !launch.options.some((o) => o.id === id)).map((id) => known[id]).filter(Boolean) as Item[];
   const only = openers.length === 1 && !choices.length ? openers[0] : null;
+  const [details, setDetails] = React.useState<Record<string, boolean>>({});
+  const pace = paceFor(chosenVoice(session, state), session.context.paces);
+  const pickedLength = state.stages.delivery?.fields?.duration?.length;
   return (
     <>
       {outlines.length ? (
         <ul className="space-y-4">
           {outlines.map((o) => {
             const on = chosen?.id === o.id;
+            const open = details[o.id];
+            const length = o.lengths.find((l) => l.id === pickedLength) ?? o.lengths.find((l) => l.recommended) ?? o.lengths[0];
             return (
-              <li key={o.id} className={cn("space-y-3 rounded-lg border bg-card px-4 py-4", on ? "border-primary ring-1 ring-primary" : "")}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-lg font-semibold">{o.title}</span>
-                  {o.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
+              <SelectCard key={o.id} picked={on} onToggle={() => choose(o.id)} className="space-y-3 px-4 py-4">
+                <div className="min-w-0 space-y-1 pr-10">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SelectTitle className="text-lg font-semibold">{o.title}</SelectTitle>
+                    {o.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
+                  </div>
+                  {o.reason ? <p className="text-sm">{o.reason}</p> : null}
                 </div>
-                <ol className="space-y-2">
+                <ol className="scroll-thin flex gap-3 overflow-x-auto pb-2" aria-label={`${o.title}, its parts in order`}>
                   {o.sections.map((section, i) => (
-                    <li key={section.id} className="grid grid-cols-[1.5rem_1fr] gap-x-2">
-                      <span className="tabular-nums text-muted-foreground">{i + 1}</span>
-                      <span>
-                        <span className="font-medium">{section.heading}</span>
-                        <span className="block text-sm">{section.says}</span>
-                        {section.link ? <span className="block text-sm text-muted-foreground">Leads on: {section.link}</span> : null}
+                    <li key={section.id} className="flex w-56 shrink-0 flex-col gap-1 rounded-md border bg-background/60 px-3 py-2">
+                      <span className="flex items-center gap-2">
+                        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums text-slate-950", partColor({ section: section.id }, i, o.sections.map(s => s.id)))}>{i + 1}</span>
+                        <span className="font-medium leading-snug">{section.heading}</span>
                       </span>
+                      <span className={cn("text-sm", open ? "" : "line-clamp-3")}>{section.says}</span>
+                      {open && section.link ? <span className="text-sm text-muted-foreground">Leads on: {section.link}</span> : null}
                     </li>
                   ))}
                 </ol>
-                {o.reason ? <p className="text-sm">{o.reason}</p> : null}
-                <Button size="sm" variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => choose(o.id)}>
-                  {on ? <><Check />Chosen</> : "Choose this outline"}
+                {length ? (() => {
+                  const timed = lengthOf(length, pace);
+                  return (
+                    <div className="space-y-1.5">
+                      <LengthBar length={timed} order={o.sections.map((s) => s.id)} />
+                      <p className="text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">{spokenLength(timed.total)}</span>. {length.covers}
+                        {o.lengths.length > 1 ? `. Delivery offers ${o.lengths.length} lengths.` : ""}
+                      </p>
+                    </div>
+                  );
+                })() : null}
+                <Button size="sm" variant="ghost" aria-expanded={Boolean(open)} onClick={() => setDetails({ ...details, [o.id]: !open })}>
+                  {open ? <><ChevronUp />Show less</> : <><ChevronDown />Show every part in full</>}
                 </Button>
-              </li>
+              </SelectCard>
             );
           })}
         </ul>
@@ -1041,16 +1197,42 @@ function EvidenceStage({ stage, session, value, onChange, state, blockedBy }: St
     const any = Object.keys(sections).length > 0;
     onChange({ ...value, for: outline.id, sections, source: any || value.custom ? "user" : undefined });
   };
+  const partsOf = (section: Section) => {
+    const picked = value.sections?.[section.id] ?? [];
+    const options = section.evidence.map((id) => byId.get(id)).filter((o): o is Option => Boolean(o?.item))
+      .filter((o) => picked.includes(o.id) || !blockedBy(o.item as Item, stage));
+    // A part offered one piece of evidence shows it without asking.
+    const single = section.evidence.length === 1;
+    return { picked, options, single };
+  };
   return (
+    <>
+    <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" aria-label="The film, part by part">
+      {outline.sections.map((section, i) => {
+        const { picked, options, single } = partsOf(section);
+        const shows = single ? options[0] : options.find((o) => picked.includes(o.id));
+        return (
+          <li key={section.id}>
+            <a href={`#part-${section.id}`} className="tap block overflow-hidden rounded-md border bg-card transition-colors hover:border-foreground/40">
+              {shows ? <span className="pointer-events-none block"><ExampleView item={shows.item as Item} stage={stage} assets={session.assets} /></span> : (
+                <span className="flex aspect-video w-full items-center justify-center bg-muted/40 px-3 text-center text-sm text-muted-foreground">
+                  {options.length ? "Not chosen yet" : "Narration"}
+                </span>
+              )}
+              <span className="flex items-center gap-2 px-2 py-1.5 text-sm">
+                <span className="tabular-nums text-muted-foreground">{i + 1}</span>
+                <span className="truncate font-medium">{section.heading}</span>
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ol>
     <ol className="space-y-6">
       {outline.sections.map((section, i) => {
-        const picked = value.sections?.[section.id] ?? [];
-        const options = section.evidence.map((id) => byId.get(id)).filter((o): o is Option => Boolean(o?.item))
-          .filter((o) => picked.includes(o.id) || !blockedBy(o.item as Item, stage));
-        // A part offered one piece of evidence shows it without asking.
-        const single = section.evidence.length === 1;
+        const { picked, options, single } = partsOf(section);
         return (
-          <li key={section.id} className="space-y-3">
+          <li key={section.id} id={`part-${section.id}`} className="scroll-mt-24 space-y-3">
             <div>
               <h3 className="text-lg font-semibold"><span className="mr-2 tabular-nums text-muted-foreground">{i + 1}</span>{section.heading}</h3>
               <p className="text-sm text-muted-foreground">{section.says}</p>
@@ -1067,6 +1249,44 @@ function EvidenceStage({ stage, session, value, onChange, state, blockedBy }: St
         );
       })}
     </ol>
+    </>
+  );
+}
+
+const PART_COLORS = ["bg-sky-400", "bg-violet-400", "bg-emerald-400", "bg-amber-400", "bg-rose-400", "bg-teal-400", "bg-fuchsia-400", "bg-lime-400"];
+
+// A part takes its section's color, so the same part keeps one color on every card.
+function partColor(part: { section?: string }, i: number, order?: string[]) {
+  const at = part.section && order ? order.indexOf(part.section) : -1;
+  return PART_COLORS[(at >= 0 ? at : i) % PART_COLORS.length];
+}
+
+// One segment per part, sized by its seconds, so the film's pacing reads at a glance. Each segment names its part on hover.
+function LengthBar({ length, order }: { length: ReturnType<typeof lengthOf>; order?: string[] }) {
+  const timed = length.parts.filter((p) => p.seconds);
+  if (!timed.length) return null;
+  return (
+    <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full" role="img"
+      aria-label={`${spokenLength(length.total)}: ${timed.map((p) => `${p.label}, ${spokenLength(p.seconds!)}`).join("; ")}`}>
+      {timed.map((part, i) => (
+        <span key={`${part.label}-${i}`} title={`${part.label}, ${spokenLength(part.seconds!)}`} style={{ flexGrow: part.seconds! }}
+          className={cn("min-w-1 basis-0", partColor(part, i, order))} />
+      ))}
+    </div>
+  );
+}
+
+function LengthLegend({ length, order }: { length: ReturnType<typeof lengthOf>; order?: string[] }) {
+  return (
+    <ul className="space-y-1 text-sm">
+      {length.parts.map((part, i) => (
+        <li key={`${part.label}-${i}`} className="flex items-center gap-2">
+          <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", partColor(part, i, order))} />
+          <span className="min-w-0 flex-1 truncate">{part.label}</span>
+          <span className="shrink-0 tabular-nums text-muted-foreground">{part.seconds ? `${part.seconds} s` : ""}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1114,20 +1334,17 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
           <p className="text-sm text-muted-foreground" aria-live="polite">{loading ? "Searching" : results ? libraryCount(results, fits) : ""}</p>
           <ul className="grid gap-4 sm:grid-cols-2">
             {(results?.items ?? []).filter(fits).map((item) => (
-              <li key={item.id} className={cn("overflow-hidden rounded-lg border bg-background", choices.includes(item.id) && "border-primary ring-1 ring-primary")}>
+              <SelectCard key={item.id} picked={choices.includes(item.id)} onToggle={() => onToggle(item.id)} className="bg-background">
                 <ExampleView item={item} stage={stage} assets={session.assets} />
                 <div className="space-y-2 p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{item.name}</span>
+                    <SelectTitle className="font-semibold">{item.name}</SelectTitle>
                     {KIND_WORDS[item.kind] ? <Badge tip={kindTip(item)}>{KIND_WORDS[item.kind]}</Badge> : null}
                     {item.category ? <Badge tip={`The library's own group for this ${(KIND_WORDS[item.kind] ?? "entry").toLowerCase()}.`}>{item.category}</Badge> : null}
                   </div>
                   {item.description ? <p className="line-clamp-3 text-sm text-muted-foreground">{item.description}</p> : null}
-                  <Button size="sm" variant={choices.includes(item.id) ? "default" : "outline"} aria-pressed={choices.includes(item.id)} onClick={() => onToggle(item.id)}>
-                    {choices.includes(item.id) ? <><Check />Chosen</> : "Choose"}
-                  </Button>
                 </div>
-              </li>
+              </SelectCard>
             ))}
           </ul>
           {results && !loading && !results.items.length ? <Empty>Nothing matches. Try fewer words.</Empty> : null}
@@ -1163,7 +1380,7 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
         if (stage === "delivery" && field.name === "duration") {
           return (
             <LengthField key={field.name} label={field.label} current={current} options={outlineOf(session, state)?.lengths ?? []}
-              noOutline={!outlineOf(session, state)}
+              sections={outlineOf(session, state)?.sections} noOutline={!outlineOf(session, state)}
               pace={paceFor(chosenVoice(session, state), session.context.paces)} onChange={(v) => setField(field.name, v)} />
           );
         }
@@ -1214,12 +1431,14 @@ function FieldStage({ stage, session, value, onChange, blockedBy, state }: Stage
 }
 
 // Lengths come from what the film must cover. Each card shows its parts and a total that is their sum; none is preselected.
-function LengthField({ label, current, options, noOutline, pace, onChange }: {
-  label: string; current?: FieldValue; options: LengthOption[]; noOutline?: boolean; pace: Pace | null; onChange: (v: FieldValue | null) => void;
+function LengthField({ label, current, options, sections, noOutline, pace, onChange }: {
+  label: string; current?: FieldValue; options: LengthOption[]; sections?: Section[]; noOutline?: boolean; pace: Pace | null; onChange: (v: FieldValue | null) => void;
 }) {
   const [writing, setWriting] = React.useState(Boolean(current && !current.length && current.value));
   // One length on offer is the film's length, unless the user writes their own.
   const single = options.length === 1 && !(current && !current.length);
+  const order = sections?.map((s) => s.id);
+  const timedAt = options.map((o) => lengthOf(o, pace).timedAt).find(Boolean);
   return (
     <fieldset className="space-y-3 rounded-lg border bg-card px-4 py-3">
       <legend className="sr-only">{label}</legend>
@@ -1233,28 +1452,23 @@ function LengthField({ label, current, options, noOutline, pace, onChange }: {
           const on = single || current?.length === option.id;
           const length = lengthOf(option, pace);
           return (
-            <li key={option.id} className={cn("flex flex-col gap-2 rounded-lg border px-3 py-3", on ? "border-primary ring-1 ring-primary" : "")}>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold">{option.covers}</span>
-                {option.recommended ? <Badge className="border-emerald-500/40 bg-emerald-500/15 text-emerald-200">Recommended</Badge> : null}
+            <SelectCard key={option.id} picked={on} className="space-y-3 px-4 py-4"
+              onToggle={single ? undefined : () => { setWriting(false); onChange(on ? null : { source: "user", length: option.id }); }}>
+              <div className="space-y-0.5 pr-10">
+                <div className="flex flex-wrap items-center gap-2">
+                  <SelectTitle className="text-2xl font-semibold tabular-nums">{spokenLength(length.total)}</SelectTitle>
+                  {option.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
+                </div>
+                <p className="text-sm text-muted-foreground">{option.covers}</p>
               </div>
-              <ul className="space-y-0.5 text-sm text-muted-foreground">
-                {length.parts.map((part, i) => (
-                  <li key={`${part.label}-${i}`} className="flex justify-between gap-3"><span>{part.label}</span><span className="shrink-0">{part.words ? `${part.words} words, ${part.seconds} s` : `${part.seconds} s`}</span></li>
-                ))}
-              </ul>
-              <p className="text-sm font-medium">{length.label}</p>
-              {option.reason ? <p className="text-sm text-muted-foreground">{option.reason}</p> : null}
-              {single ? <p className="mt-auto flex items-center gap-1.5 text-sm font-medium"><Check className="size-4" />The film runs this long</p> : (
-                <Button size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="mt-auto self-start"
-                  onClick={() => { setWriting(false); onChange(on ? null : { source: "user", length: option.id }); }}>
-                  {on ? <Check /> : null}{on ? "Chosen" : "Choose"}
-                </Button>
-              )}
-            </li>
+              <LengthBar length={length} order={order} />
+              <LengthLegend length={length} order={order} />
+              {option.reason ? <p className="text-sm">{option.reason}</p> : null}
+            </SelectCard>
           );
         })}
       </ul>
+      {timedAt ? <p className="text-xs text-muted-foreground">{timedAt}.</p> : null}
       {writing ? (
         <Input aria-label="Your own length" placeholder="Your own length, and what it should cover" maxLength={2000} value={current?.length ? "" : current?.value ?? ""}
           onChange={(e) => onChange(e.target.value ? { source: "user", value: e.target.value } : null)} />
@@ -1282,14 +1496,11 @@ function TrackFacts({ m }: { m: Measured }) {
 function SuppliedTrack({ track, picked, onToggle }: { track: Measured; picked: boolean; onToggle: () => void }) {
   const path = track.path ?? "";
   return (
-    <li className={cn("space-y-2 rounded-lg border bg-card p-3", picked ? "border-primary ring-1 ring-primary" : "")}>
-      <p className="break-all font-semibold">{fileName(path)}</p>
+    <SelectCard picked={picked} onToggle={onToggle} className="space-y-2 p-3">
+      <SelectTitle className="break-all pr-10 font-semibold">{fileName(path)}</SelectTitle>
       <audio controls preload="metadata" src={trackSrc(path)} aria-label={`Play ${fileName(path)}`} className="w-full" />
       <TrackFacts m={track} />
-      <Button variant={picked ? "default" : "outline"} size="sm" aria-pressed={picked} onClick={onToggle}>
-        {picked ? <><Check />Chosen</> : "Choose"}
-      </Button>
-    </li>
+    </SelectCard>
   );
 }
 
