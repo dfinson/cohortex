@@ -1,3 +1,5 @@
+<!-- markdownlint-disable-file -->
+
 # Third-party notices
 
 This template carries over parts of other projects. Each is listed with the
