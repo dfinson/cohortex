@@ -321,7 +321,12 @@ The command calls [Eleven Music](https://elevenlabs.io/docs/api-reference/music/
 with `music_v2_5` and returns `track.path`, `seconds`, `lufs` and `truePeak`.
 Keep this file in `<film>.tracks/` and log the cue file, estimate and track
 in the production notes. Listen for unexpected vocals, check the changes
-against the picture, then mix the local track under the narration. If a
-request is interrupted, run the estimate first to recover any cached result.
-Check the provider's history before retrying an uncertain charge. Never
+against the picture, then mix the local track under the narration. A
+`warning` means the track's length differs from the request by more than
+half a second; check the file before using it. If a request is interrupted,
+run the estimate first to recover any cached result. An estimate with
+`pending` names the lock left by a request that may have been charged, and
+the same request is refused until that lock is deleted. The wizard's sample
+shows the same state instead of its Generate button. Check the provider's
+history before deleting the lock or retrying an uncertain charge. Never
 automatically resubmit, substitute the audition or switch providers.

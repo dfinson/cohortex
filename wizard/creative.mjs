@@ -713,23 +713,29 @@ async function elevenMusic(dir, request, approval, measure) {
   const name = request.prompt ? "Sample" : "Score";
   const path = join(dir, `${name}-${hash}.mp3`);
   const cents = Math.ceil(duration * MUSIC_CENTS_PER_MINUTE / 60000);
+  const lock = `${path}.pending`;
+  const held = `If no generation is running, check your ElevenLabs history, then delete ${lock} to allow another request.`;
   const quote = { seconds: duration / 1000, estimatedUsd: cents / 100,
     quote: sha(`${MUSIC_CENTS_PER_MINUTE}:${hash}`), configured: Boolean(process.env.ELEVENLABS_API_KEY) };
   if (!existsSync(path)) {
+    if (existsSync(lock)) quote.pending = lock;
     if (approval === undefined) return quote;
     if (approval !== quote.quote) throw new Error("The music request changed. Review the new estimate before generating.");
     if (!quote.configured) throw new Error("Set ELEVENLABS_API_KEY on the production machine and restart the wizard.");
     mkdirSync(dir, { recursive: true });
-    const lock = `${path}.pending`;
     try {
       writeFileSync(lock, "", { flag: "wx" });
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
-      throw new Error("This track is already being generated or was interrupted. Check the last request before trying again.");
+      throw new Error(`This track is being generated, or an earlier request may have been charged. ${held}`);
     }
     const tmp = `${path}.part`;
+    // Once the request leaves, a failure may still be billed. Only refusals ElevenLabs makes before
+    // composing release the lock, so another click never repeats a purchase that may have happened.
+    let uncertain = false;
     try {
       if (!existsSync(path)) {
+        uncertain = true;
         const response = await fetch("https://api.elevenlabs.io/v1/music", {
           method: "POST", headers: { "Content-Type": "application/json", "xi-api-key": process.env.ELEVENLABS_API_KEY },
           body, redirect: "error", signal: AbortSignal.timeout(300000),
@@ -737,6 +743,7 @@ async function elevenMusic(dir, request, approval, measure) {
         if (!response.ok) {
           const reason = { 401: "Check the API key.", 403: "Check Music access on your plan and key.",
             422: "Check the music direction and durations.", 429: "Check your quota and active requests." }[response.status];
+          if (reason) uncertain = false;
           throw new Error(`Eleven Music returned ${response.status}. ${reason ?? "Check the request in ElevenLabs before retrying."}`);
         }
         if (!response.headers.get("content-type")?.startsWith("audio/")) throw new Error("Eleven Music did not return audio.");
@@ -745,14 +752,25 @@ async function elevenMusic(dir, request, approval, measure) {
         writeFileSync(tmp, bytes);
         renameSync(tmp, path);
       }
+    } catch (error) {
+      if (!uncertain) throw error;
+      writeFileSync(lock, `${new Date().toISOString()} ${error.message}\n`);
+      throw new Error(`${error.message} The request may have been charged. ${held}`);
     } finally {
       rmSync(tmp, { force: true });
-      rmSync(lock, { force: true });
+      if (!uncertain || existsSync(path)) rmSync(lock, { force: true });
     }
   }
-  const track = measuredOnly(await measure(path));
-  if (Math.abs(track.seconds - quote.seconds) > 0.5) throw new Error(`Expected ${quote.seconds} seconds, received ${track.seconds}. Check ${path} before using it.`);
-  return { ...quote, track };
+  let track;
+  try {
+    track = measuredOnly(await measure(path));
+  } catch (error) {
+    throw new Error(`${error.message} The paid file is kept at ${path}; inspect it, or delete it to request a new one.`);
+  }
+  // The file is already paid for and cached, so a length mismatch is reported rather than hiding the track.
+  const warning = Math.abs(track.seconds - quote.seconds) > 0.5
+    ? `Expected ${quote.seconds} seconds, received ${track.seconds}. Check ${path} before using it.` : undefined;
+  return { ...quote, track, ...(warning ? { warning } : {}) };
 }
 
 // Production runs after the wizard closes. Cues contain only musical directions

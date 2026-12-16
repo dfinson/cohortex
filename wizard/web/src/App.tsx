@@ -1605,22 +1605,23 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   );
 }
 
-type MusicEstimate = { seconds: number; estimatedUsd: number; configured: boolean; quote: string; track?: Measured };
+type MusicEstimate = { seconds: number; estimatedUsd: number; configured: boolean; quote: string; pending?: string; warning?: string; track?: Measured };
 
 function MusicSample({ direction }: { direction: string }) {
   const [result, setResult] = React.useState<MusicEstimate>();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
+  const estimate = React.useCallback(() => api<MusicEstimate>("/_creative/api/music-sample", { method: "POST", body: { direction } }),
+    [direction]);
   React.useEffect(() => {
     // A quote reads the local cache only. Generation requires a separate click.
     const timer = window.setTimeout(() => {
-      api<MusicEstimate>("/_creative/api/music-sample", { method: "POST", body: { direction } })
-        .then(setResult).catch((e: Error) => setError(e.message));
+      estimate().then(setResult).catch((e: Error) => setError(e.message));
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [direction]);
+  }, [estimate]);
   const generate = async () => {
-    if (!result || busy) return;
+    if (!result || result.pending || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -1629,14 +1630,23 @@ function MusicSample({ direction }: { direction: string }) {
       }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Music generation failed.");
+      // The server holds a request that may have been charged, so the old quote must not arm another one.
+      setResult(await estimate().catch(() => undefined));
     } finally {
       setBusy(false);
     }
   };
-  if (result?.track?.path) return <TrackPlayer path={result.track.path} seconds={result.track.seconds} />;
+  if (result?.track?.path) return <div className="space-y-1">
+    <TrackPlayer path={result.track.path} seconds={result.track.seconds} />
+    {result.warning ? <p role="status" className="text-sm text-amber-200">{result.warning}</p> : null}
+  </div>;
   return (
     <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-      {result?.configured ? <>
+      {result?.pending ? (
+        error ? null : <span role="status" className="text-sm text-amber-200">
+          An earlier sample request for this prompt may have been charged. Check your ElevenLabs history, then delete {result.pending} and reload this page to allow another request.
+        </span>
+      ) : result?.configured ? <>
         <Button size="sm" variant="secondary" onClick={generate} disabled={busy}>
           {busy ? <><Loader2 className="animate-spin" />Generating sample</> : `Generate ${result.seconds}s sample`}
         </Button>
