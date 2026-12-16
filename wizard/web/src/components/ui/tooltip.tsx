@@ -19,10 +19,12 @@ export function Tip({ content, children, side = "top", className }: { content: R
   React.useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
+      // After a normal leave, let Radix keep the gap to the tooltip traversable.
       if (e.pointerType !== "mouse") return;
       const at = e.target as Node | null;
       if (at && trigger.current?.contains(at)) return;
       if (at instanceof Element && at.closest("[data-radix-popper-content-wrapper]")) return;
+      if (!hovered.current && !(at instanceof Element && at.closest("[data-tip-trigger]"))) return;
       hovered.current = false;
       setOpen(false);
     };
@@ -32,7 +34,7 @@ export function Tip({ content, children, side = "top", className }: { content: R
   if (!content) return children;
   // Focus left on a link or button by a mouse click must not reopen its tooltip after the pointer moves away.
   const change = (next: boolean) => {
-    if (next && clicked.current && !hovered.current) return;
+    if (next && clicked.current) return;
     setOpen(next);
   };
   return (
@@ -40,9 +42,16 @@ export function Tip({ content, children, side = "top", className }: { content: R
       <TooltipPrimitive.Trigger
         asChild
         ref={trigger}
+        data-tip-trigger=""
         onPointerEnter={(e) => {
-          if (e.pointerType === "mouse") hovered.current = true;
+          if (e.pointerType === "mouse") {
+            hovered.current = true;
+            clicked.current = Boolean(e.buttons);
+            // Moving straight into another row can cross Radix's hover grace area in one event.
+            if (!e.buttons && e.relatedTarget instanceof Element && e.relatedTarget.closest("[data-tip-trigger][aria-describedby]")) setOpen(true);
+          }
         }}
+        onPointerMove={(e) => { if (e.buttons) e.preventDefault(); }}
         onPointerLeave={() => {
           hovered.current = false;
         }}
@@ -62,15 +71,14 @@ export function Tip({ content, children, side = "top", className }: { content: R
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           side={side}
-          sideOffset={6}
-          collisionPadding={8}
-          className={cn(
-            "z-[60] max-w-[min(22rem,calc(100vw-1rem))] rounded-md border bg-popover px-3 py-2 text-sm leading-snug text-popover-foreground shadow-lg",
-            "animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
-            className,
-          )}
+          sideOffset={10}
+          collisionPadding={12}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className={cn("studio-tip", className)}
         >
-          {content}
+          <div className="studio-tip-body scroll-thin">{content}</div>
+          <TooltipPrimitive.Arrow className="studio-tip-pointer" width={14} height={7} />
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>

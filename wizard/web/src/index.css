@@ -299,6 +299,54 @@
 .outline-parts { flex: 1; padding: .875rem 1.375rem .5rem; }
 .outline-parts li { display: flex; align-items: baseline; gap: .875rem; padding-block: .2rem; }
 .outline-parts li > :first-child { font-size: .8125rem; opacity: .65; }
+.outline-parts li:is(:hover, :focus-visible, [aria-describedby]) {
+  color: #d3cdff;
+  background: #b4aaff1f;
+  box-shadow: 0 0 0 .25rem #b4aaff1f;
+  border-radius: .2rem;
+}
+.outline-deck [data-front] .outline-parts li:is(:hover, :focus-visible, [aria-describedby]) {
+  color: #4831a2;
+}
+.studio-tip {
+  z-index: 60;
+  max-width: min(22rem, 100vw - 1.5rem);
+  border: 1px solid #514e70;
+  border-radius: .875rem;
+  background: linear-gradient(145deg, #302e48, #222135 80%);
+  box-shadow: 0 12px 36px #06051152, 0 2px 6px #06051126, inset 0 1px #ffffff0d;
+  color: #e5e3f5;
+  font-size: .9375rem;
+  line-height: 1.5;
+  text-align: left;
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+}
+.studio-tip-body {
+  padding: .75rem 1rem;
+  max-height: min(100svh - 2.5rem, var(--radix-tooltip-content-available-height));
+  overflow-y: auto;
+}
+.studio-tip-pointer { fill: #2b293f; }
+.section-tip { max-width: min(24rem, var(--radix-tooltip-content-available-width)); }
+.section-tip .studio-tip-body { padding: 1.125rem 1.25rem; }
+.section-tip-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .375rem .75rem;
+  color: #fff;
+  font-size: 1.0625rem;
+  letter-spacing: -.015em;
+  line-height: 1.3;
+}
+.section-tip-heading strong { font-weight: 600; }
+.section-tip-heading span { font-size: .875rem; font-variant-numeric: tabular-nums; color: #c5bfff; }
+.section-tip p { margin-top: .5rem; text-wrap: pretty; }
+@media (prefers-reduced-motion: no-preference) {
+  .studio-tip { animation: reveal-tip 160ms cubic-bezier(.2, 0, 0, 1); }
+  @keyframes reveal-tip { from { opacity: 0; transform: scale(.975); } }
+}
 .outline-paper .outline-runtime { display: flex; gap: 1rem; align-items: center; margin: 0 1.375rem 1rem; }
 .outline-paper .outline-reason { font-size: .875rem; line-height: 1.45; margin: 0 1.375rem 1.25rem; opacity: .78; }
 .outline-deck > :not([data-front]) .outline-reason { visibility: hidden; }

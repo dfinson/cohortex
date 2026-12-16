@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Empty, Input, Textarea } from "@/components/ui/misc";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Tip } from "@/components/ui/tooltip";
 
 const STAGES = ["outline", "evidence", "visual", "motion", "audio", "delivery"] as const;
 type Stage = (typeof STAGES)[number];
@@ -385,7 +386,7 @@ function openingsFor(session: Session, outline: Outline) {
   return session.stages.outline.options.filter((o) => o.item?.shapes?.includes(outline.shape));
 }
 
-type Question = { id: string; label: string; title: string; answered: boolean; automatic?: boolean };
+type Question = { id: string; label: string; title: string; answered: boolean; automatic?: boolean; section?: Section };
 
 // The guide, progress and review all use the same list. Automatic choices can be inspected without
 // requiring a confirmation. A custom direction can answer a whole stage.
@@ -412,7 +413,7 @@ function questionsFor(stage: Stage, s: StageState, session: Session, outline: Ou
   }
   if (stage === "evidence" && outline) {
     return outline.sections.map((section) => ({
-      id: `part-${section.id}`, label: section.heading, title: section.heading,
+      id: `part-${section.id}`, label: section.heading, title: section.heading, section,
       automatic: section.evidence.length <= 1, answered: section.evidence.length <= 1 || Boolean(s.sections?.[section.id]?.length),
     }));
   }
@@ -473,9 +474,9 @@ function reviewAnswers(stage: Stage, session: Session, state: WizardState, names
   const s = state.stages[stage];
   const outline = outlineOf(session, state);
   const questions = questionsFor(stage, s, session, outline);
-  const answers: { id: string; label: string; text: string; source?: string }[] = [];
+  const answers: { id: string; label: string; text: string; source?: string; section?: Section }[] = [];
   const add = (q: Question, text?: string, source?: string) => {
-    answers.push({ id: q.id, label: q.label, text: text || "", source: source && SOURCE_WORDS[source] });
+    answers.push({ id: q.id, label: q.label, text: text || "", source: source && SOURCE_WORDS[source], section: q.section });
   };
   if (s.settled) {
     add(questions[0], s.value, s.source);
@@ -510,7 +511,7 @@ function reviewAnswers(stage: Stage, session: Session, state: WizardState, names
     add(questions[0], [s.choices?.map(names).join(", "), s.custom].filter(Boolean).join(". "), s.source);
     return answers;
   }
-  if (s.custom) add({ ...questions[0], label: "Direction" }, s.custom, s.source);
+  if (s.custom) add({ ...questions[0], label: "Direction", section: undefined }, s.custom, s.source);
   return answers;
 }
 
@@ -919,19 +920,19 @@ function SummaryList({ rows, onEdit }: {
         <li key={stage} className="grid gap-2 py-3 sm:grid-cols-[10rem_1fr] sm:items-start">
           <h3 className="py-1 font-semibold text-primary">{LABEL[stage]}</h3>
           <div>
-            {answers.filter((a) => a.text).map(({ id, label, text, source }) => {
+            {answers.filter((a) => a.text).map(({ id, label, text, source, section }) => {
               const content = <>
                 {label !== LABEL[stage] ? <span className="text-muted-foreground">{label}: </span> : null}
                 {text}
                 {source ? <span className="ml-2 text-sm text-muted-foreground"> ({source.toLowerCase()})</span> : null}
               </>;
-              return onEdit ? (
-                <button key={label + id} type="button" className="group flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-card"
+              return <SectionTip key={label + id} section={section}>
+                {onEdit ? <button type="button" className="group flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-card"
                   aria-label={`Edit ${label}: ${text}`} onClick={() => onEdit(stage, id)}>
                   <span className="flex-1">{content}</span>
                   <Pencil aria-hidden className="size-3.5 text-primary opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
-                </button>
-              ) : <p className="px-2 py-1" key={label + id}>{content}</p>;
+                </button> : <p className="px-2 py-1" tabIndex={section ? 0 : undefined}>{content}</p>}
+              </SectionTip>;
             })}
           </div>
         </li>
@@ -940,11 +941,13 @@ function SummaryList({ rows, onEdit }: {
         <li className="grid gap-2 py-3 sm:grid-cols-[10rem_1fr] sm:items-start">
           <h3 className="py-1 font-semibold text-primary">Still open</h3>
           <div className="px-2 py-1 leading-8 text-muted-foreground">
-            {pending.map(({ stage, id, label }, i) => (
+            {pending.map(({ stage, id, label, section }, i) => (
               <React.Fragment key={`${stage}:${id}`}>
                 {i ? ", " : null}
-                {onEdit ? <button type="button" className="text-left underline-offset-4 hover:text-primary hover:underline"
-                  onClick={() => onEdit(stage, id)}>{label}</button> : label}
+                <SectionTip section={section}>
+                  {onEdit ? <button type="button" className="text-left underline-offset-4 hover:text-primary hover:underline"
+                    onClick={() => onEdit(stage, id)}>{label}</button> : <span tabIndex={section ? 0 : undefined}>{label}</span>}
+                </SectionTip>
               </React.Fragment>
             ))}
           </div>
@@ -991,7 +994,9 @@ function StageView(props: StageProps) {
           {LABEL[stage]}
           {count > 1 && question.id !== stage ? <><ChevronRight aria-hidden />{stage === "evidence" ? `Scene ${position + 1} of ${count}` : question.label}</> : null}
         </p>
-        <h2 tabIndex={-1}>{question.title}</h2>
+        <h2 tabIndex={-1}>
+          {question.section ? <SectionTip section={question.section}><span tabIndex={0}>{question.title}</span></SectionTip> : question.title}
+        </h2>
         {launch.status === "open" && PICKS[stage] && (stage !== "evidence" || (!question.automatic && question.id !== stage)) ? (
           <p className="text-muted-foreground">{PICKS[stage]}</p>
         ) : null}
@@ -1046,7 +1051,7 @@ function CustomDirection({ stage, value, onChange, required = false }: { stage: 
   );
 }
 
-const DeckFront = React.createContext(true);
+const DeckSlot = React.createContext({ slot: 0, compact: true });
 const SelectContext = React.createContext<{ picked: boolean; preview: boolean; onToggle?: () => void }>({ picked: false, preview: false });
 
 // Hovering a card highlights it and clicking anywhere on it chooses it. Its title is the real toggle button, so
@@ -1080,10 +1085,10 @@ function SelectCard({ picked, onToggle, onHover, className, children, as: Tag = 
 
 function SelectTitle({ className, children }: { className?: string; children: React.ReactNode }) {
   const { picked, onToggle } = React.useContext(SelectContext);
-  const front = React.useContext(DeckFront);
+  const { slot } = React.useContext(DeckSlot);
   if (!onToggle) return <span className={className}>{children}</span>;
   return (
-    <button type="button" data-select tabIndex={front ? 0 : -1} aria-pressed={picked} onClick={onToggle} className={cn("text-left focus-visible:outline-none", className)}>
+    <button type="button" data-select tabIndex={slot === 0 ? 0 : -1} aria-pressed={picked} onClick={onToggle} className={cn("text-left focus-visible:outline-none", className)}>
       {children}
     </button>
   );
@@ -1189,7 +1194,7 @@ function Deck({ label, start = 0, children }: { label: string; start?: number; c
         const shown = Math.abs(offset) < (compact ? 1 : 1.5);
         return (
           <div key={i} data-front={slot === 0 ? "" : undefined} aria-hidden={!shown || undefined}
-            onClickCapture={() => turn(slot)}
+            onClickCapture={(e) => { if (e.currentTarget.contains(e.target as Node)) turn(slot); }}
             style={{
               width: card,
               gridArea: "1 / 1",
@@ -1199,7 +1204,7 @@ function Deck({ label, start = 0, children }: { label: string; start?: number; c
               pointerEvents: shown ? undefined : "none",
             }}
             className={cn("flex [&>*]:w-full", drag === null && "transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none")}>
-            <DeckFront.Provider value={slot === 0}>{children[((i % count) + count) % count]}</DeckFront.Provider>
+            <DeckSlot.Provider value={{ slot, compact }}>{children[((i % count) + count) % count]}</DeckSlot.Provider>
           </div>
         );
       })}
@@ -1253,7 +1258,7 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
 }
 
 function OtherOutline({ text, selected, onChange }: { text: string; selected: boolean; onChange: (text: string) => void }) {
-  const front = React.useContext(DeckFront);
+  const front = React.useContext(DeckSlot).slot === 0;
   const input = React.useRef<HTMLTextAreaElement>(null);
   const edit = () => {
     if (!selected && text.trim()) onChange(text);
@@ -1314,6 +1319,44 @@ function Preview({ label, options, selected, assets, onChoose, thumbnails }: {
   );
 }
 
+function SectionTip({ section, label, seconds, children }: {
+  section?: Section; label?: string; seconds?: number | null; children: React.ReactElement;
+}) {
+  const { slot, compact } = React.useContext(DeckSlot);
+  if (!section && !label) return children;
+  // Rotating a card out from under the pointer need not fire pointerleave.
+  return (
+    <Tip key={slot} side={compact || label ? "top" : "right"} className="section-tip" content={
+      <>
+        <div className="section-tip-heading">
+          <strong>{label ?? section?.heading}</strong>
+          {seconds ? <span>{spokenLength(seconds)}</span> : null}
+        </div>
+        {section ? <p>{section.says}</p> : null}
+      </>
+    }>
+      {children}
+    </Tip>
+  );
+}
+
+function OutlineParts({ sections, title, length }: { sections: Section[]; title: string; length?: ReturnType<typeof lengthOf> }) {
+  const { slot } = React.useContext(DeckSlot);
+  return (
+    <ol className="outline-parts" aria-label={`${title}, its parts in order`}>
+      {sections.map((section, i) => (
+        <SectionTip key={section.id} section={section}
+          seconds={length?.parts.reduce((sum, p) => p.section === section.id ? sum + (p.seconds ?? 0) : sum, 0)}>
+          <li tabIndex={slot === 0 ? 0 : -1}>
+            <span className="tabular-nums">{String(i + 1).padStart(2, "0")}</span>
+            <span className="font-medium">{section.heading}</span>
+          </li>
+        </SectionTip>
+      ))}
+    </ol>
+  );
+}
+
 function OutlineStage({ stage, session, value, onChange, state, known, remember, blockedBy, question }: StageProps) {
   const [browsing, setBrowsing] = React.useState(false);
   const launch = session.stages.outline;
@@ -1349,30 +1392,20 @@ function OutlineStage({ stage, session, value, onChange, state, known, remember,
           {[...outlines.map((o, index) => {
             const on = chosen?.id === o.id;
             const length = o.lengths.find((l) => l.id === pickedLength) ?? o.lengths.find((l) => l.recommended) ?? o.lengths[0];
-            const order = o.sections.map((s) => s.id);
+            const timed = length && lengthOf(length, pace);
             return (
               <SelectCard key={o.id} as="div" picked={on} onToggle={() => choose(o.id)} className={`outline-paper cover-${index % 3}`}>
                 <div className="outline-cover">
                   {o.recommended ? <span className="recommendation">Recommended</span> : null}
                   <SelectTitle>{o.title}</SelectTitle>
                 </div>
-                <ol className="outline-parts" aria-label={`${o.title}, its parts in order`}>
-                  {o.sections.map((section, i) => (
-                    <li key={section.id}>
-                      <span className="tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                      <span className="font-medium">{section.heading}</span>
-                    </li>
-                  ))}
-                </ol>
-                {length ? (() => {
-                  const timed = lengthOf(length, pace);
-                  return (
-                    <div className="outline-runtime">
-                      <div className="flex-1"><LengthBar length={timed} order={order} /></div>
-                      <span className="shrink-0 font-medium tabular-nums">{formatSeconds(timed.total)}</span>
-                    </div>
-                  );
-                })() : null}
+                <OutlineParts sections={o.sections} title={o.title} length={timed} />
+                {timed ? (
+                  <div className="outline-runtime">
+                    <div className="flex-1"><LengthBar length={timed} sections={o.sections} /></div>
+                    <span className="shrink-0 font-medium tabular-nums">{formatSeconds(timed.total)}</span>
+                  </div>
+                ) : null}
                 {o.reason ? <p className="outline-reason">{o.reason}</p> : null}
               </SelectCard>
             );
@@ -1419,36 +1452,40 @@ function EvidenceStage({ stage, session, value, onChange, state, blockedBy, ques
 const PART_COLORS = ["bg-primary", "bg-blue-400/70", "bg-sky-200", "bg-blue-500", "bg-indigo-300"];
 
 // A part takes its section's color, so the same part keeps one color on every card.
-function partColor(part: { section?: string }, i: number, order?: string[]) {
-  const at = part.section && order ? order.indexOf(part.section) : -1;
+function partColor(part: { section?: string }, i: number, sections?: Section[]) {
+  const at = sections?.findIndex((s) => s.id === part.section) ?? -1;
   return PART_COLORS[(at >= 0 ? at : i) % PART_COLORS.length];
 }
 
 // One segment per part, sized by its seconds, so the film's pacing reads at a glance. Each segment names its part on hover.
-function LengthBar({ length, order, scale }: { length: ReturnType<typeof lengthOf>; order?: string[]; scale?: number }) {
+function LengthBar({ length, sections, scale }: { length: ReturnType<typeof lengthOf>; sections?: Section[]; scale?: number }) {
   const timed = length.parts.filter((p) => p.seconds);
   if (!timed.length) return null;
   return (
     <div className={cn("flex w-full gap-0.5 overflow-hidden rounded-sm", scale ? "h-5 bg-background" : "h-1.5")} role="img"
       aria-label={`${spokenLength(length.total)}: ${timed.map((p) => `${p.label}, ${spokenLength(p.seconds!)}`).join("; ")}`}>
       {timed.map((part, i) => (
-        <span key={i} title={`${part.label}, ${spokenLength(part.seconds!)}`} style={{ flexGrow: part.seconds! }}
-          className={cn("min-w-1 basis-0 motion-safe:transition-[flex-grow] motion-safe:duration-300", partColor(part, i, order))} />
+        <SectionTip key={i} section={sections?.find((s) => s.id === part.section)} label={part.label} seconds={part.seconds}>
+          <span style={{ flexGrow: part.seconds! }}
+            className={cn("min-w-1 basis-0 motion-safe:transition-[flex-grow] motion-safe:duration-300", partColor(part, i, sections))} />
+        </SectionTip>
       ))}
       {scale ? <span style={{ flexGrow: Math.max(0, scale - length.total) }} className="basis-0 motion-safe:transition-[flex-grow] motion-safe:duration-300" /> : null}
     </div>
   );
 }
 
-function LengthLegend({ length, order }: { length: ReturnType<typeof lengthOf>; order?: string[] }) {
+function LengthLegend({ length, sections }: { length: ReturnType<typeof lengthOf>; sections?: Section[] }) {
   return (
     <ul className="space-y-1 text-sm">
       {length.parts.map((part, i) => (
-        <li key={`${part.label}-${i}`} className="flex items-start gap-2">
-          <span aria-hidden className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", partColor(part, i, order))} />
-          <span className="min-w-0 flex-1">{part.label}</span>
-          <span className="shrink-0 tabular-nums text-muted-foreground">{part.seconds ? `${part.seconds} s` : ""}</span>
-        </li>
+        <SectionTip key={`${part.label}-${i}`} section={sections?.find((s) => s.id === part.section)}>
+          <li tabIndex={part.section ? 0 : undefined} className="flex items-start gap-2">
+            <span aria-hidden className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", partColor(part, i, sections))} />
+            <span className="min-w-0 flex-1">{part.label}</span>
+            <span className="shrink-0 tabular-nums text-muted-foreground">{part.seconds ? `${part.seconds} s` : ""}</span>
+          </li>
+        </SectionTip>
       ))}
     </ul>
   );
@@ -1597,7 +1634,6 @@ function LengthField({ label, current, options, sections, noOutline, pace, onCha
   const [preview, setPreview] = React.useState<string>();
   // One length on offer is the film's length, unless the user writes their own.
   const single = options.length === 1 && !(current && !current.length);
-  const order = sections?.map((s) => s.id);
   const cuts = options.map((option) => ({ option, length: lengthOf(option, pace) }));
   const shown = cuts.find((cut) => cut.option.id === (preview ?? current?.length))
     ?? cuts.find((cut) => cut.option.recommended) ?? cuts[0];
@@ -1625,8 +1661,8 @@ function LengthField({ label, current, options, sections, noOutline, pace, onCha
             <strong className="text-2xl tabular-nums">{formatSeconds(shown.length.total)}</strong>
             <span>{shown.option.reason || shown.option.covers}</span>
           </div>
-          <LengthBar length={shown.length} order={order} scale={Math.max(...cuts.map((cut) => cut.length.total))} />
-          <LengthLegend length={shown.length} order={order} />
+          <LengthBar length={shown.length} sections={sections} scale={Math.max(...cuts.map((cut) => cut.length.total))} />
+          <LengthLegend length={shown.length} sections={sections} />
           {shown.length.timedAt ? <p className="text-sm text-muted-foreground">{shown.length.timedAt}.</p> : null}
         </div>
       ) : null}
