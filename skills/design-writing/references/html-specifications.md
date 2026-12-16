@@ -246,10 +246,13 @@ Numbers have forms too, and a table is never one of them:
 - **Paired bars** for costs: today beside proposed for each cost, with the
   estimation method in a disclosure beside the chart.
 - **Mapping diagram** for how one set of things maps onto another (projects to
-  banks, tenants to stores): a Mermaid flowchart or sankey with excluded items
-  drawn in the excluded class.
+  banks, tenants to stores): a Mermaid flowchart with excluded items drawn in
+  the excluded class. A sankey carries no classes, so use one only when every
+  flow shown is included and the exclusions are named in its caption.
 - **Explorable example** for a correction or transformation rule: one real
   input the reader can change, showing the output and which rule produced it.
+  Use `states` with one state per fixed example input; for free input, see
+  [Make a rule explorable when that helps](#make-a-rule-explorable-when-that-helps).
 
 Interactive pieces replace text. They never sit beside the prose they repeat.
 Each one removes the paragraph, list or table that carried its content, and a

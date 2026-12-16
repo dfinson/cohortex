@@ -315,7 +315,9 @@ recipe.
 Use decisive observable checks against the contract above, not a second
 requirements catalogue. Keep it a short summary that links back to the rules
 it checks: a criterion names what evidence establishes success, never the
-rule again. A check may cover related rules while keeping distinct pass
+rule again, and sets its `rule` field to the rule's anchor id (with
+`ruleTitle` as its readable name) so the card links back. A check may cover
+related rules while keeping distinct pass
 conditions explicit.
 Follow with **Risky paths** for failures that need a real flow to expose them:
 name the predicted defect, real entry point and observable result, not a
