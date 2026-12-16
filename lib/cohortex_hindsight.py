@@ -114,8 +114,11 @@ def _process_alive(pid):
 
 
 def _session_open(entry, now):
-    """A session stays open while its host process runs, or until it has been quiet for STALE_SESSION_SECONDS."""
-    return now - entry.get("seen", now) <= STALE_SESSION_SECONDS or _process_alive(entry.get("pid", 0))
+    """A session stays open while its host process runs; with no known process, until it has been quiet for STALE_SESSION_SECONDS."""
+    pid = entry.get("pid", 0)
+    if pid > 0:
+        return _process_alive(pid)
+    return now - entry.get("seen", now) <= STALE_SESSION_SECONDS
 
 
 def _session_of(host, body):
@@ -335,7 +338,14 @@ class CohortexHttpExtension(HttpExtension):
         state = self.state
         router = APIRouter()
 
+        # A browser page can post a simple form to loopback but cannot send a JSON content type without a CORS
+        # preflight, so every POST route requires one. All hooks and the bridge send application/json.
+        def json_only(request):
+            if not request.headers.get("content-type", "").lower().startswith("application/json"):
+                raise HTTPException(status_code=415, detail="application/json required")
+
         async def body_of(request):
+            json_only(request)
             try:
                 body = await request.json()
             except Exception:
@@ -380,14 +390,8 @@ class CohortexHttpExtension(HttpExtension):
                 state.drop(key)
             return {}
 
-        # A browser page can post a simple form to loopback but cannot send a JSON content type without a CORS preflight.
-        def json_only(request):
-            if not request.headers.get("content-type", "").lower().startswith("application/json"):
-                raise HTTPException(status_code=415, detail="application/json required")
-
         @router.post("/supersede")
         async def supersede_route(request: Request):
-            json_only(request)
             body = await body_of(request)
             state.touch()
             return {"superseded": await supersede(memory, body["bank_id"], body["document_id"])}
