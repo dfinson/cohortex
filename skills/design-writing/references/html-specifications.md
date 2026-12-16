@@ -480,8 +480,8 @@ rule. Preserve usable static content when optional interaction is unavailable.
 
 Check the built page as a reader would, against every rule above and the
 template's [Approval checks](../../spec-delivery/references/spec-template.md#approval-checks),
-which govern repeated facts, tables and form: the table of contents and
-canvas, no visible hash, each number in the form
+which govern repeated facts, tables and form. Also check the table of
+contents and canvas, no visible hash, each number in the form
 [Use the medium](#use-the-medium) gives it,
 self-explaining figures and their motion, the opening and shape, no
 paragraph that should be a component, product frames against real captures,
