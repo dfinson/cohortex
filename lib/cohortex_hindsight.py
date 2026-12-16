@@ -89,6 +89,35 @@ def resolve_bank(cwd):
     return bank, "" if branch == "HEAD" else branch
 
 
+def _process_alive(pid):
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5  # access denied: the process exists
+        try:
+            code = ctypes.c_ulong()
+            return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def _session_open(entry, now):
+    """A session stays open while its host process runs, or until it has been quiet for STALE_SESSION_SECONDS."""
+    return now - entry.get("seen", now) <= STALE_SESSION_SECONDS or _process_alive(entry.get("pid", 0))
+
+
 def _session_of(host, body):
     if host == "claude":
         return body.get("session_id") or ""
@@ -287,7 +316,7 @@ class CohortexHttpExtension(HttpExtension):
             await asyncio.sleep(30)
             now = time.monotonic()
             for key, entry in list(self.state.sessions.items()):
-                if now - entry.get("seen", now) > STALE_SESSION_SECONDS:
+                if not _session_open(entry, now):
                     self.state.sessions.pop(key, None)
             if self.state.sessions or now - self.state.last_activity < IDLE_SECONDS or self.memory is None:
                 continue
@@ -315,11 +344,11 @@ class CohortexHttpExtension(HttpExtension):
             return {"ok": True, "sessions": len(state.sessions)}
 
         @router.post("/session-start")
-        async def session_start(request: Request, host: str = "copilot"):
+        async def session_start(request: Request, host: str = "copilot", pid: int = 0):
             body = await body_of(request)
             session = _session_of(host, body)
             bank, branch = resolve_bank(body.get("cwd"))
-            state.touch(f"{host}:{session}", {"bank": bank})
+            state.touch(f"{host}:{session}", {"bank": bank, "pid": pid if _process_alive(pid) else 0})
             text = await session_context(memory, bank, branch, session)
             return host_reply(host, "SessionStart", text)
 
