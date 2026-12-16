@@ -17,7 +17,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from hindsight_api.engine.response_models import Budget
 from hindsight_api.engine.search.tags import TagGroupLeaf, TagGroupNot
@@ -249,7 +249,7 @@ async def latest_checkpoint(memory, bank, branch, session):
     for tags in candidates:
         try:
             page = await memory.list_documents(
-                bank, tags=tags, tags_match="all_strict", time_field="updated_at",
+                bank, tags=tags, tags_match="all_strict", tag_groups=[NOT_SUPERSEDED], time_field="updated_at",
                 start_date=since, limit=1, request_context=_ctx(),
             )
             items = page.get("items") or []
@@ -325,6 +325,9 @@ class CohortexHttpExtension(HttpExtension):
                     continue
             except Exception:
                 continue
+            # A session or save may have arrived while pending_saves ran.
+            if self.state.sessions or time.monotonic() - self.state.last_activity < IDLE_SECONDS:
+                continue
             await stop_server(self.memory)
 
     def get_router(self, memory):
@@ -377,14 +380,21 @@ class CohortexHttpExtension(HttpExtension):
                 state.drop(key)
             return {}
 
+        # A browser page can post a simple form to loopback but cannot send a JSON content type without a CORS preflight.
+        def json_only(request):
+            if not request.headers.get("content-type", "").lower().startswith("application/json"):
+                raise HTTPException(status_code=415, detail="application/json required")
+
         @router.post("/supersede")
         async def supersede_route(request: Request):
+            json_only(request)
             body = await body_of(request)
             state.touch()
             return {"superseded": await supersede(memory, body["bank_id"], body["document_id"])}
 
         @router.post("/shutdown")
-        async def shutdown():
+        async def shutdown(request: Request):
+            json_only(request)
             asyncio.get_running_loop().call_later(0.2, lambda: asyncio.ensure_future(stop_server(memory)))
             return {"stopping": True}
 
