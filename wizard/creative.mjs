@@ -93,7 +93,7 @@ export function validateLaunch(launch, itemsById) {
   const shape = typeof context.shape === "string" ? context.shape.trim().toLowerCase() : "";
   if (!SHAPES.includes(shape)) throw new Error(`context.shape must name the order the explanation takes, one of: ${SHAPES.join(", ")}.`);
   const startsFrom = text(context.startsFrom, 300);
-  if (!startsFrom) throw new Error("context.startsFrom must say where the viewer starts, such as a person typing their request.");
+  if (!startsFrom) throw new Error("context.startsFrom must say where the viewer starts, such as the user typing their request.");
   const whole = text(context.whole, 600);
   if (!whole) throw new Error("context.whole must state the whole idea in a sentence or two, before any part of it.");
   const preferences = (Array.isArray(context.preferences) ? context.preferences : []).filter(isObject).map((pref) => {

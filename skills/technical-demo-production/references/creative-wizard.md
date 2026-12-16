@@ -41,7 +41,7 @@ Write `<film>.launch.json` in the film's workspace:
   "context": {
     "title": "Dry run plans", "intent": "...", "subject": "...", "audience": "...", "scope": "...",
     "shape": "process",
-    "startsFrom": "A developer types a request into Copilot",
+    "startsFrom": "The user types a request into Copilot",
     "whole": "One or two sentences that state the whole idea before any part of it.",
     "objectives": ["..."], "evidence": ["..."], "constraints": ["..."],
     "preferences": [
@@ -118,7 +118,7 @@ Write `<film>.launch.json` in the film's workspace:
   explanation takes, one of the shapes in `reasoning-first-writing`
   (`process`, `system`, `concept`, `argument`, `comparison`, `finding`,
   `incident`, `proposal`, `defect`). `startsFrom` is where the viewer starts,
-  for example the person typing their request. `whole` states the whole idea in a sentence or two. Every
+  for example the user typing their request. `whole` states the whole idea in a sentence or two. Every
   outline is built from these three, and the brief carries them. The page
   shows each outline as its title, its numbered sections and its reason.
 - The outline stage replaces the old story stage. A launch that still names

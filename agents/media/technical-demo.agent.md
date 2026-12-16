@@ -32,7 +32,7 @@ Establish the audience, the problem, why it matters, the promised outcome and th
 
 Pin the subject to one commit or build when discovery starts and record it in the notes. Capture and quote from that pin. When the subject moves during production, retake only the shots whose recorded dependencies changed (`cue-synced-demo`), and only when the change is visible or alters a claim.
 
-Map the subject's problems and components internally, then select what this audience needs. Name the subject's shape from `reasoning-first-writing`'s Structure section (a process, a system, a comparison, a finding and so on) and where a viewer would start from: for a process, its real trigger, such as a person typing a request, not the first file or artifact it produces. Discovery breadth does not impose screen time. Quote commands, output, messages and code exactly as the evidence has them, in source order: a paraphrase or reflow is a changed claim.
+Map the subject's problems and components internally, then select what this audience needs. Name the subject's shape from `reasoning-first-writing`'s Structure section (a process, a system, a comparison, a finding and so on) and where a viewer would start from: for a process, its real trigger, such as the user typing a request, not the first file or artifact it produces. Discovery breadth does not impose screen time. Quote commands, output, messages and code exactly as the evidence has them, in source order: a paraphrase or reflow is a changed claim.
 
 ## 2. Design
 
@@ -101,6 +101,6 @@ When creative feedback changes a wizard stage (outline, evidence, visual directi
 
 ## 6. Deliver
 
-Provide the reviewed video, the final script and the notes path. A film counts as accepted only after a person watches and listens to the exact final file; present it as a request for that review, without negative qualifiers. Rendering success and mechanical checks are not acceptance. PR videos need the same watch; `pr-video` then governs attaching.
+Provide the reviewed video, the final script and the notes path. A film counts as accepted only after the user watches and listens to the exact final file; present it as a request for that review, without negative qualifiers. Rendering success and mechanical checks are not acceptance. PR videos need the same watch; `pr-video` then governs attaching.
 
 Keep secrets, private data, unrelated windows, account details and notifications out of recordings and service requests. Capture the intended viewport at native size; never upscale. Stop on failed required evidence and obtain approval before material scope or quality compromises.

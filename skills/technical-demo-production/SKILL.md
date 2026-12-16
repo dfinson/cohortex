@@ -32,7 +32,7 @@ A scene is built from its entry alone, so a subagent can build it without the co
 
 ## Post the outline card
 
-As production starts, post a short card in chat: the chosen outline (its shape, where the viewer starts from, the whole and its sections in order), the opening line, one line per beat under its section (time, what is shown, the seam into the next) and the planned length. It previews the structure and does not wait for a reply.
+As production starts, post a short card in chat: the chosen outline's title and its sections in order, each with its heading and what it says, the opening line, one line per beat under its section (time, what is shown, the seam into the next) and the planned length. It previews the structure and does not wait for a reply.
 
 ## Compose before coding
 
