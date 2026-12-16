@@ -155,19 +155,19 @@ Write `<film>.launch.json` in the film's workspace:
   page uploads into `<film>.tracks/` beside the launch file, or by entering
   its full path. Either way the wizard measures it and plays it back.
 - The user closes every open decision with an option, a library item or
-  their own words; Finish stays unavailable and names what is still open
-  until they have.
+  their own words; Complete and send to Technical Demo stays unavailable and
+  names what is still open until they have.
 - `previous` names the earlier brief when reopening one stage; mark every
   other stage `settled` and the brief keeps their earlier decisions unchanged.
 
-The wizard is a reading site built on the shared spec-site template that the
-installer places at `~/.cohortex/spec-site`, the same foundation as
-specifications and code reviews. The launch file becomes a small Hugo site
-with one page per stage (Outline, Evidence, Visual direction, Motion, Audio,
-Delivery) and a Brief page. The spec-site server serves it with the wizard as
-its extension, so every page keeps the template's comments, replies and
-sharing, in a dark appearance. Only the owner link can make picks or
-finish; reviewers comment.
+The wizard is built on the shared spec-site template that the installer
+places at `~/.cohortex/spec-site`, the same foundation as specifications and
+code reviews. The launch file becomes a small Hugo site with one full-page
+view per stage (Outline, Evidence, Visual direction, Motion, Audio, Delivery)
+and a Summary page. The spec-site server serves it with the wizard as its
+extension, so every page keeps the template's comments, replies and sharing,
+in a dark appearance. Only the owner link can make picks or complete the
+brief; reviewers comment.
 
 Start `node ~/.cohortex/creative-wizard/server.mjs --launch <file>` in the
 background. It prints one JSON line per event and never opens a browser:
@@ -183,9 +183,8 @@ background. It prints one JSON line per event and never opens a browser:
 - `{"event":"closed"}` when stopped, or `{"event":"error","error":"..."}`
   with exit 2 for a bad launch or a review server that did not start.
 
-The Brief page has Finish instead of Approve: it writes the brief and records
-the completion, which ends the run. Finish stays unavailable and names what is
-still open until every open decision is closed.
+The Summary page has Complete and send to Technical Demo instead of Approve:
+it writes the brief and records the completion, which ends the run.
 
 When the user wants colleagues to comment, the owner page's Share hosts the
 review port through a dev tunnel, as `spec-delivery`'s collaborative review

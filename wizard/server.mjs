@@ -1,6 +1,7 @@
 // Launches the creative direction wizard as a spec site. The launch file becomes a small Hugo site built with the
 // spec-site layouts, one page per stage, served by the spec-site server with creative.mjs as its extension. Reviewers
-// comment on any page through the same review store, the owner makes the picks, and Finish writes the brief.
+// comment on any page through the same review store, the owner makes the picks, and completing the Summary
+// page writes the brief.
 //   node server.mjs --launch <film>.launch.json [--home dir]
 // Prints one JSON line per event: ready (owner url, review url, state, brief, store), then complete when the brief is
 // written, closed on a signal, or error.
@@ -26,7 +27,7 @@ const PAGES = [
   { stage: "motion", title: "Motion", says: "How things move and how one section hands over to the next." },
   { stage: "audio", title: "Audio", says: "The voice, the music and how they are mixed." },
   { stage: "delivery", title: "Delivery", says: "Length, format and where the film goes." },
-  { stage: "summary", title: "Brief", says: "Every decision in one place. Finish writes the brief the film is made from." },
+  { stage: "summary", title: "Summary", says: "Every decision in one place. Complete and send to Technical Demo writes the brief the film is made from." },
 ];
 
 // The installed spec site sits beside the wizard; in this repository it is templates/spec-site.

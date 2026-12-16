@@ -277,9 +277,9 @@ The Technical Demo creative direction wizard is such a site. Its launcher
 builds it with these layouts through a second `hugo.yaml` passed after this
 folder's (`--config "hugo.yaml,<site>/hugo.yaml"`) and serves it with
 `creative.mjs` as the extension. `/status` reports `kind: creative-brief`,
-Share works as on a specification, and Approve is hidden: the owner's Finish
-on the brief page writes the brief and `<store>/closed.json`, which closes the
-review.
+Share works as on a specification, and Approve is hidden: the owner's Complete
+and send to Technical Demo on the Summary page writes the brief and
+`<store>/closed.json`, which closes the review.
 
 ## Figures
 
