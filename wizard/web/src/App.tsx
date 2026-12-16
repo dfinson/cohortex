@@ -475,7 +475,7 @@ function reviewAnswers(stage: Stage, session: Session, state: WizardState, names
   const questions = questionsFor(stage, s, session, outline);
   const answers: { id: string; label: string; text: string; source?: string }[] = [];
   const add = (q: Question, text?: string, source?: string) => {
-    answers.push({ id: q.id, label: q.label, text: text || "Not decided yet", source: source && SOURCE_WORDS[source] });
+    answers.push({ id: q.id, label: q.label, text: text || "", source: source && SOURCE_WORDS[source] });
   };
   if (s.settled) {
     add(questions[0], s.value, s.source);
@@ -488,7 +488,7 @@ function reviewAnswers(stage: Stage, session: Session, state: WizardState, names
       const cut = q.id === "duration" && outline?.lengths.find((l) => l.id === field?.length || (!field && q.automatic));
       if (cut) {
         const timed = lengthOf(cut, paceFor(chosenVoice(session, state), session.context.paces));
-        add(q, `${formatSeconds(timed.total)}: ${cut.covers}`, field?.source ?? "only");
+        add(q, `${formatSeconds(timed.total)} (${cut.covers})`, field?.source ?? "only");
       } else if (q.id === "voice" && field?.value) add(q, spokenName(field.value), field.source);
       else if (field?.measured?.path) add(q, fileName(field.measured.path), field.source);
       else add(q, [field?.id && names(field.id), field?.value].filter(Boolean).join(", "), field?.source);
@@ -912,29 +912,44 @@ function SummaryList({ rows, onEdit }: {
   rows: { stage: Stage; answers: ReturnType<typeof reviewAnswers> }[];
   onEdit?: (stage: Stage, id: string) => void;
 }) {
+  const pending = rows.flatMap(({ stage, answers }) => answers.filter((a) => !a.text).map((a) => ({ ...a, stage })));
   return (
     <ul className="divide-y">
-      {rows.map(({ stage, answers }) => (
+      {rows.filter(({ answers }) => answers.some((a) => a.text)).map(({ stage, answers }) => (
         <li key={stage} className="grid gap-2 py-3 sm:grid-cols-[10rem_1fr] sm:items-start">
           <h3 className="py-1 font-semibold text-primary">{LABEL[stage]}</h3>
           <div>
-            {answers.map(({ id, label, text, source }) => {
+            {answers.filter((a) => a.text).map(({ id, label, text, source }) => {
               const content = <>
                 {label !== LABEL[stage] ? <span className="text-muted-foreground">{label}: </span> : null}
                 {text}
-                {source ? <span className="ml-3 text-sm text-muted-foreground">{source}</span> : null}
+                {source ? <span className="ml-2 text-sm text-muted-foreground"> ({source.toLowerCase()})</span> : null}
               </>;
               return onEdit ? (
                 <button key={label + id} type="button" className="group flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-card"
                   aria-label={`Edit ${label}: ${text}`} onClick={() => onEdit(stage, id)}>
                   <span className="flex-1">{content}</span>
-                  <Pencil aria-hidden className="size-3.5 text-primary opacity-50 group-hover:opacity-100" />
+                  <Pencil aria-hidden className="size-3.5 text-primary opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
                 </button>
               ) : <p className="px-2 py-1" key={label + id}>{content}</p>;
             })}
           </div>
         </li>
       ))}
+      {pending.length ? (
+        <li className="grid gap-2 py-3 sm:grid-cols-[10rem_1fr] sm:items-start">
+          <h3 className="py-1 font-semibold text-primary">Still open</h3>
+          <div className="px-2 py-1 leading-8 text-muted-foreground">
+            {pending.map(({ stage, id, label }, i) => (
+              <React.Fragment key={`${stage}:${id}`}>
+                {i ? ", " : null}
+                {onEdit ? <button type="button" className="text-left underline-offset-4 hover:text-primary hover:underline"
+                  onClick={() => onEdit(stage, id)}>{label}</button> : label}
+              </React.Fragment>
+            ))}
+          </div>
+        </li>
+      ) : null}
     </ul>
   );
 }
