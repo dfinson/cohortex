@@ -85,7 +85,7 @@ Copilot CLI sends HTTP hooks to a loopback address only when `COPILOT_HOOK_ALLOW
 
 Each repository has its own memory bank, named after its `origin` repository. Preferences and environment guidance live in the `global` bank.
 
-On Windows, Hindsight's embedded PostgreSQL needs the [Microsoft Visual C++ 2015-2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe). The installer checks for it before downloading anything and stops with that link when it is missing; it does not install it for you. To use an external PostgreSQL instead, set `HINDSIGHT_API_DATABASE_URL` before installing (or in `~/.cohortex/memory/.env`), and the runtime is no longer required.
+On Windows, Hindsight's embedded PostgreSQL needs the [Microsoft Visual C++ 2015-2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe). The installer checks for it before downloading anything and stops with that link when it is missing; it does not install it for you. To use an external PostgreSQL instead, set `HINDSIGHT_API_DATABASE_URL` before the first install, and the runtime is no longer required. After that, `~/.cohortex/memory/.env` decides the store and reinstalling keeps it, so to switch an existing install, edit `HINDSIGHT_API_DATABASE_URL` there; the memory already in the embedded database stays there and does not move to the external one.
 
 ### The memory model
 
