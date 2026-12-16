@@ -85,6 +85,8 @@ Copilot CLI sends HTTP hooks to a loopback address only when `COPILOT_HOOK_ALLOW
 
 Each repository has its own memory bank, named after its `origin` repository. Preferences and environment guidance live in the `global` bank.
 
+On Windows, Hindsight's embedded PostgreSQL needs the [Microsoft Visual C++ 2015-2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe). The installer checks for it before downloading anything and stops with that link when it is missing; it does not install it for you. To use an external PostgreSQL instead, set `HINDSIGHT_API_DATABASE_URL` before installing (or in `~/.cohortex/memory/.env`), and the runtime is no longer required.
+
 ### The memory model
 
 Hindsight extracts facts with a language model you choose. Set `HINDSIGHT_API_LLM_PROVIDER` (and its `HINDSIGHT_API_LLM_API_KEY` and `HINDSIGHT_API_LLM_MODEL`) before installing to pick any provider Hindsight supports. Otherwise the installer uses the first of these it finds: `ANTHROPIC_API_KEY` (Claude Haiku 5.5), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, then the sign-in of Copilot CLI, Codex or Cursor. The choice is written to `~/.cohortex/memory/.env`, readable only by you; edit it there to change it later. Installation stops with a message when no model is available.
