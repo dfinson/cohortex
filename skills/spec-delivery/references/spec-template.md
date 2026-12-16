@@ -316,8 +316,9 @@ recipe.
 
 Use decisive observable checks against the contract above, not a second
 requirements catalogue. Keep it a short summary that links back to the rules
-it checks through the acceptance card's `rule` and `ruleTitle` fields (the
-template's README documents them): a criterion names what evidence
+it checks through the acceptance card's `rule` field (the rule heading's
+generated id, or an explicit `{#id}` on it) and `ruleTitle` (its readable
+name): a criterion names what evidence
 establishes success, never the rule again. A check may cover related rules
 while keeping distinct pass conditions explicit.
 Follow with **Risky paths** for failures that need a real flow to expose them:
