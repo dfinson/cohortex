@@ -646,7 +646,15 @@ export async function measureTrack(path) {
   const summary = loud.stderr.slice(loud.stderr.lastIndexOf("Summary:"));
   const lufs = Number.parseFloat(/I:\s+(-?[\d.]+|-inf)\s+LUFS/.exec(summary)?.[1]);
   const truePeak = Number.parseFloat(/True peak:\s+Peak:\s+(-?[\d.]+|-inf)\s+dBFS/.exec(summary)?.[1]);
-  return { path, seconds: Math.round(seconds * 100) / 100, lufs, truePeak };
+  // The existing loudness pass reports each channel's peak every 100 ms. Bin those frames for the seek bar.
+  const frames = [...loud.stderr.matchAll(/FTPK:\s*([-\d.inf ]+)\s+dBFS/g)];
+  const peaks = Array(Math.min(96, frames.length)).fill(0);
+  frames.forEach(([, channels], i) => {
+    const level = Math.max(...channels.trim().split(/\s+/).map((db) => db === "-inf" ? -Infinity : Number(db)));
+    const bin = Math.floor(i * peaks.length / frames.length);
+    if (Number.isFinite(level)) peaks[bin] = Math.max(peaks[bin], Math.round(100 * 10 ** (level / 20)));
+  });
+  return { path, seconds: Math.round(seconds * 100) / 100, lufs, truePeak, peaks };
 }
 // Opens one wizard session for a launch file: validates it, measures its tracks and resumes a saved state.
 export async function openSession({ launch: launchPath, home = homedir() }) {
@@ -664,7 +672,13 @@ export async function openSession({ launch: launchPath, home = homedir() }) {
   const identity = (raw.context?.preferences ?? []).find?.((pref) => pref?.stage === "visual" && pref?.field === "identity" && pref?.source === "subject");
   if (identity) itemsById.set("cohortex:option/identity-derived", identityOption(identity));
   const launch = validateLaunch(raw, itemsById);
-  launch.context.tracks = await Promise.all(launch.context.tracks.map(measureTrack));
+  const peaks = new Map();
+  const measure = async (path) => {
+    const { peaks: bars, ...track } = await measureTrack(path);
+    peaks.set(path, bars);
+    return track;
+  };
+  launch.context.tracks = await Promise.all(launch.context.tracks.map(measure));
   // Only tracks the user supplied, at launch or measured in the wizard, can be played back.
   const playable = new Set(launch.context.tracks.map((track) => track.path));
   // A stage settled from a previous brief carries its decision; show it to the user in words.
@@ -693,7 +707,7 @@ export async function openSession({ launch: launchPath, home = homedir() }) {
     for (const entry of Object.values(state.stages[stage]?.fields ?? {})) {
       if (!entry.measured) continue;
       try {
-        entry.measured = measuredOnly(await measureTrack(entry.measured.path));
+        entry.measured = measuredOnly(await measure(entry.measured.path));
         playable.add(entry.measured.path);
       } catch {
         delete entry.measured;
@@ -701,7 +715,7 @@ export async function openSession({ launch: launchPath, home = homedir() }) {
     }
   }
   writeAtomic(statePath, state);
-  return { info, classification, rules, items, itemsById, browsable, launch, playable, statePath, briefPath, tracksDir, previous, launchHash, state };
+  return { info, classification, rules, items, itemsById, browsable, launch, playable, measure, peaks, statePath, briefPath, tracksDir, previous, launchHash, state };
 }
 
 export const PREFIX = "/_creative/";
@@ -808,7 +822,7 @@ export function creativeHandler(session, { store } = {}) {
       }
       if (path === "/api/measure" && req.method === "POST") {
         const request = await body(req);
-        const measured = await measureTrack(request.path);
+        const measured = await session.measure(request.path);
         playable.add(measured.path);
         return send(res, 200, measured);
       }
@@ -837,13 +851,14 @@ export function creativeHandler(session, { store } = {}) {
         }).catch((error) => { rmSync(tmp, { force: true }); throw error; });
         const target = join(tracksDir, `${stem}-${digest.digest("hex").slice(0, 12)}${ext}`);
         renameSync(tmp, target);
-        const measured = await measureTrack(target);
+        const measured = await session.measure(target);
         playable.add(measured.path);
         return send(res, 200, measured);
       }
-      if (path === "/api/track" && req.method === "GET") {
+      if ((path === "/api/track" || path === "/api/peaks") && req.method === "GET") {
         const track = url.searchParams.get("path") ?? "";
         if (!playable.has(track)) return send(res, 404, { error: "Not found" });
+        if (path === "/api/peaks") return send(res, 200, session.peaks.get(track));
         const size = statSync(track).size;
         const headers = { "Content-Type": AUDIO_TYPES[extname(track).toLowerCase()], "Accept-Ranges": "bytes", "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff" };

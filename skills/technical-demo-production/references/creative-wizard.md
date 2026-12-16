@@ -102,9 +102,10 @@ Write `<film>.launch.json` in the film's workspace:
   everything chosen goes into the film together; in evidence, each piece
   chosen for a part appears in that part. Each `reason` says what the option would do for
   this film. The page shows the reason on the card, and the item's general
-  description only when it has no reason. A
-  shortlisted option has a preview (a clip, still or demo the library
-  carries). Items with no preview stay reachable in the library browser, and a
+  description only when it has no reason. Use the installed clips, stills,
+  demos and shared type and palette specimen. Browsing requires no new
+  renders, voice samples or model calls. Hover or focus previews an option.
+  Clicking it changes the pick. Items with no preview stay reachable in the library browser, and a
   launch that shortlists one is refused.
 - Audio (voice, narration, music, rhythm, sound, mix) and delivery (duration,
   format, viewing) are fields the page always shows. `fieldReasons` maps an
@@ -151,7 +152,8 @@ Write `<film>.launch.json` in the film's workspace:
   `section`, and must cover every section. A shorter film covers every section
   at less depth, and a length that drops a section is refused. A part is a recording with its measured `seconds` or narration
   with the `words` of its drafted lines. A part's `label` names what it shows, such as "The plan". The card
-  shows the timing method once for the whole length, so the label carries only the part's name. Narration is timed at the chosen
+  shows the timing method once for the whole length, so the label carries only the part's name. The duration
+  choices share a timeline on the same scale. Narration is timed at the chosen
   voice's measured pace from `context.paces`, a number recorded after an
   earlier film in that voice. When the chosen voice has no recorded pace, the
   first measured voice's pace is used and the label names it, for example
@@ -162,7 +164,8 @@ Write `<film>.launch.json` in the film's workspace:
   also write their own length. An outline with one length shows it as the
   film's length, and the brief records its source as `only`.
 - Evidence is chosen per section of the chosen outline, from that section's
-  `evidence`. A section with no evidence is narration only. A section offering one piece
+  `evidence`. Selecting a scene in the storyboard shows its choices below.
+  A section with no evidence is narration only. A section offering one piece
   of evidence shows it, and the brief carries that section with `only: true`. Choosing another
   outline clears the evidence and length picked for the previous one.
 - A settled outline stage may carry its `outline` (or `decision.outline`), so
@@ -207,10 +210,11 @@ background. It prints one JSON line per event and never opens a browser:
 - `{"event":"closed"}` when stopped, or `{"event":"error","error":"..."}`
   with exit 2 for a bad launch or a review server that did not start.
 
-A tray along the bottom of every page counts the decisions left and links to
-the stages that hold them. It also holds Comments, Back and Next, and Review
-and send, which jumps to the Summary page. The breadcrumb across the top
-marks each stage as current, done, settled or open.
+The bottom tray links to the first outstanding decision's stage and shows
+the save status and next step. The breadcrumb across the top shows progress
+and links to every stage, including Review and send. Comments sit beside Share.
+Drag the outline deck or use the left and right keys to compare outlines.
+Press Enter on a focused outline or click a card to select it.
 
 The Summary page ends with Complete and send to Technical Demo. It writes the
 brief and records the completion, and the run ends.

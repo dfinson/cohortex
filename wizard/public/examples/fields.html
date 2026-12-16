@@ -89,7 +89,7 @@
   }
   pick();
   render(0);
-  requestAnimationFrame(tick);
+  if (window.parent === window) requestAnimationFrame(tick);
   if (window.parent !== window) window.parent.postMessage({ type: "motion-demo:ready" }, "*");
 })();
 </script>
