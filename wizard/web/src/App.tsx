@@ -134,13 +134,29 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown; ke
   return data as T;
 }
 
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+const reducedMotion = () => motionPreference.matches;
+function watchMotion(change: () => void) {
+  motionPreference.addEventListener("change", change);
+  return () => motionPreference.removeEventListener("change", change);
+}
 
-// Plays a demo page by posting its timeline position while the frame is on screen, looping 0 to 8 seconds.
-function DemoFrame({ src, title, active }: { src: string; title: string; active: boolean }) {
+// Ordinary demos use the eight-second seek protocol. A brand showcase owns its
+// timeline and replaces its poster only when the player reports readiness.
+function DemoFrame({ src, title, active, poster }: { src: string; title: string; active: boolean; poster?: React.ReactNode }) {
   const box = React.useRef<HTMLDivElement>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);
   const [scale, setScale] = React.useState(0.25);
+  const [ready, setReady] = React.useState(false);
+  const showcase = Boolean(poster);
+  React.useLayoutEffect(() => {
+    if (!showcase) return;
+    const receive = (event: MessageEvent) => {
+      if (event.source === frame.current?.contentWindow && event.data?.type === "openmotion:brand-preview-ready") setReady(true);
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [showcase]);
   React.useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -150,6 +166,7 @@ function DemoFrame({ src, title, active }: { src: string; title: string; active:
     return () => resize.disconnect();
   }, []);
   React.useEffect(() => {
+    if (showcase) return;
     const post = (time: number) => frame.current?.contentWindow?.postMessage({ type: "motion-demo:seek", time }, "*");
     if (!active) {
       post(4);
@@ -163,19 +180,20 @@ function DemoFrame({ src, title, active }: { src: string; title: string; active:
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [active, src]);
+  }, [active, src, showcase]);
   return (
     <div ref={box} className="relative aspect-video w-full overflow-hidden bg-black">
+      {!ready && poster}
       <iframe
         ref={frame}
         src={src}
-        onLoad={(e) => e.currentTarget.contentWindow?.postMessage({ type: "motion-demo:seek", time: 4 }, "*")}
+        onLoad={showcase ? undefined : (e) => e.currentTarget.contentWindow?.postMessage({ type: "motion-demo:seek", time: 4 }, "*")}
         title={`${title} example`}
         sandbox="allow-scripts"
         tabIndex={-1}
         aria-hidden="true"
         className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
-        style={{ width: 1280, height: 720, transform: `scale(${scale})` }}
+        style={{ width: 1280, height: 720, transform: `scale(${scale})`, opacity: showcase && !ready ? 0 : 1 }}
       />
     </div>
   );
@@ -186,6 +204,7 @@ function ExampleView({ item, assets, active }: { item: Item; assets: string; act
   const box = React.useRef<HTMLDivElement>(null);
   const [visible, setVisible] = React.useState(false);
   const { preview } = React.useContext(SelectContext);
+  const reduce = React.useSyncExternalStore(watchMotion, reducedMotion);
   React.useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -196,9 +215,30 @@ function ExampleView({ item, assets, active }: { item: Item; assets: string; act
   if (!item.example) return null;
   return (
     <div ref={box} className="aspect-video min-w-0 w-full self-center">
-      {visible ? <MediaView item={item} assets={assets} active={(active ?? preview) && !reducedMotion()} /> : null}
+      {visible ? <MediaView item={item} assets={assets} active={(active ?? preview) && !reduce} /> : null}
     </div>
   );
+}
+
+function showcaseUrl(item: Item, assets: string) {
+  const params = new URLSearchParams({ id: item.id });
+  if (item.id === "cohortex:option/identity-derived" && item.example?.type === "specimen") {
+    const t = item.example.tokens;
+    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    // Resolve even OKLCH and HSL through the browser's own sRGB conversion.
+    const colors = { bg: t.bg, fg: t.fg, accent: t.accent ?? t.fg, accentOn: t.accentOn ?? t.bg, surface: t.surface ?? t.bg };
+    for (const [key, color] of Object.entries(colors)) {
+      if (!CSS.supports("color", color)) return null;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      if (a !== 255) return null;
+      params.set(key, "#" + [r, g, b].map((n) => n.toString(16).padStart(2, "0")).join(""));
+    }
+  }
+  return `${assets}showcase/film?${params}`;
 }
 
 function MediaView({ item, assets, active }: { item: Item; assets: string; active: boolean }) {
@@ -212,13 +252,12 @@ function MediaView({ item, assets, active }: { item: Item; assets: string; activ
   }
   if (ex.type === "image") return <img src={media(ex.file)} alt="" loading="lazy" className="aspect-video w-full bg-black object-contain" />;
   if (ex.type === "specimen" || ex.type === "palette") {
-    if (ex.cover) return <img src={media(ex.cover)} alt="" loading="lazy" className="aspect-video w-full bg-black object-contain" />;
     const t = ex.type === "specimen" ? ex.tokens ?? {} : ex.style ?? {};
     const bg = t.bg ?? t.background ?? "#f7f7f7";
     const ink = t.fg ?? t.foreground ?? "#202125";
     const accent = t.accent ?? t.primary ?? ink;
     const colors = ex.type === "specimen" ? ex.swatches : ex.palette;
-    return (
+    const poster = ex.cover ? <img src={media(ex.cover)} alt="" loading="lazy" className="aspect-video w-full bg-black object-contain" /> : (
       <div className="specimen" style={{ backgroundColor: bg, backgroundImage: t.gradient, color: ink, fontFamily: t.fontBody ?? t.bodyFont }} aria-hidden>
         <div className="specimen-type">
           <span style={{ fontFamily: t.fontMono }}>00:01:24</span>
@@ -234,6 +273,8 @@ function MediaView({ item, assets, active }: { item: Item; assets: string; activ
         </div>
       </div>
     );
+    const src = active && showcaseUrl(item, assets);
+    return src ? <DemoFrame key={item.id} src={src} title={item.name} active poster={poster} /> : poster;
   }
   if (ex.type === "demo") {
     if (!active && ex.still) return <img src={`${assets}lib/${ex.still}`} alt="" loading="lazy" className="aspect-video w-full bg-black object-contain" />;
@@ -1246,7 +1287,7 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
   const all: Option[] = [...shown, ...extra.map((item) => ({ id: item.id, item }))];
   return (
     <>
-      <Preview label={LABEL[stage]} options={all} selected={choices} assets={session.assets} onChoose={toggle} thumbnails />
+      <Preview label={LABEL[stage]} options={all} selected={choices} assets={session.assets} onChoose={toggle} thumbnails playing={!browsing} />
       {!shown.length && !extra.length ? <Empty>No options were picked for this stage. Search the library or write your own.</Empty> : null}
       <div className="alternatives">
         <Button variant="ghost" onClick={() => setBrowsing(true)}><Search />Browse library</Button>
@@ -1278,8 +1319,8 @@ function OtherOutline({ text, selected, onChange }: { text: string; selected: bo
   );
 }
 
-function Preview({ label, options, selected, assets, onChoose, thumbnails }: {
-  label: string; options: Option[]; selected: string[]; assets: string; onChoose?: (id: string) => void; thumbnails?: boolean;
+function Preview({ label, options, selected, assets, onChoose, thumbnails, playing = true }: {
+  label: string; options: Option[]; selected: string[]; assets: string; onChoose?: (id: string) => void; thumbnails?: boolean; playing?: boolean;
 }) {
   const [preview, setPreview] = React.useState<string>();
   const active = options.find((o) => o.id === preview) ?? options.find((o) => o.id === selected.at(-1))
@@ -1289,7 +1330,7 @@ function Preview({ label, options, selected, assets, onChoose, thumbnails }: {
     <div className="preview-studio">
       <figure>
         <div className="preview-screen" onClick={onChoose ? () => onChoose(active.id) : undefined}>
-          {active.item.example ? <ExampleView item={active.item} assets={assets} active />
+          {active.item.example ? <ExampleView item={active.item} assets={assets} active={playing} />
             : <p className="grid aspect-video place-items-center p-6">{active.item.name}</p>}
         </div>
         <figcaption className="preview-caption">
@@ -1502,6 +1543,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   onToggle: (id: string) => void; remember: (items: Item[]) => void; fits: (item: Item) => boolean;
 }) {
   const [query, setQuery] = React.useState("");
+  const [preview, setPreview] = React.useState<string>();
   const [results, setResults] = React.useState<{ total: number; items: Item[] } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -1535,8 +1577,9 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
           <p className="text-sm text-muted-foreground" aria-live="polite">{loading ? "Searching" : results ? libraryCount(results, fits) : ""}</p>
           <ul className="grid gap-4 sm:grid-cols-2">
             {(results?.items ?? []).filter(fits).map((item) => (
-              <SelectCard key={item.id} picked={choices.includes(item.id)} onToggle={() => onToggle(item.id)} className="bg-background">
-                <ExampleView item={item} assets={session.assets} />
+              <SelectCard key={item.id} picked={choices.includes(item.id)} onToggle={() => onToggle(item.id)} className="bg-background"
+                onHover={() => setPreview(item.id)}>
+                <ExampleView item={item} assets={session.assets} active={preview === item.id ? undefined : false} />
                 <div className="space-y-2 p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <SelectTitle className="font-semibold">{item.name}</SelectTitle>

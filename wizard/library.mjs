@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const TEMPLATE_ID = /^motion-[a-z0-9][a-z0-9-]{0,80}$/;
 export const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -55,6 +55,30 @@ export function safeRead(root, rel, options) {
   const buffer = readFileSync(safePath(root, rel, options));
   if (isLfsPointer(buffer)) throw new Error(`Unavailable: ${rel} is a Git LFS pointer`);
   return buffer;
+}
+
+// These are the only executable parts of the pinned OpenMotion brand preview. Verify them
+// independently of the installed index before loading the generator or serving its runtime.
+export const showcasePath = "gateway/brand-showcase.ts";
+const showcasePlayer = "library/brand-kits/assets/gsap.min.js";
+const showcaseHashes = {
+  [showcasePath]: "7ca2938ba5f88cd615fe7a76782d8ce9b262430324c37fbb5a7fa632e8eff40c",
+  "shared/brand-kit.ts": "5faebff10672ed2896c12305dde74beb9b8966195d20479775edca83b6736ecd",
+  [showcasePlayer]: "92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb",
+};
+
+export function verifyShowcaseFile(rel, bytes) {
+  const digest = createHash("sha256").update(bytes.toString("utf8").replaceAll("\r\n", "\n")).digest("hex");
+  if (digest !== showcaseHashes[rel]) throw new Error(`OpenMotion preview checksum mismatch: ${rel}`);
+}
+
+export async function loadShowcase(root) {
+  const player = safeRead(root, showcasePlayer);
+  for (const rel of Object.keys(showcaseHashes)) verifyShowcaseFile(rel, rel === showcasePlayer ? player : safeRead(root, rel));
+  const { brandShowcase } = await import(pathToFileURL(safePath(root, showcasePath)).href);
+  const { entries } = JSON.parse(safeRead(root, "library/brand-kits/catalog.json").toString("utf8"));
+  const samples = new Map(entries.map(({ id, sample }) => [id, sample]));
+  return { brandShowcase, samples, player };
 }
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));

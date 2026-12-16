@@ -8,7 +8,7 @@ import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSyn
 import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_MEDIA, MEDIA_FILE, STAGES, conflictBetween, libraryInfo, loadClassification, readItems, safePath, searchItems } from "./library.mjs";
+import { MAX_MEDIA, MEDIA_FILE, STAGES, conflictBetween, libraryInfo, loadClassification, loadShowcase, readItems, safePath, searchItems } from "./library.mjs";
 
 export const LAUNCH_CONTRACT = "cohortex.creative-wizard.launch/1";
 export const BRIEF_CONTRACT = "cohortex.creative-brief/1";
@@ -78,7 +78,7 @@ function identitySpecimen(preference) {
 export function identityOption(preference) {
   return {
     id: "cohortex:option/identity-derived", source: "cohortex", kind: "option", field: "identity", name: "Derived from the subject",
-    description: "Keep the colors and type the subject already uses, as drawn in the specimen.", category: "Identity", tags: ["identity"],
+    description: "Keep the colors and type the subject already uses.", category: "Identity", tags: ["identity"],
     stages: ["visual"], license: "Apache-2.0", use: "apply-palette-type", reference: null, example: identitySpecimen(preference), conflicts: [],
     derivedFrom: preference.from ?? null,
   };
@@ -720,6 +720,31 @@ export async function openSession({ launch: launchPath, home = homedir() }) {
 
 export const PREFIX = "/_creative/";
 
+// The browser resolves the subject's CSS colors to sRGB. OpenMotion validates the
+// resulting style just like a catalog sample before interpolating it into the film.
+function subjectSample(item, params) {
+  const t = item.example.tokens;
+  const radius = t.radius ?? "0px";
+  const pixels = parseFloat(radius) * (radius.endsWith("em") ? 16 : 1);
+  return { name: item.name, typography: [], style: {
+    background: params.get("bg"), foreground: params.get("fg"), primary: params.get("accent"),
+    onPrimary: params.get("accentOn"), surface: params.get("surface"),
+    headingFont: t.fontDisplay ?? t.fontBody ?? "system-ui", bodyFont: t.fontBody ?? "system-ui",
+    radius: `${Math.round(pixels * 100) / 100}px`, gradient: "none",
+  } };
+}
+
+// DemoFrame handles sizing. Only a visible, active card mounts this playback bridge.
+const SHOWCASE_PLAYBACK = `<script>
+if (window.__timelines?.main) {
+  const film = window.__timelines.main;
+  const playback = () => document.hidden ? film.pause() : film.repeat(-1).play();
+  document.addEventListener("visibilitychange", playback);
+  playback();
+  parent.postMessage({ type: "openmotion:brand-preview-ready" }, "*");
+}
+</script></body>`;
+
 // Serves one session's routes under PREFIX. The spec-site server decides who is asking: `write` is true for the owner
 // only, so reviewers read the direction and comment on it but never change picks or complete the brief. Completing
 // writes the brief, then closed.json in the review store, which ends the review for the launcher and the watcher.
@@ -728,6 +753,7 @@ export function creativeHandler(session, { store } = {}) {
   // Previews run in sandboxed frames that send no cookie, so their paths carry an unguessable segment instead.
   const token = randomBytes(24).toString("base64url");
   const assets = `${PREFIX}t/${token}/`;
+  let showcase;
   const closedPath = store ? join(store, "closed.json") : null;
 
   const send = (res, status, body, headers = {}) => {
@@ -760,10 +786,23 @@ export function creativeHandler(session, { store } = {}) {
   async function handle(req, res, url, { write = false } = {}) {
     try {
       const path = url.pathname.slice(PREFIX.length - 1);
-      const preview = /^\/t\/([A-Za-z0-9_-]+)\/(lib|examples|media)\/(.+)$/.exec(path);
+      const preview = /^\/t\/([A-Za-z0-9_-]+)\/(lib|examples|media|showcase)\/(.+)$/.exec(path);
       if (preview) {
         if (preview[1] !== token || req.method !== "GET") return send(res, 404, { error: "Not found" });
         const rel = decodeURIComponent(preview[3]);
+        if (preview[2] === "showcase") {
+          if (rel === "assets/gsap.min.js") {
+            const { player } = await (showcase ??= loadShowcase(info.path));
+            return send(res, 200, player, { "Content-Type": TYPES[".js"], "Cache-Control": "private, max-age=86400, immutable" });
+          }
+          const item = itemsById.get(url.searchParams.get("id"));
+          if (rel !== "film" || !["specimen", "palette"].includes(item?.example?.type)) return send(res, 404, { error: "Not found" });
+          const { brandShowcase, samples } = await (showcase ??= loadShowcase(info.path));
+          const sample = item.id === "cohortex:option/identity-derived" ? subjectSample(item, url.searchParams) : samples.get(item.sourceId);
+          if (!sample) return send(res, 404, { error: "Unknown brand sample" });
+          const html = brandShowcase({ sample, fonts: [], logo: false }).replace("</body>", SHOWCASE_PLAYBACK);
+          return send(res, 200, html, { "Content-Type": TYPES[".html"], "Content-Security-Policy": SANDBOX_CSP });
+        }
         // Preview media verified at install, named by its sha256.
         if (preview[2] === "media") {
           if (!MEDIA_FILE.test(rel)) return send(res, 404, { error: "Not found" });

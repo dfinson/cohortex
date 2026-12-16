@@ -82,7 +82,7 @@ Write `<film>.launch.json` in the film's workspace:
   `unavailable`. Record `unavailable` when the store could not be read; the
   wizard says so and leaves that choice open. Never substitute a default.
 - A `subject` identity preference adds a "Derived from the subject" option to
-  Visual direction, previewed as a specimen drawn from its `tokens`: the
+  Visual direction, previewed using its `tokens`: the
   colors (`bg`, `fg`, `accent`, `accentOn`, `surface`, `border`, `muted`) and
   fonts (`fontDisplay`, `fontBody`, `fontMono`) read from the subject's own
   sources, plus optional `radius` and `swatches`. Colors are hex, `rgb()`,
@@ -103,7 +103,10 @@ Write `<film>.launch.json` in the film's workspace:
   chosen for a part appears in that part. Each `reason` says what the option would do for
   this film. The page shows the reason on the card, and the item's general
   description only when it has no reason. Use the installed clips, stills,
-  demos and shared type and palette specimen. Browsing requires no new
+  demos and OpenMotion's shared 12-second showcase for brand kits, design
+  systems and subject colors and type. The showcase compares styles only.
+  Its copy, timing and transitions do not carry into the film. Thumbnails,
+  reduced motion and unavailable playback use a cover or specimen. Browsing requires no new
   renders, voice samples or model calls. Hover or focus previews an option.
   Clicking it changes the pick. Items with no preview stay reachable in the library browser, and a
   launch that shortlists one is refused.
