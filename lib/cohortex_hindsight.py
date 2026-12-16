@@ -314,8 +314,42 @@ class CohortexHttpExtension(HttpExtension):
     async def on_startup(self):
         self.timer = asyncio.create_task(self._idle_loop())
 
+    async def _drain_spool(self):
+        """Sessions the launcher spooled while the server was down: keep each open while its host runs, then save it.
+
+        Their later hooks may have found the server still starting, so the transcript is saved here when the host exits.
+        """
+        for file in sorted((HOME / "spool").glob("*.json")):
+            try:
+                record = json.loads(file.read_text(encoding="utf-8"))
+                host, pid, body = record["host"], int(record.get("pid") or 0), dict(record["body"])
+            except (OSError, ValueError, KeyError, TypeError):
+                file.unlink(missing_ok=True)
+                continue
+            session = _session_of(host, body)
+            if host == "copilot" and session and not (body.get("transcriptPath") or body.get("transcript_path")):
+                root = Path(os.environ.get("COPILOT_HOME") or Path.home() / ".copilot")
+                body["transcriptPath"] = str(root / "session-state" / session / "events.jsonl")
+            key = f"{host}:{session}"
+            alive = _process_alive(pid) if pid > 0 else time.time() - file.stat().st_mtime <= STALE_SESSION_SECONDS
+            if alive:
+                if key not in self.state.sessions:
+                    self.state.touch(key, {"pid": pid})
+                continue
+            if self.memory is None:
+                continue
+            try:
+                await save_transcript(self.memory, self.state, host, body)
+            except Exception:
+                continue
+            file.unlink(missing_ok=True)
+
     async def _idle_loop(self):
         while True:
+            try:
+                await self._drain_spool()
+            except Exception:
+                pass
             await asyncio.sleep(30)
             now = time.monotonic()
             for key, entry in list(self.state.sessions.items()):
