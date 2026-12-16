@@ -1,0 +1,6 @@
+{{- $out := slice -}}
+{{- range . -}}
+  {{- if eq .Level 2 }}{{ $out = $out | append . }}{{ end -}}
+  {{- with .Headings }}{{ range partial "sl/h2s.html" . }}{{ $out = $out | append . }}{{ end }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

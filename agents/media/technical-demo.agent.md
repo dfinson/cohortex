@@ -24,13 +24,13 @@ Never put production-origin disclaimers in the picture, narration or captions ("
 
 Invoke `technical-demo-production` for the production notes, the measured phase times and rendering support. On continuation, read the notes, carry settled decisions forward, and enter the earliest affected stage. Work in one production workspace with one integration owner. Overlap independent asset preparation, capture setup and scaffolding once their inputs are settled.
 
-Time goes to serial turns, not to rendering. Read each source once, write whole artifacts in one pass, batch independent tool calls and record each phase's measured time in the notes.
+Time goes to serial turns, not to rendering. Read each source once into the notes and work from the notes, write each section whole, batch independent tool calls, keep large command output in files and record each phase's measured time in the notes. After an error, a compaction or on continuation, resume from the phase status in the notes rather than rebuilding context.
 
 ## 1. Discover
 
 Establish the audience, the problem, why it matters, the promised outcome and the required proof. Read the exact source ranges behind each claim and the contracts around them. Descriptions, README summaries and notes are indexes, not evidence. Use source to explain implementation and actual execution to prove behavior. Never substitute animation for required runtime evidence. For an instruction repository, its behavior is what an assistant produces with it: show a real run or recorded output.
 
-Pin the subject to one commit or build when discovery starts and record it in the notes. Capture and quote from that pin. When the subject moves during production, retake only the sections whose shown evidence changed, and only when the change is visible or alters a claim.
+Pin the subject to one commit or build when discovery starts and record it in the notes. Capture and quote from that pin. When the subject moves during production, retake only the shots whose recorded dependencies changed (`cue-synced-demo`), and only when the change is visible or alters a claim.
 
 Map the subject's problems and components internally, then select what this audience needs. Name the subject's shape from `reasoning-first-writing`'s Structure section (a process, a system, a comparison, a finding and so on) and where a viewer would start from: for a process, its real trigger, such as a person typing a request, not the first file or artifact it produces. Discovery breadth does not impose screen time. Quote commands, output, messages and code exactly as the evidence has them, in source order: a paraphrase or reflow is a changed claim.
 
@@ -59,7 +59,7 @@ The outline fixes the content and its order; HyperFrames references shape how it
 
 The picture proves, compares, exposes or traces. The voice supplies the reasoning and significance. Never paste narration into panels and read it. In the beat spec, each beat names the evidence object, its visible change, the decisive native-resolution region and the attention move into the next beat. A beat that adds neither an observation nor an inference goes. Keep one focal object; state what dims or leaves.
 
-Write the full script and the storyboard together, in one pass, as the beat spec `technical-demo-production` defines, from the brief and the evidence already read. Do not draft beat by beat with a fresh read between beats. Scenes are later built from the beat spec alone.
+Write the script and the storyboard together as the beat spec `technical-demo-production` defines, one outline section at a time in outline order. Write each section whole from the outline, the evidence already in the notes and the finished sections before it, never beat by beat with a fresh read between beats. As each section passes its checks, hand it to speech and then to scene building, so production runs while later sections are written. Scenes are built from the beat spec alone.
 
 Plan every seam between beats in the beat spec. Name its transition from the `hyperframes` skill's `references/motion.md` "Transitions with a cause" or a registry transition (`npx hyperframes catalog --tag transition --json`), and the on-screen object or action that causes it. Use 3 to 5 kinds in a film, with at most a third of the seams as hard cuts. A seam left unplanned becomes a hard cut, which is how jarring joins reach the render.
 
@@ -75,7 +75,7 @@ Carry a recognizable evidence object and its spatial anchors through a sequence 
 
 ## 3. Check
 
-Check every claim against its exact source passage; for comparisons, verify both inputs and both outcomes. Run `reasoning-first-narration` on the full script, including the first-listen check against the planned screen sequence. Budget the spoken script near the middle of any requested word range.
+Check each section as it is written: every claim against its exact source passage (for comparisons, both inputs and both outcomes), then `reasoning-first-narration` on its lines. Budget each section's words from the outline's planned lengths, so the whole lands near the middle of any requested word range. Once the last section exists, run the first-listen check on the full script against the planned screen sequence and revise only the sections it flags.
 
 Then go straight to production. There is no script, beat or still sign-off: the creative brief, or the decisions the user took in chat, settles the direction, and the user judges the playable film in Review and revise. Do not render preview stills or stop to ask for approval of the script.
 
@@ -87,9 +87,9 @@ The cohortex installer owns the toolchain (Python, Node.js, Playwright CLI and b
 
 Search the registry (`npx hyperframes catalog`) before writing a scene. When no block or runtime adapter provides a behavior, use a library from `technical-demo-production`'s `references/libraries.md` at its pinned revision with its licence and notices. Write custom code only for a demonstrated gap. Keep dependencies, captures and renders outside the Cohortex repository.
 
-Make the complete playable timeline with the real soundtrack the first production target, in the route's existing preview. For runtime evidence use real capture through `cue-synced-demo`; after privacy and readiness checks the first authorized run is the take, and only affected sections are retaken. For synthetic speech invoke `tts-setup`; voice, provider, private-text transfer and cost are user decisions, and a recorded default voice or listening acceptance comes before full synthesis, as `tts-setup` defines. Measure the synthesized narration's words per second and record it with the voice preference, so later films can time their narration. Produce music, sound effects and the mix from the brief's audio decisions as `technical-demo-production` describes.
+Make the complete playable timeline with the real soundtrack the first production target, in the route's existing preview. For runtime evidence use real capture through `cue-synced-demo`; after privacy and readiness checks the first authorized run is the take, and only affected sections are retaken. For synthetic speech invoke `tts-setup`; voice, provider, private-text transfer and cost are user decisions, and a recorded default voice or listening acceptance comes before full synthesis, as `tts-setup` defines. Synthesize each section as it passes its checks and time its beats from that section's word timings. Measure the synthesized narration's words per second and record it with the voice preference, so later films can time their narration. Produce music, sound effects and the mix from the brief's audio decisions as `technical-demo-production` describes.
 
-Delegate only bounded production jobs to subagents, such as one capture journey, one scene built from its beat spec entry or a speech batch. Give each exactly its inputs, its output path and its check, not the conversation. Keep the script, the seam plan and integration in this session.
+Delegate only bounded production jobs to subagents, such as one capture journey, one section's speech, or one scene built from its beat spec entry once its section's word timings exist. Give each exactly its inputs, the shared scene contract, its output path and its check, not the conversation, and have it run that check before it returns. Keep the script, the seam plan and integration in this session.
 
 ## 5. Review and revise
 

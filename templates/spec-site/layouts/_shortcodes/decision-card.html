@@ -1,0 +1,9 @@
+{{- $qid := .Get "qid" -}}
+{{- $rec := .Get "recommended" -}}
+{{- $q := index hugo.Data "review-questions" "questions" $qid -}}
+{{- $order := index hugo.Data.option_order $qid -}}
+<section class="card decision" id="{{ $qid }}" aria-labelledby="{{ $qid }}-title"><p class="card-title" id="{{ $qid }}-title">{{ $q.title }}</p>{{ .Inner | strings.TrimSpace | safeHTML }}<form class="review-ui answer-form" data-question="{{ $qid }}" hidden><fieldset><legend>Your answer</legend>
+{{- range $id := $order -}}
+<label><input type="radio" name="{{ $qid }}-pick" value="{{ $id }}"><span>{{ index $q.options $id }}{{ if eq $id $rec }}<span class="recommended">Recommended</span>{{ end }}</span></label>
+{{- end -}}
+<label><input type="radio" name="{{ $qid }}-pick" value="other"><span>Other</span></label><label class="field other-field" hidden><span>Describe your other answer</span><input type="text" name="other" maxlength="2000"></label></fieldset><label class="field"><span>Reason (optional)</span><textarea name="explanation" rows="2" maxlength="4000"></textarea></label><div class="actions"><button type="submit" class="primary">Save answer</button><button type="button" class="retry" hidden>Retry</button><span class="status" role="status" aria-live="polite"></span></div><div class="picks" aria-live="polite"></div></form></section>

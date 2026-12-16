@@ -22,6 +22,11 @@
     "!dashboard/web",
     "wizard/",
     "!wizard/web",
+    "templates/",
+    "!templates/spec-site/node_modules",
+    "!templates/spec-site/public",
+    "!templates/spec-site/resources",
+    "!templates/spec-site/.hugo_build.lock",
     "npm-shrinkwrap.json",
     "!**/__pycache__",
     "!**/*.pyc"

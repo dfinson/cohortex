@@ -1,0 +1,16 @@
+{{- /* All findings of one severity, grouped by area in record order: {{< findings severity="issue" >}} */ -}}
+{{- $severity := .Get "severity" | default "issue" -}}
+{{- $list := where (site.Data.record.findings | default slice) "severity" $severity -}}
+{{- $areas := slice -}}
+{{- range $list -}}{{- if not (in $areas .area) -}}{{- $areas = $areas | append .area -}}{{- end -}}{{- end -}}
+{{- range $areas -}}
+{{- $area := . }}
+<h3 id="area-{{ anchorize $area }}">{{ $area }}</h3>
+<div class="finding-list">
+{{- range where $list "area" $area }}
+{{ partial "review/finding-card.html" . }}
+{{- end }}
+</div>
+{{- else }}
+<p class="finding-none">{{ if eq $severity "judgment" }}No judgment calls.{{ else }}No issues.{{ end }}</p>
+{{- end }}

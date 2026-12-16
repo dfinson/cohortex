@@ -1,0 +1,17 @@
+{{- /* Context: the record. Prints the newer-head sentence, or the matching-head sentence when GitHub has not moved on. */ -}}
+{{- with .newerHead -}}
+{{- $included := int (.included | default 0) -}}
+{{- $stale := int (.stale | default 0) -}}
+{{- $rest := sub $included $stale -}}
+{{- if eq $included 0 -}}
+GitHub has a newer head. No findings are included yet.
+{{- else if eq $stale 0 -}}
+GitHub has a newer head. None of the {{ $included }} included {{ cond (eq $included 1) "finding is" "findings are" }} stale; {{ cond (eq $included 1) "it" "all of them" }} can still be posted.
+{{- else if le $rest 0 -}}
+GitHub has a newer head. {{ $stale }} of {{ $included }} included {{ cond (eq $included 1) "finding" "findings" }} {{ cond (eq $stale 1) "is stale because the new commits change it" "are stale because the new commits change them" }}; none can be posted until {{ cond (eq $stale 1) "it is" "they are" }} reviewed again.
+{{- else -}}
+GitHub has a newer head. {{ $stale }} of {{ $included }} included findings {{ cond (eq $stale 1) "is stale because the new commits change it" "are stale because the new commits change them" }}; the other {{ $rest }} can still be posted.
+{{- end -}}
+{{- else -}}
+The head on GitHub matches the reviewed head.
+{{- end -}}

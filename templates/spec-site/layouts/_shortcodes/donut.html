@@ -1,0 +1,22 @@
+{{- /* Static donut for a share of a whole. Inner: JSON list of {"label","value"[,"c"]}.
+  Params: title, unit, caption. Values and shares stay readable as text in the legend. */ -}}
+{{- $d := transform.Unmarshal .Inner -}}
+{{- $unit := .Get "unit" | default "" -}}
+{{- $total := 0.0 -}}{{- range $d }}{{ $total = add $total (float .value) }}{{ end -}}
+{{- $off := 0.0 -}}
+<figure class="chart chart-donut not-content"{{ with .Get "id" }} id="{{ . }}"{{ end }}>
+{{- with .Get "title" }}<p class="chart-title">{{ . }}</p>{{ end }}
+<div class="donut-body">
+<svg viewBox="0 0 42 42" class="donut-svg" aria-hidden="true"><circle class="donut-ring" cx="21" cy="21" r="15.9155"/>
+{{- range $i, $p := $d -}}
+{{- $pct := mul 100.0 (div (float $p.value) $total) -}}
+<circle class="donut-seg c{{ $p.c | default $i }}" cx="21" cy="21" r="15.9155" stroke-dasharray="{{ $pct }} {{ sub 100.0 $pct }}" stroke-dashoffset="{{ sub 25.0 $off }}"/>
+{{- $off = add $off $pct -}}
+{{- end -}}
+<text x="21" y="20.5" class="donut-total">{{ $total }}{{ with $unit }} {{ . }}{{ end }}</text><text x="21" y="26" class="donut-sub">total</text></svg>
+<ul class="chart-legend">
+{{- range $i, $p := $d }}<li><span class="sw c{{ $p.c | default $i }}" aria-hidden="true"></span><span class="lg-label">{{ $p.label }}</span><span class="lg-val">{{ $p.value }}{{ with $unit }} {{ . }}{{ end }}, {{ math.Round (mul 100.0 (div (float $p.value) $total)) }}%</span></li>{{ end -}}
+</ul>
+</div>
+{{- with .Get "caption" }}<figcaption>{{ . | markdownify }}</figcaption>{{ end -}}
+</figure>

@@ -1,0 +1,11 @@
+{
+	"table-of-contents": [
+		"off-by-default",
+		"on-like-today"
+	],
+	"theme-shell": [
+		"drop-hextra",
+		"keep-hextra",
+		"hextra-look"
+	]
+}

@@ -11,15 +11,17 @@ The director owns the story, treatment, user decisions and delivery. This skill 
 
 Keep one short production note beside the shot list, not a competing brief or tracker: the creative brief's decisions with their sources and references when the [creative direction wizard](references/creative-wizard.md) ran, the accepted decisions and the user's own words for each, source locators and revisions, selected voice and settings, libraries with their versions and licenses, measured asset durations, working commands, and the final artifact path. Retrieve it at continuation instead of rediscovering. Reopen a decision only when its inputs change or evidence disproves it, and resume at the affected stage. Accepted decisions survive later edits.
 
+The notes are also the production's resumable state: each phase's status, the current version of each artifact, job and process IDs, and each section's audio and word-timing files. Keep large command output in files beside them and quote only the lines that matter. Make each step safe to repeat from its recorded inputs, so an error, a compaction or a new session resumes at the first unfinished step instead of restarting.
+
 ## Spend time where it is measured to go
 
-One 158 second film took 6 h 23 min from the brief to the MP4. Rendering was 11 minutes of that. The rest was serial turns: 819 tool calls at about 10.3 s each, 135 context compactions totalling 116.6 min, 31 min writing the script beat by beat, 103 min capturing and recapturing a subject that moved under the capture, 100 min building scenes one at a time and 122 min idle after a model error. The fixes are in the order of that time: pin the subject, write the beat spec in one pass, build scenes from it in parallel, synthesize speech as soon as the script exists, and render the full film once. Record each phase's measured time in the notes so the next film can compare.
+One 158 second film took 6 h 23 min from the brief to the MP4. Rendering was 11 minutes of that. The rest was serial turns: 819 tool calls at about 10.3 s each, 135 context compactions totalling 116.6 min, 31 min writing the script beat by beat, 103 min capturing and recapturing a subject that moved under the capture, 100 min building scenes one at a time and 122 min idle after a model error. The fixes follow that time. Pin the subject and record each shot's dependencies, so only changed shots are recaptured. Write the beat spec section by section and hand each section to speech and scene building as it passes, so the script no longer holds up everything after it. Build scenes in parallel against one shared scene contract. Keep resumable state and large output in files, so an error or compaction resumes instead of restarting. Render the full film once. Record each phase's measured time in the notes so the next film can compare.
 
 ## Write the beat spec
 
-The script and storyboard are one file, written in one pass. Each beat gives:
+The script and storyboard are one file, written one outline section at a time in outline order, each section whole. Each beat gives:
 
-- id, start and length in seconds, the length taken from measured speech once it exists
+- id, start and length in seconds, the length taken from its section's word timings once that speech exists
 - the outline section it belongs to and, for a section's first beat, the spoken link from the previous section
 - the exact narration lines
 - the evidence object, its source locator at the pinned revision and its visible change
@@ -57,7 +59,9 @@ Follow the brief's audio decisions. Use the installed `media-use` skill for musi
 
 ## Overlap only independent work
 
-After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Synthesize narration with an accepted voice as soon as the beat spec passes its checks, in parallel batches of lines, and time the beats from the measured line lengths. Start the preview server and render browser while the script is being written, so neither waits on the other. Scenes built from separate beat spec entries are independent and can be built in parallel, each in its own file. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
+After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Synthesize narration with an accepted voice one section at a time, as each section of the beat spec passes its checks, and time that section's beats from its word timings. A changed line re-synthesizes and re-times only its own section, and later sections shift by the measured difference. Start the preview server and render browser while the script is being written, so neither waits on the other.
+
+Before the first scene is built, write the shared scene contract into the workspace: canvas size and frame rate, fonts, colors, safe areas, the cue ID convention, the registry blocks and components in use, and file naming. Scenes built from separate beat spec entries against that contract are independent and can be built in parallel, each in its own file, as soon as their section's timings exist. When a scene fails its check, repair the smallest failing unit first: the line, then the block, then the scene, never the film. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
 
 Use separate output locations and browser sessions for independent operations. Avoid simultaneous writers to a composition or shared capture session. Budget CPU, memory and browser workers across the host. A synchronous tool need not block unrelated preparation, but parallelism does not waive the user's voice and cost decisions or justify more directors.
 
@@ -68,6 +72,8 @@ Once the director's script and storyboard pass their checks, build one complete 
 Follow the `hyperframes` skill's `references/review.md`: run `npx hyperframes check --json` and resolve its craft warnings, review `snapshot --review` sheets, render with the HyperFrames CLI, then run `npx hyperframes audio <rendered file> --json` on the output and resolve what it reports. Measure the encoded file against `cue-synced-demo`'s target: -14 LUFS integrated within 1 LU, true peak at or below -1 dBTP. Only when it misses, master it as the `media-use` skill's `references/operations.md` "Publish loudness" describes and measure again. A HyperFrames render measured about -20.5 LUFS, so expect to master. A two-pass loudnorm aimed at -1 dBTP measured -0.8 dBTP after AAC encoding. Aiming at -1.5 dBTP measured -1.1.
 
 Render in tiers. Check seams with the review strips, check a section with `npx hyperframes render --quality draft --start <s> --end <s>` and render the whole film at delivery quality once the sections hold. A full 158 second render took 4 min 24 s, of which frame capture was 3 min 18 s.
+
+Leave `--workers` at its `auto` default and record the measured frame-capture time for this host in the notes. When a film will be rendered more than once, set `HF_SEGMENTED_CAPTURE=true` and pass `--resume`, so a failed or repeated render reuses the segments already finished and re-validated. Render on another host (`remote-container-jobs`) only when it is measured faster for this film and the user has allowed the composition and its media to leave the machine. Its HyperFrames version must match the local one, so the output matches what was previewed.
 
 Render each cut to a new versioned filename, such as `demo-v3.mp4`. Never render over a file a player or another process may hold open: on Windows, an open player locks the file and the final rename fails after every frame is encoded. Stream progress live and never pipe render output through truncation, which hides a stall until the command exits. Treat 120 seconds without advancement as a starting stall threshold. Record failures instead of silently retrying an entire film.
 

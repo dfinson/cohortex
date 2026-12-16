@@ -1,0 +1,41 @@
+{{- $is404 := eq .Kind "404" -}}
+{{- $hasToc := and (eq .Params.toc true) (not $is404) -}}
+{{- /* Table of contents: the site's pages when there are two or more, otherwise this page's sections when there are two or more, otherwise hidden. Never one item. */ -}}
+{{- $pages := slice site.Home | append (where site.RegularPages "Params.sidebar.exclude" "!=" true) -}}
+{{- $h2 := slice -}}{{- with .Fragments }}{{ $h2 = partial "sl/h2s.html" .Headings }}{{ end -}}
+{{- $usePages := ge (len $pages) 2 -}}
+{{- /* A code-review site (params.kind: code-review) shows its pages as a tab strip above the content instead of a sidebar. */ -}}
+{{- $isReview := eq site.Params.kind "code-review" -}}
+{{- $hasSidebar := and (not $isReview) (not .Params.sidebar.hide) (not $is404) (or $usePages (ge (len $h2) 2)) -}}
+{{- $sl := dict -}}
+{{- range slice "header" "nav-pre" "nav-post" "mainframe-script" "toc-pre" "toc-mid" "toc-post" "head-common" "tabs-style" "tabs-script" -}}
+  {{- $sl = merge $sl (dict . ((resources.Get (printf "sl/%s.html" .)).Content | safeHTML)) -}}
+{{- end -}}
+{{- $body := .Content -}}
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark"{{ if $hasToc }} data-has-toc{{ end }}{{ if $hasSidebar }} data-has-sidebar{{ end }}{{ if $is404 }} data-has-hero{{ end }} data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{{ if $is404 }}404{{ else }}{{ .Title }}{{ end }} | {{ site.Title }}</title><link rel="shortcut icon" href="/favicon.svg" type="image/svg+xml"/>{{ with .Description }}<meta name="description" content="{{ . }}"/>{{ end }}{{ index $sl "head-common" }}
+{{- if .HasShortcode "tabs" }}{{ index $sl "tabs-style" }}{{ end }}
+{{- partial "custom/head-end.html" . }}
+</head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba>{{ replace (index $sl "header") "__SITE_TITLE__" (site.Title | htmlEscape) | safeHTML }}
+{{- if $hasSidebar -}}
+{{ index $sl "nav-pre" }}<ul class="top-level" data-astro-cid-rmhv4bp6>
+{{- if $usePages -}}
+{{- range $pages -}}
+<li data-astro-cid-rmhv4bp6><a href="{{ .RelPermalink }}"{{ if eq .RelPermalink $.RelPermalink }} aria-current="page"{{ end }} class="large" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>{{ .Title }}</span></a></li>
+{{- end -}}
+{{- else -}}
+{{- range $h2 -}}
+<li data-astro-cid-rmhv4bp6><a href="#{{ .ID }}" class="large" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>{{ .Title }}</span></a></li>
+{{- end -}}
+{{- end -}}
+</ul>{{ index $sl "nav-post" }}
+{{- end -}}
+<div class="main-frame" data-astro-cid-yntsjkba>{{ index $sl "mainframe-script" }}<div class="lg:sl-flex" data-astro-cid-lrzkfocr>
+{{- if $hasToc -}}
+{{- $items := partial "sl/toc-items.html" . -}}
+{{ index $sl "toc-pre" }}<ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx>{{ $items }}</ul>{{ index $sl "toc-mid" }}<ul style="--depth: 0;" data-astro-cid-jugkfwgx>{{ $items }}</ul>{{ index $sl "toc-post" }}
+{{- end -}}
+<div class="main-pane" data-astro-cid-lrzkfocr><main{{ if $hasSidebar | or $hasToc }} data-pagefind-body{{ end }} lang="en" dir="ltr" data-astro-cid-g5ptsecz>{{ if $is404 }}<div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="hero" data-astro-cid-2qjbuh7f><div class="sl-flex stack" data-astro-cid-2qjbuh7f><div class="sl-flex copy" data-astro-cid-2qjbuh7f><h1 id="_top" data-page-title data-astro-cid-2qjbuh7f>404</h1><div class="tagline" data-astro-cid-2qjbuh7f>Page not found. Check the URL or try using the search bar.</div></div></div></div><div class="sl-markdown-content">{{ else }}<div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb>{{ if $isReview }}{{ partial "review/tabs.html" (dict "page" . "pages" $pages) }}{{ end }}<h1 id="_top" data-astro-cid-bebwqqxs>{{ .Title }}</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content">{{ end }}
+{{ $body }}
+{{- /* A code-review page has no review-client shortcode, but its finding cards still take comments. */ -}}
+{{- if and $isReview (not $is404) (not (.HasShortcode "review-client")) }}{{ partial "component-script.html" "review-client" }}{{ end }}
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3></div></footer></div></div></main></div></div></div></div></body></html>

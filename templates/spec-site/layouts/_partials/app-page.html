@@ -1,0 +1,33 @@
+{{- /* A full-page app on the spec-site foundation: no Starlight chrome, the extension draws the whole page into the
+  content root, and the review tools (comments, share, owner sign-in) work on it as on any spec page. A page with
+  params.redirect sends the reader on to that page instead. */ -}}
+{{- $opts := dict "format" "esm" "minify" true "target" "es2020" -}}
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>{{ .Title }} | {{ site.Title }}</title>{{ partial "favicons.html" . }}
+{{- with .Params.redirect }}<meta http-equiv="refresh" content="0; url={{ . }}"/>{{ end }}
+<style>
+  :root {
+    color-scheme: dark;
+    --sl-color-white: #e6ebf2; --sl-color-gray-1: #dfe5ed; --sl-color-gray-2: #b8c0cb; --sl-color-gray-3: #8a93a0;
+    --sl-color-gray-4: #5d6570; --sl-color-gray-5: #2f353d; --sl-color-gray-6: #1c222b; --sl-color-black: #0e1116;
+    --sl-color-bg: #12161c; --sl-color-bg-nav: #181b20; --sl-color-hairline: #2a3038;
+    --sl-color-accent: #3b82f6; --sl-color-accent-high: #bfd6fb; --sl-color-text-accent: #8ab4f8; --sl-color-red: #f87171;
+    --sl-color-backdrop-overlay: rgb(0 0 0 / 0.6); --sl-shadow-md: 0 6px 20px rgb(0 0 0 / 0.45);
+    --sl-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --sl-font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
+    --sl-text-xs: 0.8125rem; --sl-text-sm: 0.875rem; --sl-text-lg: 1.125rem; --sl-nav-height: 0px;
+  }
+  body { margin: 0; background: #0e1116; color: var(--sl-color-gray-1); font-family: var(--sl-font); }
+</style>
+{{- with resources.Get "css/annotations.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
+{{- with resources.Get "js/annotations/client/annotations.js" | js.Build (merge $opts (dict "targetPath" "js/annotations.js")) | fingerprint }}<script type="module" src="{{ .RelPermalink }}"></script>{{ end }}
+{{- with site.Params.extension }}
+  {{- range .styles }}<link rel="stylesheet" href="{{ . }}">{{ end }}
+  {{- range .scripts }}<script type="module" src="{{ . }}"></script>{{ end }}
+{{- end }}
+</head><body>
+{{- with .Params.redirect }}<p style="padding:2rem"><a href="{{ . }}" style="color:var(--sl-color-text-accent)">Continue</a></p>
+{{- else }}<div class="main-frame"><div id="app-root" class="sl-markdown-content" data-page="{{ .Params.page }}"></div></div>
+{{ partial "share-slot.html" . }}
+{{- end }}
+</body></html>

@@ -1,0 +1,29 @@
+{{- /* One finding from data/record.json. The id is only the DOM id and data-finding, never visible text. */ -}}
+{{- $f := . -}}
+{{- $line := $f.line | default dict -}}
+{{- $posting := $f.posting | default dict -}}
+{{- $fresh := $f.freshness | default dict -}}
+{{- $state := $posting.state | default "draft" -}}
+{{- $comment := $f.comment | default "" -}}
+<article class="finding-card" id="{{ $f.id }}" data-finding="{{ $f.id }}" data-body-sha256="{{ sha256 $comment }}" data-post-as="{{ $f.postAs | default "line" }}" data-file="{{ $line.file }}" data-line="{{ $line.line }}" data-severity="{{ $f.severity }}" data-state="{{ $state }}">
+<p class="finding-title">{{ $f.title }}</p>
+<p class="finding-meta"><span class="finding-area">{{ $f.area }}</span><span class="finding-line">{{ if and (eq ($f.postAs | default "line") "line") $line.file }}{{ $line.file }}, line {{ $line.line }}{{ else }}General comment{{ end }}</span></p>
+{{- if and (ne ($f.postAs | default "line") "line") $f.moveNote }}<p class="finding-move">{{ $f.moveNote }}</p>{{ end }}
+<pre class="finding-comment">{{ $comment }}</pre>
+<p class="finding-chips">
+{{- if eq $state "posted" -}}
+{{ with $posting.url }}<a class="finding-pill ok" href="{{ . }}">Posted, text matches</a>{{ else }}<span class="finding-pill ok">Posted, text matches</span>{{ end }}
+{{- else if eq $state "differs" -}}
+{{ with $posting.url }}<a class="finding-pill warn" href="{{ . }}">Posted text differs</a>{{ else }}<span class="finding-pill warn">Posted text differs</span>{{ end }}
+{{- else if eq $state "held" -}}
+<span class="finding-pill bad">Stale, not posted.</span>
+{{- else if eq $state "refused" -}}
+<span class="finding-pill bad">Not sent</span>
+{{- else -}}
+<span class="finding-pill plain">Draft</span>
+{{- end -}}
+{{- with $f.overlapsThread }}<a class="finding-pill warn finding-flag" href="{{ . }}">Repeats an open thread</a>{{ end -}}
+</p>
+{{- if eq $state "held" }}<p class="finding-reason">{{ with $posting.reason | default $fresh.reason }}{{ . }} {{ end }}Review this finding again to post it.</p>{{ end }}
+{{- if eq $state "refused" }}{{ with $posting.reason }}<p class="finding-reason">{{ . }}</p>{{ end }}{{ end }}
+</article>

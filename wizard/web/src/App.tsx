@@ -10,6 +10,9 @@ const STAGES = ["outline", "evidence", "visual", "motion", "audio", "delivery"] 
 type Stage = (typeof STAGES)[number];
 const FIELD_STAGES: Stage[] = ["audio", "delivery"];
 const STEPS = [...STAGES, "summary"] as const;
+export type Step = (typeof STEPS)[number];
+// Each step is its own spec-site page, a sibling of the current one.
+const pageOf = (step: Step) => `../${step}/`;
 
 const LABEL: Record<Stage, string> = { outline: "Outline", evidence: "Evidence", visual: "Visual direction", motion: "Motion", audio: "Audio", delivery: "Delivery" };
 const QUESTION: Record<Stage, string> = {
@@ -42,7 +45,7 @@ const SOURCE_WORDS: Record<string, string> = {
 };
 
 const SUPPLIED_TRACK = "cohortex:option/music-supplied";
-const trackSrc = (path: string) => `/api/track?path=${encodeURIComponent(path)}`;
+const trackSrc = (path: string) => `/_creative/api/track?path=${encodeURIComponent(path)}`;
 // An uploaded track is stored in the launch's .tracks folder with a content hash added to its name; show the name the user chose.
 const fileName = (path: string) => {
   const parts = path.split(/[\\/]/);
@@ -94,8 +97,8 @@ type StageState = {
 type WizardState = { version: 1; launch: string; step: number; stages: Record<Stage, StageState> };
 type Preference = { stage: string; field?: string; value?: string; source: string; from?: string };
 type Session = {
-  film: { title?: string } & Record<string, unknown>;
-  context: { intent?: string; audience?: string; shape?: string; startsFrom?: string; whole?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
+  film: string;
+  context: { title?: string; intent?: string; audience?: string; shape?: string; startsFrom?: string; whole?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
   stages: Record<Stage, {
     status: string; value: string | null; source: string | null; options: Option[];
     decision: Record<string, { name?: string } & Record<string, unknown>> | null;
@@ -107,6 +110,8 @@ type Session = {
   state: WizardState;
   revision: number;
   assets: string;
+  write: boolean;
+  completed: boolean;
   library: { commit: string; catalogVersion?: string };
 };
 
@@ -444,8 +449,11 @@ function describe(stage: Stage, s: StageState, names: (id: string) => string, se
     return [order, opening, s.custom].filter(Boolean).join(". ");
   }
   if (stage === "evidence" && outline) {
-    const parts = outline.sections.filter((section) => s.sections?.[section.id]?.length)
-      .map((section) => `${section.heading}: ${s.sections![section.id].map(names).join(", ")}`);
+    const parts = outline.sections.map((section) => {
+      const ids = s.sections?.[section.id] ?? [];
+      if (ids.length) return `${section.heading}: ${ids.map(names).join(", ")}`;
+      return section.evidence.length && !s.custom ? `${section.heading}: still open` : null;
+    }).filter(Boolean);
     return [parts.join("; "), s.custom].filter(Boolean).join(". ");
   }
   return [(s.choices ?? []).map(names).join("; "), s.custom].filter(Boolean).join(". ");
@@ -476,7 +484,11 @@ function formatSeconds(seconds?: number) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export function App() {
+// Every wizard block on a page shares one session request.
+let sessionRequest: Promise<Session> | null = null;
+const loadSession = () => (sessionRequest ??= api<Session>("/_creative/api/session"));
+
+export function App({ step: stepName }: { step: Step }) {
   const [session, setSession] = React.useState<Session | null>(null);
   const [state, setState] = React.useState<WizardState | null>(null);
   const [known, setKnown] = React.useState<Record<string, Item>>({});
@@ -499,7 +511,7 @@ export function App() {
   }, []);
 
   React.useEffect(() => {
-    api<Session>("/api/session")
+    loadSession()
       .then((s) => {
         setSession(s);
         setState(s.state);
@@ -510,8 +522,7 @@ export function App() {
         remember(items);
         const have = new Set(items.map((i) => i.id));
         const missing = chosenIds(s.state).filter((id) => !have.has(id));
-        Promise.all(missing.map((id) => api<Item>(`/api/item?id=${encodeURIComponent(id)}`).catch(() => null))).then(remember);
-        if (window.location.search.includes("token=")) window.history.replaceState(null, "", window.location.pathname);
+        Promise.all(missing.map((id) => api<Item>(`/_creative/api/item?id=${encodeURIComponent(id)}`).catch(() => null))).then(remember);
       })
       .catch((e: Error) => setLoadError(e.message));
   }, [remember]);
@@ -527,7 +538,7 @@ export function App() {
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = undefined;
       saveChain.current = saveChain.current
-        .then(() => api<{ saved: boolean }>("/api/state", { method: "PUT", body: next }))
+        .then(() => api<{ saved: boolean }>("/_creative/api/state", { method: "PUT", body: next }))
         .then(() => { if (ticket === saveTicket.current) setSaveError(null); })
         .catch((e: Error) => setSaveError(e.message))
         .finally(() => { if (ticket === saveTicket.current) setSaving(false); });
@@ -540,7 +551,7 @@ export function App() {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = undefined;
       const ticket = saveTicket.current;
-      void fetch("/api/state", { method: "PUT", keepalive: true, credentials: "same-origin",
+      void fetch("/_creative/api/state", { method: "PUT", keepalive: true, credentials: "same-origin",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(latest.current) })
         .then((res) => { if (ticket === saveTicket.current) { setSaveError(res.ok ? null : `Request failed (${res.status})`); setSaving(false); } })
         .catch(() => {});
@@ -551,13 +562,10 @@ export function App() {
     return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onVisibility); };
   }, []);
 
-  // Every step opens at its top, whether reached by Next, Back or the stage list.
-  const step = state?.step;
-  React.useEffect(() => {
-    if (step !== undefined) window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-  }, [step]);
-
+  // Only the owner's link can change the direction, and only until it is sent; reviewers see the same pages read-only.
+  const writable = Boolean(session?.write && !session.completed && !done);
   const update = React.useCallback((fn: (draft: WizardState) => WizardState) => {
+    if (!writable) return;
     setState((prev) => {
       if (!prev) return prev;
       const next = fn(prev);
@@ -565,7 +573,7 @@ export function App() {
       save(next);
       return next;
     });
-  }, [save]);
+  }, [save, writable]);
 
   // A pick can make a later pick no longer fit; that later decision reopens and the reason is shown.
   const setStage = (stage: Stage, value: StageState) => {
@@ -580,28 +588,28 @@ export function App() {
 
   if (loadError) {
     return (
-      <main className="mx-auto max-w-xl px-6 py-16">
-        <h1 className="text-xl font-semibold">The creative wizard could not open</h1>
+      <div className="py-8">
+        <p className="text-lg font-semibold">The creative wizard could not open</p>
         <p className="mt-3 text-muted-foreground">{loadError}</p>
-      </main>
+      </div>
     );
   }
   if (!session || !state) {
-    return <main className="flex min-h-screen items-center justify-center text-muted-foreground"><Loader2 className="mr-2 size-5 animate-spin" />Opening the creative wizard</main>;
+    return <div className="flex items-center py-12 text-muted-foreground"><Loader2 className="mr-2 size-5 animate-spin" />Opening the creative wizard</div>;
   }
 
   const names = (id: string) => known[id]?.name ?? id;
-  const stepName = STEPS[Math.min(state.step, STEPS.length - 1)];
-  const goto = (step: number) => update((prev) => ({ ...prev, step: Math.max(0, Math.min(step, STEPS.length - 1)) }));
   const isSkipped = (stage: Stage) => Boolean(state.stages[stage]?.settled);
-  const nextStep = (from: number) => {
-    for (let i = from + 1; i < STEPS.length; i++) if (STEPS[i] === "summary" || !isSkipped(STEPS[i] as Stage)) return i;
-    return STEPS.length - 1;
+  const here = STEPS.indexOf(stepName);
+  const nextStep = (): Step => {
+    for (let i = here + 1; i < STEPS.length; i++) if (STEPS[i] === "summary" || !isSkipped(STEPS[i] as Stage)) return STEPS[i];
+    return "summary";
   };
-  const prevStep = (from: number) => {
-    for (let i = from - 1; i >= 0; i--) if (!isSkipped(STEPS[i] as Stage)) return i;
-    return from;
+  const prevStep = (): Step | null => {
+    for (let i = here - 1; i >= 0; i--) if (!isSkipped(STEPS[i] as Stage)) return STEPS[i];
+    return null;
   };
+  const stepLabel = (step: Step) => (step === "summary" ? "Summary" : LABEL[step]);
   // An option is offered only when it fits every pick asked before it; a later pick it clashes with reopens instead.
   const blockedBy = (item: Item, stage: Stage, field?: string) => {
     const rank = rankOf(stage, field, session.fields);
@@ -613,111 +621,98 @@ export function App() {
     return null;
   };
 
-  if (done) {
-    return (
-      <main className="mx-auto max-w-3xl px-6 py-12">
-        <div className="flex items-center gap-3"><Check className="size-6 text-emerald-400" /><h1 className="text-2xl font-semibold">Sent to Technical Demo</h1></div>
-        <p className="mt-2 text-muted-foreground">The agent now writes the script for this direction. You can close this page.</p>
-        <SummaryList rows={done.summary.map((row) => ({ stage: row.stage as Stage, text: row.text, source: row.source }))} />
-      </main>
-    );
-  }
-
-  const complete = () => {
-    setCompleting(true);
-    setCompleteError(null);
-    window.clearTimeout(saveTimer.current);
-    saveTimer.current = undefined;
-    api<{ completed: boolean; summary: { stage: string; text: string; source: string }[] }>("/api/complete", { method: "POST", body: { state: latest.current } })
-      .then((r) => setDone({ summary: r.summary }))
-      .catch((e: Error & { status?: number }) => setCompleteError(e.status === 409 ? "This direction was already sent to Technical Demo." : e.message))
-      .finally(() => setCompleting(false));
-  };
-
   const outline = outlineOf(session, state);
-  const openByStage = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session, outline) })).filter((o) => o.labels.length);
-  const openText = openByStage.map((o) => `${LABEL[o.stage]}: ${o.labels.join(", ")}`).join(". ");
   const untouched = (stage: Stage) => {
     const s = state.stages[stage];
     return !s || (!s.settled && !s.custom && !s.outline && !s.choices?.length && !Object.values(s.sections ?? {}).some((ids) => ids.length)
       && !Object.values(s.fields ?? {}).some(filled));
   };
+  const rows = () => STAGES.map((stage) => ({
+    stage,
+    text: untouched(stage) ? "Not decided yet" : describe(stage, state.stages[stage], names, session, state),
+    source: untouched(stage) ? "" : sourceLine(stage, state.stages[stage], session.fields),
+    open: openDecisions(stage, state.stages[stage], session, outline).length > 0,
+  }));
 
-  return (
-    <div className="mx-auto grid min-h-screen max-w-6xl gap-6 px-4 py-6 md:grid-cols-[15rem_1fr] md:px-6">
-      <aside className="space-y-4">
-        <div>
-          <p className="text-sm text-muted-foreground">Creative direction</p>
-          <h1 className="text-lg font-semibold leading-snug">{session.film.title ?? "Your film"}</h1>
+  const sent = done || session.completed;
+  const statusLine = sent ? "This direction was sent to Technical Demo. It can no longer change."
+    : !session.write ? "You are viewing the owner's choices. Comment on any part with the review tools."
+    : saving ? "Saving" : saveError ? "" : "Every change is saved";
+
+  const back = prevStep();
+  const next = nextStep();
+  const title = session.context.title || session.film;
+
+  const banners = (
+    <>
+      {notices.length ? (
+        <div role="status" className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-200">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          <ul className="space-y-1">{notices.map((n) => <li key={n}>{n}</li>)}</ul>
         </div>
-        <nav aria-label="Wizard stages">
-          <ol className="space-y-1">
-            {STEPS.map((step, index) => {
-              const current = index === state.step;
-              const s = step === "summary" ? null : state.stages[step];
-              const status = step === "summary" ? "Review and send"
-                : current ? "Choosing now"
-                : s && !untouched(step) ? describe(step, s, names, session, state)
-                : "Not chosen yet";
-              return (
-                <li key={step}>
-                  <button
-                    type="button"
-                    onClick={() => goto(index)}
-                    aria-current={current ? "step" : undefined}
-                    className={cn("tap w-full rounded-md border px-3 py-2 text-left transition-colors", current ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent")}
-                  >
-                    <span className="block font-medium">{step === "summary" ? "Summary" : LABEL[step]}</span>
-                    <span className="line-clamp-2 text-sm text-muted-foreground" title={status}>{status}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {saving ? "Saving" : saveError ? "" : "Every change is saved"}
-        </p>
-      </aside>
+      ) : null}
+      {saveError ? (
+        <p role="alert" className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300"><CircleAlert className="mt-0.5 size-4 shrink-0" />Not saved: {saveError}</p>
+      ) : null}
+    </>
+  );
+  const backLink = back
+    ? <Button asChild variant="outline"><a href={pageOf(back)}><ArrowLeft />Back: {stepLabel(back)}</a></Button>
+    : <span />;
 
-      <main className="min-w-0 space-y-6 pb-24">
-        {notices.length ? (
-          <div role="status" className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-200">
-            <CircleAlert className="mt-0.5 size-4 shrink-0" />
-            <ul className="space-y-1">{notices.map((n) => <li key={n}>{n}</li>)}</ul>
-          </div>
-        ) : null}
-        {saveError ? (
-          <p role="alert" className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300"><CircleAlert className="mt-0.5 size-4 shrink-0" />Not saved: {saveError}</p>
-        ) : null}
-
-        {stepName === "summary" ? (
-          <section className="space-y-4">
-            <h2 className="text-2xl font-semibold">Your creative direction</h2>
-            <FilmWhole session={session} />
-            <SummaryList
-              rows={STAGES.map((stage) => ({ stage, text: untouched(stage) ? "Not decided yet" : describe(stage, state.stages[stage], names, session, state), source: untouched(stage) ? "" : sourceLine(stage, state.stages[stage], session.fields), open: openDecisions(stage, state.stages[stage], session, outline).length > 0 }))}
-              onEdit={(stage) => {
-                const s = state.stages[stage];
-                if (s.settled) setStage(stage, emptyStage(stage));
-                goto(STEPS.indexOf(stage));
-              }}
-            />
-            {completeError ? <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300">{completeError}</p> : null}
-            <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-              <Button variant="outline" onClick={() => goto(prevStep(state.step))}><ArrowLeft />Back</Button>
-              <Button
-                size="lg"
-                onClick={complete}
-                reason={openText ? `Still undecided: ${openText}. Choose an option or write your own.` : completing ? "Sending" : null}
-              >
-                {completing ? <Loader2 className="animate-spin" /> : <Check />}Complete and send to Technical Demo
-              </Button>
-            </div>
-          </section>
-        ) : (
+  let body: React.ReactNode;
+  if (stepName === "summary" && sent) {
+    body = (
+      <section className="space-y-5">
+        <div className="flex items-center gap-3"><Check className="size-6 text-emerald-400" /><h2 className="text-2xl font-semibold">Sent to Technical Demo</h2></div>
+        <p className="text-muted-foreground">The agent now writes the script for this direction.</p>
+        <SummaryList rows={(done?.summary ?? null)?.map((row) => ({ stage: row.stage as Stage, text: row.text, source: row.source })) ?? rows()} />
+      </section>
+    );
+  } else if (stepName === "summary") {
+    const complete = () => {
+      setCompleting(true);
+      setCompleteError(null);
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = undefined;
+      api<{ completed: boolean; summary: { stage: string; text: string; source: string }[] }>("/_creative/api/complete", { method: "POST", body: { state: latest.current } })
+        .then((r) => setDone({ summary: r.summary }))
+        .catch((e: Error & { status?: number }) => setCompleteError(e.status === 409 ? "This direction was already sent to Technical Demo." : e.message))
+        .finally(() => setCompleting(false));
+    };
+    const openText = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session, outline) }))
+      .filter((o) => o.labels.length).map((o) => `${LABEL[o.stage]}: ${o.labels.join(", ")}`).join(". ");
+    body = (
+      <section className="space-y-5">
+        <h2 className="text-2xl font-semibold">Your creative direction</h2>
+        <FilmWhole session={session} />
+        <SummaryList
+          rows={rows()}
+          onEdit={writable ? (stage) => {
+            if (state.stages[stage].settled) setStage(stage, emptyStage(stage));
+            window.location.href = pageOf(stage);
+          } : undefined}
+        />
+        {completeError ? <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-300">{completeError}</p> : null}
+        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
+          {backLink}
+          {writable ? (
+            <Button
+              size="lg"
+              onClick={complete}
+              reason={openText ? `Still undecided: ${openText}. Choose an option or write your own.` : completing ? "Sending" : null}
+            >
+              {completing ? <Loader2 className="animate-spin" /> : <Check />}Complete and send to Technical Demo
+            </Button>
+          ) : null}
+        </div>
+      </section>
+    );
+  } else {
+    body = (
+      <>
+        <fieldset disabled={!writable} className="contents">
           <StageView
-            key={stepName}
             stage={stepName}
             session={session}
             value={state.stages[stepName]}
@@ -727,21 +722,72 @@ export function App() {
             remember={remember}
             blockedBy={blockedBy}
             state={state}
-            footer={
-              <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-                <Button variant="outline" onClick={() => goto(prevStep(state.step))} reason={prevStep(state.step) === state.step ? "This is the first stage" : null}><ArrowLeft />Back</Button>
-                <Button onClick={() => goto(nextStep(state.step))}>
-                  Next: {STEPS[nextStep(state.step)] === "summary" ? "Summary" : LABEL[STEPS[nextStep(state.step)] as Stage]}<ArrowRight />
-                </Button>
-              </div>
-            }
+            footer={null}
           />
-        )}
+        </fieldset>
+        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
+          {backLink}
+          <Button asChild><a href={pageOf(next)}>Next: {stepLabel(next)}<ArrowRight /></a></Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="mx-auto grid min-h-screen max-w-6xl gap-6 px-4 py-6 md:grid-cols-[15rem_1fr] md:px-6">
+      <aside className="review-ui space-y-4 md:sticky md:top-6 md:self-start">
+        <div>
+          <p className="text-sm text-muted-foreground">Creative direction</p>
+          <h1 className="text-lg font-semibold leading-snug">{title}</h1>
+        </div>
+        <nav aria-label="Wizard stages">
+          <ol className="space-y-1">
+            {STEPS.map((step) => {
+              const current = step === stepName;
+              const s = step === "summary" ? null : state.stages[step];
+              const status = step === "summary" ? (sent ? "Sent" : "Review and send")
+                : current ? "Choosing now"
+                : s && !untouched(step) ? describe(step, s, names, session, state).replace(/\s*\([^)]*\)/g, "")
+                : "Not chosen yet";
+              return (
+                <li key={step}>
+                  <a
+                    href={pageOf(step)}
+                    aria-current={current ? "step" : undefined}
+                    className={cn("tap block w-full rounded-md border px-3 py-2 text-left transition-colors", current ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent")}
+                  >
+                    <span className="block font-medium">{stepLabel(step)}</span>
+                    <span className="line-clamp-2 text-sm text-muted-foreground" title={status}>{status}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+        <p className="text-xs text-muted-foreground" aria-live="polite">{statusLine}</p>
+        <div className="page-tools flex flex-wrap items-center gap-3 text-sm">
+          <ShareHost />
+          <a className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" href="../annotations/">All comments</a>
+        </div>
+      </aside>
+
+      <main className="min-w-0 space-y-6 pb-24">
+        {banners}
+        {body}
       </main>
     </div>
   );
 }
 
+// The spec site renders the share control at the end of the page; it moves into the stepper so it sits with the other page tools.
+function ShareHost() {
+  const ref = React.useRef<HTMLSpanElement>(null);
+  React.useEffect(() => {
+    const slot = document.querySelector(".share-slot");
+    if (slot && ref.current && slot.parentElement !== ref.current) ref.current.appendChild(slot);
+  }, []);
+  return <span ref={ref} className="contents" />;
+}
 function SummaryList({ rows, onEdit }: { rows: { stage: Stage; text: string; source: string; open?: boolean }[]; onEdit?: (stage: Stage) => void }) {
   return (
     <ul className="divide-y rounded-lg border bg-card">
@@ -1042,7 +1088,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   const run = React.useCallback((q: string, offset: number) => {
     const ticket = ++searchTicket.current;
     setLoading(true);
-    api<{ total: number; items: Item[] }>(`/api/search?stage=${stage}&q=${encodeURIComponent(q)}&limit=24&offset=${offset}`)
+    api<{ total: number; items: Item[] }>(`/_creative/api/search?stage=${stage}&q=${encodeURIComponent(q)}&limit=24&offset=${offset}`)
       .then((r) => {
         if (ticket !== searchTicket.current) return;
         remember(r.items);
@@ -1260,11 +1306,11 @@ function TrackInput({ value, optional, onChange }: { value: FieldValue; optional
   };
   const measure = () => {
     setBusy("Measuring");
-    finish(api<Measured>("/api/measure", { method: "POST", body: { path } }));
+    finish(api<Measured>("/_creative/api/measure", { method: "POST", body: { path } }));
   };
   const upload = (file: File) => {
     setBusy(`Adding ${file.name}`);
-    finish(fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
+    finish(fetch(`/_creative/api/upload?name=${encodeURIComponent(file.name)}`, {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" }, body: file,
     }).then(async (res) => {
       const data = await res.json().catch(() => ({}));

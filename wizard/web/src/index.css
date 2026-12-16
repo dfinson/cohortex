@@ -65,3 +65,8 @@
     scrollbar-color: hsl(var(--accent)) transparent;
   }
 }
+
+/* The share client pushes its control to the end of a toolbar; in the stepper it lines up with the links beside it. */
+.page-tools .share-ui.share-slot {
+  margin-inline-start: 0;
+}

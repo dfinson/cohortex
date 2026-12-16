@@ -1,0 +1,20 @@
+{
+  "specSlug": "spec-sites-hugo-hextra",
+  "questions": {
+    "table-of-contents": {
+      "title": "Should spec sites show the right-hand \"On this page\" list?",
+      "options": {
+        "off-by-default": "Off by default, as the guidance says; a page can turn it back on and then it lists h2 headings only",
+        "on-like-today": "On for every page with h2 headings only, as the current sample site shows it"
+      }
+    },
+    "theme-shell": {
+      "title": "Now that Starlight's look is carried over, what happens to Hextra?",
+      "options": {
+        "drop-hextra": "Drop it: Hugo with the carried-over Starlight templates, which are MIT licensed, and no theme",
+        "keep-hextra": "Keep it as the named theme underneath, with every layout overridden by the Starlight templates",
+        "hextra-look": "Use Hextra's own header, sidebar and tabs, accepting that the look changes"
+      }
+    }
+  }
+}

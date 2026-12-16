@@ -39,7 +39,7 @@ Write `<film>.launch.json` in the film's workspace:
   "contract": "cohortex.creative-wizard.launch/1",
   "film": "dry-run-plan",
   "context": {
-    "intent": "...", "subject": "...", "audience": "...", "scope": "...",
+    "title": "Dry run plans", "intent": "...", "subject": "...", "audience": "...", "scope": "...",
     "shape": "process",
     "startsFrom": "A developer types a request into Copilot",
     "whole": "One or two sentences that state the whole idea before any part of it.",
@@ -103,6 +103,8 @@ Write `<film>.launch.json` in the film's workspace:
   option of that stage to what choosing it would mean for this film (at most
   300 characters); the page shows it above the option's general description.
   Give one for every field option the film makes a real difference to.
+- `title` is the film's short display name (at most 80 characters), shown in
+  the page header. Without it the page shows `film` with its hyphens as spaces.
 - `shape`, `startsFrom` and `whole` are required. `shape` names the order the
   explanation takes, one of the shapes in `reasoning-first-writing`
   (`process`, `system`, `concept`, `argument`, `comparison`, `finding`,
@@ -153,23 +155,47 @@ Write `<film>.launch.json` in the film's workspace:
   page uploads into `<film>.tracks/` beside the launch file, or by entering
   its full path. Either way the wizard measures it and plays it back.
 - The user closes every open decision with an option, a library item or
-  their own words; Complete stays unavailable and names what is still open
+  their own words; Finish stays unavailable and names what is still open
   until they have.
 - `previous` names the earlier brief when reopening one stage; mark every
   other stage `settled` and the brief keeps their earlier decisions unchanged.
 
+The wizard is a reading site built on the shared spec-site template that the
+installer places at `~/.cohortex/spec-site`, the same foundation as
+specifications and code reviews. The launch file becomes a small Hugo site
+with one page per stage (Outline, Evidence, Visual direction, Motion, Audio,
+Delivery) and a Brief page. The spec-site server serves it with the wizard as
+its extension, so every page keeps the template's look, light and dark
+appearance, comments and replies. Only the owner link can make picks or
+finish; reviewers comment.
+
 Start `node ~/.cohortex/creative-wizard/server.mjs --launch <file>` in the
 background. It prints one JSON line per event and never opens a browser:
 
-- `{"event":"ready","url":"http://127.0.0.1:<port>/?token=..."}`: open this in
+- `{"event":"ready","url":"...","review":"http://127.0.0.1:<port>/","state":"...","brief":"...","store":"..."}`:
+  `url` is the owner's private link on a second loopback port. Open it in
   the host's in-app browser when there is one, otherwise give the user the
-  link. The token is required; other hosts and origins are refused.
-- `{"event":"complete","brief":"<path>","summary":[...]}`, then exit 0.
+  link. `review` is the review port, the only port a share ever exposes.
+  `store` is `<film>.review/`, where comments, the owner link and the
+  completion record are kept.
+- `{"event":"complete","brief":"<path>","summary":[...],"revision":...}`,
+  then exit 0. The summary comes from the written brief.
 - `{"event":"closed"}` when stopped, or `{"event":"error","error":"..."}`
-  with exit 2 for a bad launch.
+  with exit 2 for a bad launch or a review server that did not start.
+
+The Brief page has Finish instead of Approve: it writes the brief and records
+the completion, which ends the run. Finish stays unavailable and names what is
+still open until every open decision is closed.
+
+When the user wants colleagues to comment, the owner page's Share hosts the
+review port through a dev tunnel, as `spec-delivery`'s collaborative review
+describes: review port only, a tenant `connect` access entry, and the tunnel
+deleted (confirmed with `devtunnel list`) when sharing stops or the run ends.
+Answer reviewer comments in their threads. A comment is input to the user's
+decision, never a pick.
 
 Every change is saved beside the launch file, so a reload or restart with the
-same launch file resumes where the user left off.
+same launch file resumes where the user left off, with its comments.
 
 ## Use the brief
 

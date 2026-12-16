@@ -404,7 +404,7 @@ After writing the file, report the absolute path in your response. Then include 
 
 For a pull request review with a findings record, also present the review as a commentable review site, built from the record. The site is a view of the record, never a second copy of the findings: you write the story, and every finding the site or the writeup shows comes from the record. Build and project it yourself from these instructions; there is no projection script.
 
-**Build.** Copy the shared Hugo spec-site template (its durable location is in the host's environment memory, as design-writing's visual specification guidance describes) into a review-specific scratch folder outside the source tree. Set `params.kind: code-review` in its `hugo.yaml`, which draws the pages as a tab strip. Copy the record verbatim to `data/record.json`. Write these pages, in this tab order:
+**Build.** Copy the shared Hugo spec-site template from `~/.cohortex/spec-site` (the Cohortex installer places it there, as design-writing's visual specification guidance describes) into a review-specific scratch folder outside the source tree. Set `params.kind: code-review` in its `hugo.yaml`, which draws the pages as a tab strip. Copy the record verbatim to `data/record.json`. Write these pages, in this tab order:
 
 - **Overview** (`_index.md`): what the change does and what the review concluded, in a few plain sentences, then `{{< head-banner >}}`.
 - **Issues by area** (`issues.md`): `{{< findings severity="issue" >}}`.

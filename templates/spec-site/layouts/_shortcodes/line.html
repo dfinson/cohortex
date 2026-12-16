@@ -1,0 +1,22 @@
+{{- /* Static line chart for a trend. Inner: JSON {"x": [labels], "series": [{"label","values"[,"c"]}]}.
+  Params: title, unit, caption. Each series ends with its last value as text, and
+  a visually hidden list carries every point. */ -}}
+{{- $d := transform.Unmarshal .Inner -}}
+{{- $unit := .Get "unit" | default "" -}}
+{{- $n := len $d.x -}}
+{{- $max := 0.0 -}}{{- range $d.series }}{{ range .values }}{{ if gt (float .) $max }}{{ $max = float . }}{{ end }}{{ end }}{{ end -}}
+<figure class="chart chart-line not-content"{{ with .Get "id" }} id="{{ . }}"{{ end }}>
+{{- with .Get "title" }}<p class="chart-title">{{ . }}</p>{{ end }}
+<div class="line-body"><span class="line-max">{{ $max }}{{ with $unit }} {{ . }}{{ end }}</span>
+<svg viewBox="0 0 100 50" preserveAspectRatio="none" class="line-svg" aria-hidden="true"><line class="line-axis" x1="0" y1="49" x2="100" y2="49"/>
+{{- range $i, $s := $d.series -}}
+{{- $pts := slice -}}
+{{- range $k, $v := $s.values }}{{ $pts = $pts | append (printf "%.2f,%.2f" (mul 100.0 (div (float $k) (float (sub $n 1)))) (sub 48.0 (mul 44.0 (div (float $v) $max)))) }}{{ end -}}
+<polyline class="line-path c{{ $s.c | default $i }}" points="{{ delimit $pts " " }}"/>
+{{- end -}}
+</svg>
+<div class="line-x">{{ range $d.x }}<span>{{ . }}</span>{{ end }}</div></div>
+<ul class="chart-legend chart-legend-row">{{ range $i, $s := $d.series }}<li><span class="sw c{{ $s.c | default $i }}" aria-hidden="true"></span><span class="lg-label">{{ $s.label }}</span><span class="lg-val">now {{ index $s.values (sub (len $s.values) 1) }}{{ with $unit }} {{ . }}{{ end }}</span></li>{{ end }}</ul>
+<ul class="sr-only">{{ range $d.series }}{{ $s := . }}<li>{{ $s.label }}: {{ range $k, $x := $d.x }}{{ if $k }}, {{ end }}{{ $x }} {{ index $s.values $k }}{{ with $unit }} {{ . }}{{ end }}{{ end }}</li>{{ end }}</ul>
+{{- with .Get "caption" }}<figcaption>{{ . | markdownify }}</figcaption>{{ end -}}
+</figure>

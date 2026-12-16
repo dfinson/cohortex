@@ -1,0 +1,6 @@
+{{- $labels := dict -}}
+{{- range $id, $question := (index hugo.Data "review-questions").questions -}}
+  {{- $labels = merge $labels (dict $id $question.options) -}}
+{{- end -}}
+<div id="review-labels" data-labels="{{ $labels | jsonify }}" hidden></div>
+{{ partial "component-script.html" "review-client" }}

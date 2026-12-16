@@ -1,0 +1,30 @@
+{{- /* Static bars on one scale for a comparison. Inner: JSON list of rows
+  {"label", "parts": [{"label","value"[,"c"]}]} or {"label","value"[,"c"]}.
+  Params: title, unit, caption. Each row prints its total as text; parts with two
+  or more labels get a legend. */ -}}
+{{- $rows := transform.Unmarshal .Inner -}}
+{{- $unit := .Get "unit" | default "" -}}
+{{- $max := 0.0 -}}{{- $legend := slice -}}{{- $seen := dict -}}
+{{- range $rows -}}
+  {{- $parts := .parts | default (slice (dict "label" .label "value" .value "c" .c)) -}}
+  {{- $t := 0.0 -}}
+  {{- range $j, $p := $parts -}}
+    {{- $t = add $t (float $p.value) -}}
+    {{- if and .parts (not (index $seen $p.label)) -}}{{- $seen = merge $seen (dict $p.label true) -}}{{- $legend = $legend | append (dict "label" $p.label "c" ($p.c | default $j)) -}}{{- end -}}
+  {{- end -}}
+  {{- if gt $t $max }}{{ $max = $t }}{{ end -}}
+{{- end -}}
+<figure class="chart chart-bars not-content"{{ with .Get "id" }} id="{{ . }}"{{ end }}>
+{{- with .Get "title" }}<p class="chart-title">{{ . }}</p>{{ end }}
+<div class="bars">
+{{- range $rows -}}
+  {{- $parts := .parts | default (slice (dict "label" .label "value" .value "c" .c)) -}}
+  {{- $t := 0.0 -}}{{- range $parts }}{{ $t = add $t (float .value) }}{{ end -}}
+<div class="bar-row"><span class="bar-label">{{ .label }}</span><span class="bar-track"><span class="bar-fill" style="{{ printf "width:%.2f%%" (mul 100.0 (div $t $max)) | safeCSS }}">
+  {{- range $j, $p := $parts }}{{ if gt (float $p.value) 0 }}<span class="bar-seg c{{ $p.c | default $j }}" style="{{ printf "flex-grow:%v" $p.value | safeCSS }}" title="{{ $p.label }}: {{ $p.value }}{{ with $unit }} {{ . }}{{ end }}"></span>{{ end }}{{ end -}}
+</span><span class="bar-total">{{ $t }}{{ with $unit }} {{ . }}{{ end }}</span></span></div>
+{{- end -}}
+</div>
+{{- with $legend }}{{ if gt (len .) 1 }}<ul class="chart-legend chart-legend-row">{{ range . }}<li><span class="sw c{{ .c }}" aria-hidden="true"></span><span class="lg-label">{{ .label }}</span></li>{{ end }}</ul>{{ end }}{{ end -}}
+{{- with .Get "caption" }}<figcaption>{{ . | markdownify }}</figcaption>{{ end -}}
+</figure>

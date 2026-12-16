@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { installOpenMotion } from "../lib/openmotion.js";
 import { runCatalog } from "../wizard/catalog.mjs";
 import { isPermissive, loadClassification, readItems, safeRead, writeIndexes } from "../wizard/library.mjs";
-import { compileBrief, identityOption, initialState, measureTrack, startWizard, validateLaunch, validateState } from "../wizard/server.mjs";
+import { compileBrief, creativeHandler, identityOption, initialState, measureTrack, openSession, PREFIX, validateLaunch, validateState } from "../wizard/creative.mjs";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const rules = loadClassification().conflicts;
@@ -347,43 +347,58 @@ function call(port, path, { host = `127.0.0.1:${port}`, method = "GET", body, co
   });
 }
 
-test("the server refuses a missing token or a foreign host, keeps state across a restart and writes the brief once", async (t) => {
+// The spec-site server authenticates people and tells the extension whether the caller owns the review. This stand-in
+// grants ownership to requests carrying the owner cookie.
+async function serveSession(t, launchPath, home, store) {
+  const handler = creativeHandler(await openSession({ launch: launchPath, home }), { store });
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, "http://127.0.0.1");
+    if (!url.pathname.startsWith(PREFIX)) { res.writeHead(404); return res.end(); }
+    handler.handle(req, res, url, { write: req.headers.cookie === "owner=1" });
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const close = () => new Promise((done) => server.close(done));
+  t.after(close);
+  return { port: server.address().port, close };
+}
+
+test("only the owner changes picks; state survives a restart and the brief is written once", async (t) => {
   const { home } = fixtureHome(t);
   const dir = mkdtempSync(join(tmpdir(), "cohortex-wizard-film-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const launchPath = join(dir, "dry-run.launch.json");
+  const store = join(dir, "dry-run.review");
+  mkdirSync(store);
   writeFileSync(launchPath, JSON.stringify(launchFor({ stages: { ...launchFor().stages,
     visual: { status: "settled", value: "House style", source: "request" }, evidence: { status: "settled", value: "Terminal", source: "request" },
     motion: { status: "settled", value: "Calm", source: "request" }, audio: { status: "settled", value: "No audio", source: "request" },
     delivery: { status: "settled", value: "60 s landscape", source: "request" } } })));
-  let completed = null;
-  const first = await startWizard({ launch: launchPath, home, onComplete: (result) => { completed = result; } });
-  const { port, token } = first;
-  assert.match(first.url, new RegExp(`^http://127\\.0\\.0\\.1:${port}/\\?token=`));
-  assert.equal((await call(port, "/api/session")).status, 403);
-  assert.equal((await call(port, "/api/session?token=wrong")).status, 403);
-  assert.equal((await call(port, `/api/session?token=${token}`, { host: `evil.example:${port}` })).status, 421);
-  const session = await call(port, `/api/session?token=${token}`);
+  const first = await serveSession(t, launchPath, home, store);
+  const session = await call(first.port, `${PREFIX}api/session`);
   assert.equal(session.status, 200);
-  const cookie = session.headers["set-cookie"][0].split(";")[0];
-  const state = { ...session.json.state, step: 1, stages: { ...session.json.state.stages,
+  assert.equal(session.json.write, false);
+  const state = { ...session.json.state, stages: { ...session.json.state.stages,
     outline: { source: "user", outline: "plan-walk", choices: [QUESTION_FIRST] } } };
-  assert.equal((await call(port, "/api/state", { method: "PUT", body: state, cookie })).status, 200);
+  assert.equal((await call(first.port, `${PREFIX}api/state`, { method: "PUT", body: state })).status, 403);
+  assert.equal((await call(first.port, `${PREFIX}api/complete`, { method: "POST", body: {} })).status, 403);
+  assert.equal((await call(first.port, `${PREFIX}api/state`, { method: "PUT", body: state, cookie: "owner=1" })).status, 200);
   await first.close();
 
-  const second = await startWizard({ launch: launchPath, home, onComplete: (result) => { completed = result; } });
-  t.after(() => second.close());
-  const resumed = await call(second.port, `/api/session?token=${second.token}`);
+  const second = await serveSession(t, launchPath, home, store);
+  const resumed = await call(second.port, `${PREFIX}api/session`, { cookie: "owner=1" });
+  assert.equal(resumed.json.write, true);
   assert.deepEqual(resumed.json.state.stages.outline.choices, [QUESTION_FIRST]);
-  const cookie2 = resumed.headers["set-cookie"][0].split(";")[0];
-  const done = await call(second.port, "/api/complete", { method: "POST", body: {}, cookie: cookie2 });
+  const done = await call(second.port, `${PREFIX}api/complete`, { method: "POST", body: {}, cookie: "owner=1" });
   assert.equal(done.status, 200, JSON.stringify(done.json));
-  assert.equal(completed.revision, 1);
+  assert.equal(done.json.revision, 1);
+  assert.ok(Array.isArray(done.json.summary) && done.json.summary.length);
   const brief = JSON.parse(readFileSync(join(dir, "dry-run.brief.json"), "utf8"));
   assert.equal(brief.decisions.outline.outline.id, "plan-walk");
   assert.deepEqual(brief.decisions.outline.choices, [{ id: QUESTION_FIRST, recommended: true }]);
   assert.equal(brief.decisions.visual.source, "request");
-  assert.equal((await call(second.port, "/api/complete", { method: "POST", body: {}, cookie: cookie2 })).status, 409);
+  assert.equal(JSON.parse(readFileSync(join(store, "closed.json"), "utf8")).revision, 1);
+  assert.equal((await call(second.port, `${PREFIX}api/complete`, { method: "POST", body: {}, cookie: "owner=1" })).status, 409);
+  assert.equal((await call(second.port, `${PREFIX}api/state`, { method: "PUT", body: state, cookie: "owner=1" })).status, 409);
 });
 
 test("a supplied track is measured for length, loudness and true peak", { skip: spawnSync("ffmpeg", ["-version"]).status !== 0 && "ffmpeg is not installed" }, async (t) => {

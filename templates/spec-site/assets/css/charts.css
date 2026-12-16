@@ -1,0 +1,72 @@
+/* Static charts (donut, bars, line) and Mermaid figures. Colours use the
+   contrast-checked spec tokens, so light, dark and print need no extra rules. */
+.chart, .mermaid-fig {
+	margin: 1.5rem 0;
+	padding: 1rem 1.25rem;
+	border: 1px solid var(--spec-card-border);
+	border-radius: var(--spec-radius);
+	background: var(--spec-card-bg);
+	color: var(--sl-color-text);
+}
+.chart-title { margin: 0 0 0.75rem; font-weight: 600; color: var(--sl-color-white); }
+.chart figcaption, .mermaid-fig figcaption { margin-top: 0.75rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+.c0 { --c: var(--spec-data); }
+.c1 { --c: var(--spec-keep); }
+.c2 { --c: var(--spec-remove); }
+.c3 { --c: var(--sl-color-gray-3); }
+.sw { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; background: var(--c); flex: none; }
+.chart-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.chart-legend li { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.chart-legend .lg-val { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--sl-color-white); }
+.chart-legend-row { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin-top: 0.75rem; }
+.chart-legend-row .lg-val { margin-left: 0.25rem; }
+
+.donut-body { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+.donut-svg { width: 9.5rem; height: 9.5rem; flex: none; }
+.donut-ring { fill: none; stroke: var(--spec-line); stroke-width: 6; }
+.donut-seg { fill: none; stroke: var(--c); stroke-width: 6; }
+.donut-total { text-anchor: middle; font-size: 6px; font-weight: 700; fill: var(--sl-color-white); }
+.donut-sub { text-anchor: middle; font-size: 3.4px; fill: var(--sl-color-gray-3); }
+.donut-body .chart-legend { flex: 1 1 12rem; max-width: 22rem; }
+
+.bars { display: grid; gap: 0.75rem; }
+.bar-row { display: grid; grid-template-columns: minmax(6rem, 12rem) 1fr; gap: 0.25rem 0.75rem; align-items: center; }
+.bar-label { font-size: var(--sl-text-sm); }
+.bar-track { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.bar-fill { display: flex; height: 1.4rem; min-width: 3px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.bar-seg { background: var(--c); min-width: 2px; }
+.bar-total { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--sl-color-white); font-size: var(--sl-text-sm); }
+@media (max-width: 40rem) { .bar-row { grid-template-columns: 1fr; } }
+
+.line-body { position: relative; padding-top: 1.25rem; }
+.line-max { position: absolute; top: 0; left: 0; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+.line-svg { display: block; width: 100%; height: 9rem; overflow: visible; }
+.line-axis { stroke: var(--spec-line); vector-effect: non-scaling-stroke; }
+.line-path { fill: none; stroke: var(--c); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.line-x { display: flex; justify-content: space-between; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+
+.mermaid-src { white-space: pre-wrap; font-size: var(--sl-text-sm); margin: 0; }
+.mermaid-fig.is-rendered .mermaid-src { display: none; }
+.mermaid-svg { overflow-x: auto; text-align: center; }
+.mermaid-svg svg { max-width: 100%; height: auto; }
+.mermaid-open { display: inline-block; margin-top: 0.5rem; font-size: var(--sl-text-sm); }
+.mermaid-open[hidden] { display: none; }
+/* Below 40rem keep the diagram at its natural size and scroll sideways inside its frame, so labels stay readable. */
+@media (max-width: 40rem) { .mermaid-svg svg { max-width: none !important; width: max(100%, var(--mmd-w, 100%)); } }
+.mermaid-light { display: none; }
+:root[data-theme='light'] .mermaid-light { display: block; }
+:root[data-theme='light'] .mermaid-dark { display: none; }
+/* A left-to-right flowchart switches to its top-down drawing below 40rem. */
+.mermaid-svg.mermaid-narrow { display: none !important; }
+@media (max-width: 40rem) {
+	.has-narrow .mermaid-svg.mermaid-wide { display: none !important; }
+	.has-narrow .mermaid-svg.mermaid-narrow.mermaid-dark { display: block !important; }
+	:root[data-theme='light'] .has-narrow .mermaid-svg.mermaid-narrow.mermaid-dark { display: none !important; }
+	:root[data-theme='light'] .has-narrow .mermaid-svg.mermaid-narrow.mermaid-light { display: block !important; }
+}
+@media print {
+	.chart, .mermaid-fig { break-inside: avoid; }
+	.mermaid-fig .mermaid-dark { display: none !important; }
+	.mermaid-fig .mermaid-light { display: block !important; }
+	.mermaid-fig .mermaid-narrow { display: none !important; }
+}

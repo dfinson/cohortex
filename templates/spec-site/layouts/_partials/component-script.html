@@ -1,0 +1,2 @@
+{{- $r := resources.Get (printf "js/%s.js" .) | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" (printf "js/%s.js" .)) -}}
+<script type="module" src="{{ $r.RelPermalink }}"></script>

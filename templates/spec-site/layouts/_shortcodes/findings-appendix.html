@@ -1,0 +1,11 @@
+{{- /* A compact list of every finding for the blog page, each linking to its card. */ -}}
+{{- $issues := site.GetPage "/issues" -}}
+{{- $judgment := site.GetPage "/judgment" -}}
+{{- with (site.Data.record.findings | default slice) }}
+<ul class="findings-appendix">
+{{- range . -}}
+{{- $page := cond (eq .severity "judgment") $judgment $issues -}}
+<li><a href="{{ with $page }}{{ .RelPermalink }}{{ end }}#{{ .id }}">{{ .title }}</a> <span class="finding-area">{{ .area }}</span></li>
+{{- end }}
+</ul>
+{{- end -}}

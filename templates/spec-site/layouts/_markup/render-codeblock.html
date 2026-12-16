@@ -1,0 +1,42 @@
+{{- if eq .Type "mermaid" -}}
+{{- $first := not (.Page.Store.Get "mermaidLoaded") -}}{{- .Page.Store.Set "mermaidLoaded" true -}}
+<figure class="mermaid-fig not-content"{{ with .Attributes.id }} id="{{ . }}"{{ end }}><pre class="mermaid-src">{{ .Inner }}</pre>{{ with .Attributes.caption }}<figcaption>{{ . | markdownify }}</figcaption>{{ end }}</figure>
+{{- if $first }}{{ partial "component-script.html" "mermaid-init" }}{{ end -}}
+{{- else -}}
+{{- $lang := .Type | default "text" -}}
+{{- $title := .Attributes.filename | default "" -}}
+{{- $terminal := in (slice "sh" "bash" "shell" "zsh" "powershell" "ps1" "console") $lang -}}
+{{- $map := dict
+  "k" "--0:#C792EA;--1:#8844AE" "kd" "--0:#C792EA;--1:#8844AE" "kr" "--0:#C792EA;--1:#8844AE" "kn" "--0:#C792EA;--1:#8844AE" "kc" "--0:#FF5874;--1:#BC5454"
+  "nx" "--0:#82AAFF;--1:#3B61B0" "nf" "--0:#82AAFF;--1:#3B61B0" "nb" "--0:#82AAFF;--1:#3B61B0"
+  "kt" "--0:#FFCB8B;--1:#111111" "nc" "--0:#FFCB8B;--1:#111111"
+  "o" "--0:#7FDBCA;--1:#096E72" "ow" "--0:#7FDBCA;--1:#096E72"
+  "p" "--0:#D9F5DD;--1:#111111"
+  "s" "--0:#ECC48D;--1:#984E4D" "s1" "--0:#ECC48D;--1:#984E4D" "s2" "--0:#ECC48D;--1:#984E4D" "sb" "--0:#ECC48D;--1:#984E4D"
+  "mi" "--0:#F78C6C;--1:#AA0982" "m" "--0:#F78C6C;--1:#AA0982" "mf" "--0:#F78C6C;--1:#AA0982"
+  "c" "--0:#637777;--1:#989FB1" "c1" "--0:#637777;--1:#989FB1" "cm" "--0:#637777;--1:#989FB1"
+-}}
+{{- $default := "--0:#D6DEEB;--1:#403F53" -}}
+{{- $lines := split (strings.TrimSuffix "\n" .Inner) "\n" -}}
+{{- $html := "" -}}
+{{- range $lines -}}
+  {{- $indent := replaceRE `^( *).*$` "$1" . -}}
+  {{- $rest := strings.TrimPrefix $indent . -}}
+  {{- $hl := transform.Highlight $rest $lang (dict "noClasses" false "lineNos" false) | string -}}
+  {{- $hl = replaceRE `(?s)^.*?<span class="cl">(.*?)\n?</span></span>\s*</code></pre></div>\s*$` "$1" $hl -}}
+  {{- range $cls, $style := $map -}}
+    {{- $hl = replaceRE (printf `<span class="%s">` $cls) (printf `<span style="%s">` $style) $hl -}}
+  {{- end -}}
+  {{- $hl = replaceRE `<span class="[^"]*">` (printf `<span style="%s">` $default) $hl -}}
+  {{- $line := "" -}}
+  {{- with $indent }}{{ $line = printf `<span class="indent">%s</span>` . }}{{ end -}}
+  {{- $html = printf `%s<div class="ec-line"><div class="code">%s%s</div></div>` $html $line $hl -}}
+{{- end -}}
+{{- $first := not (.Page.Store.Get "slEcLoaded") -}}{{- .Page.Store.Set "slEcLoaded" true -}}
+{{- $code := replace (strings.TrimSuffix "\n" .Inner) "\n" "\u007f" -}}
+<div class="expressive-code">{{ if $first }}<link rel="stylesheet" href="/_astro/ec.w36nc.css"><script type="module" src="/_astro/ec.0vx5m.js"></script>{{ end }}<figure class="frame{{ if $title }} has-title{{ else if $terminal }} is-terminal{{ end }} not-content">
+{{- if $title }}<figcaption class="header"><span class="title">{{ $title }}</span></figcaption>
+{{- else if $terminal }}<figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption>
+{{- end -}}
+<pre data-language="{{ $lang }}"><code>{{ $html | safeHTML }}</code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="{{ $code }}"><div></div></button></div></figure></div>
+{{- end -}}

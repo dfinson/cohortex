@@ -1,7 +1,7 @@
 /** Codeplane's shadcn tokens, adopted as-is. Dark only. */
 module.exports = {
   darkMode: ["class"],
-  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {

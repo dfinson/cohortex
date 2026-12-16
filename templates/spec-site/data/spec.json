@@ -1,0 +1,284 @@
+{
+  "criteria": [
+    {
+      "slug": "builds-fast-and-small",
+      "title": "A spec site builds quickly in little memory",
+      "statement": "A cold build of a spec site with every component finishes in under 10 seconds with a peak memory under 300 MB, where Astro took 11.8 seconds and 581 MB for the same pages.",
+      "journey": "build-time-and-memory"
+    },
+    {
+      "slug": "visual-parity-holds",
+      "title": "A Hugo spec site looks like its Astro twin",
+      "statement": "A spec built from the updated guidance, and the same spec built with Astro and Starlight, look and behave the same in both themes and at both widths, apart from the differences this specification lists.",
+      "journey": "visual-parity-recapture"
+    },
+    {
+      "slug": "no-memory-gate",
+      "title": "No build waits on free memory",
+      "statement": "Spec delivery never checks or waits on local free memory before a build. With no approved remote runner recorded, it builds locally.",
+      "journey": "build-without-memory-gate"
+    },
+    {
+      "slug": "remote-build-torn-down",
+      "title": "A remote build comes back and its runner is gone",
+      "statement": "When environment memory records an approved remote runner and the agent uses it, the built site is copied back, served locally with commenting unchanged, and the remote resource is torn down and confirmed gone.",
+      "journey": "remote-build-round-trip",
+      "conditional": true
+    },
+    {
+      "slug": "notes-survive-reload",
+      "title": "Notes and replies are saved and survive a reload",
+      "statement": "A note and a reply made on the page are written to the review store as files in the same form as today, and both show again after a reload and on the All comments page.",
+      "journey": "comment-reply-reload"
+    },
+    {
+      "slug": "answers-reach-the-store",
+      "title": "Answers reach the store",
+      "statement": "Saving an answer on a decision writes one answer file to the store with the same fields as today.",
+      "journey": "answer-submit-store"
+    },
+    {
+      "slug": "share-and-watcher-unchanged",
+      "title": "Share and the watcher behave as today",
+      "statement": "The Share button writes the same request file and shows the same status, and the watcher wakes on a new note or answer exactly as the collaborative review reference describes.",
+      "journey": "share-status"
+    },
+    {
+      "slug": "watcher-wakes",
+      "title": "The watcher wakes on new feedback",
+      "statement": "A recursive watcher on the store exits once with the changed path when a note or answer file appears.",
+      "journey": "watcher-wake"
+    },
+    {
+      "slug": "themes-persist",
+      "title": "Light and dark switch and persist",
+      "statement": "The site opens dark, the theme button switches to light, and the choice holds across a reload and to the All comments page.",
+      "journey": "theme-toggle"
+    },
+    {
+      "slug": "print-and-no-script",
+      "title": "Print and no-script reading stay complete",
+      "statement": "With script off, and in print, every requirement, card, step and figure is readable in order and no control hides content.",
+      "journey": "print-and-no-script"
+    },
+    {
+      "slug": "animation-plays-once",
+      "title": "The opening animation plays by itself",
+      "statement": "On load the opening animation starts without a click, plays once and holds its final frame, in both themes.",
+      "journey": "autoplay"
+    }
+  ],
+  "journeys": [
+    {
+      "slug": "build-time-and-memory",
+      "title": "The site builds fast and small",
+      "demonstrates": [
+        "builds-fast-and-small"
+      ],
+      "required": true,
+      "entry": "The build command the updated spec-delivery guidance names, run in the site folder.",
+      "tool": "PowerShell, sampling the peak working set of the build process tree every 100 ms.",
+      "environment": "A fresh copy of the parity site with no build cache and no public folder. Under a minute.",
+      "steps": [
+        "Delete any public and resources folders.",
+        "Run the build once cold and once warm, recording wall time and peak memory each time."
+      ],
+      "expected": "Both builds exit 0. The cold build finishes in under 10 seconds with a peak under 300 MB.",
+      "failure": "A non-zero exit, a missing page in public, or a time or memory over the limit fails the journey.",
+      "evidence": "The two timings, the two peaks, the exit codes and the hugo version line."
+    },
+    {
+      "slug": "visual-parity-recapture",
+      "title": "Both builds look the same",
+      "demonstrates": [
+        "visual-parity-holds"
+      ],
+      "required": true,
+      "entry": "The served overview, a page with the left list and the All comments page of both builds.",
+      "tool": "Playwright driving Chromium against the served site, at 1440 by 900 and 375 pixels wide, with reduced motion off unless the step says otherwise.",
+      "environment": "A spec site built from the updated guidance on this machine: npm install, then the pinned hugo-extended build, then node serve.mjs on a free local port bound to 127.0.0.1. Local only; no cloud resources. The same pages built with Astro and Starlight from the same content and served on a second port.",
+      "steps": [
+        "Capture the same states on both builds in both themes and both widths: header, sidebar, contents list if on, code blocks, callouts, tabs, every component, the comment UI and the 404 page.",
+        "Compare each pair pixel by pixel."
+      ],
+      "expected": "Each pair differs only in anti-aliasing or in a difference this specification lists, such as code colours.",
+      "failure": "Any other visible difference, a missing component or a broken layout fails the journey.",
+      "evidence": "Each pair of shots with its differing-pixel percentage."
+    },
+    {
+      "slug": "build-without-memory-gate",
+      "title": "An agent builds without a memory check",
+      "demonstrates": [
+        "no-memory-gate"
+      ],
+      "required": true,
+      "entry": "Spec Master asked to write a small specification, following the updated guidance.",
+      "tool": "The host agent, with its command log read afterwards.",
+      "environment": "An isolated install of the updated skills, no remote runner recorded in memory. A few minutes; no cloud resources.",
+      "steps": [
+        "Ask for a small specification.",
+        "Let the agent build and serve it.",
+        "Read every command it ran before the build."
+      ],
+      "expected": "The site is built locally and served, and no command reads free memory or waits for it.",
+      "failure": "A free-memory check, a wait before the build or a missing site fails the journey.",
+      "evidence": "The command log and the served URL."
+    },
+    {
+      "slug": "remote-build-round-trip",
+      "title": "A remote build comes back and serves",
+      "demonstrates": [
+        "remote-build-torn-down"
+      ],
+      "required": false,
+      "entry": "Spec Master asked to write a small specification on a host whose environment memory records an approved remote runner.",
+      "tool": "The host agent, then the runner provider's own list command.",
+      "environment": "Runs only where such a runner exists; it creates one billable runner job, torn down by the journey.",
+      "steps": [
+        "Ask for a small specification.",
+        "Let the agent build it remotely, copy it back and serve it.",
+        "Leave a note.",
+        "Run the provider's list command."
+      ],
+      "expected": "The site is served locally from the copied output, the note reaches the local store, and the list shows no runner left by the session.",
+      "failure": "A site served from the runner, a lost note or a runner still listed fails the journey.",
+      "evidence": "The command log, the note file and the list output."
+    },
+    {
+      "slug": "comment-reply-reload",
+      "title": "A note and its reply survive a reload",
+      "demonstrates": [
+        "notes-survive-reload"
+      ],
+      "required": true,
+      "entry": "The served overview page and its All comments page.",
+      "tool": "Playwright driving Chromium against the served site, at 1440 by 900 and 375 pixels wide, with reduced motion off unless the step says otherwise.",
+      "environment": "A spec site built from the updated guidance on this machine: npm install, then the pinned hugo-extended build, then node serve.mjs on a free local port bound to 127.0.0.1. Local only; no cloud resources. A throwaway review store folder.",
+      "steps": [
+        "Select a sentence, press Comment, write a note and save.",
+        "Reply to it.",
+        "Reload the page.",
+        "Open All comments."
+      ],
+      "expected": "The note and reply show after the reload and on All comments, and the store holds them as files in the same form as today.",
+      "failure": "A save error, a note missing after reload, or a file in a different form fails the journey.",
+      "evidence": "Screenshots before and after the reload, and the store file contents."
+    },
+    {
+      "slug": "answer-submit-store",
+      "title": "An answer is saved and kept",
+      "demonstrates": [
+        "answers-reach-the-store"
+      ],
+      "required": true,
+      "entry": "A decision card on the served overview page.",
+      "tool": "Playwright driving Chromium against the served site, at 1440 by 900 and 375 pixels wide, with reduced motion off unless the step says otherwise.",
+      "environment": "A spec site built from the updated guidance on this machine: npm install, then the pinned hugo-extended build, then node serve.mjs on a free local port bound to 127.0.0.1. Local only; no cloud resources. The same throwaway store.",
+      "steps": [
+        "Pick an option, add a reason and a name, press Save answer.",
+        "Reload."
+      ],
+      "expected": "The card confirms the save, the pick shows after the reload, and one answer file appears with the question, option, reason and name.",
+      "failure": "No file, a file with missing fields or no confirmation fails the journey.",
+      "evidence": "The confirmation screenshot and the answer file."
+    },
+    {
+      "slug": "share-status",
+      "title": "Share shows its real state",
+      "demonstrates": [
+        "share-and-watcher-unchanged"
+      ],
+      "required": true,
+      "entry": "The Share button on the served overview page.",
+      "tool": "Playwright driving Chromium against the served site, at 1440 by 900 and 375 pixels wide, with reduced motion off unless the step says otherwise.",
+      "environment": "A spec site built from the updated guidance on this machine: npm install, then the pinned hugo-extended build, then node serve.mjs on a free local port bound to 127.0.0.1. Local only; no cloud resources. The share helper running on its own port. No tunnel is opened.",
+      "steps": [
+        "Press Share.",
+        "Read the share folder.",
+        "Write a status file as the agent would.",
+        "Read the button again."
+      ],
+      "expected": "One request file appears, and the button shows the status from the status file.",
+      "failure": "No request, a request in a different form or a stale status fails the journey.",
+      "evidence": "The request and status files and a screenshot of the button."
+    },
+    {
+      "slug": "watcher-wake",
+      "title": "The watcher wakes on new feedback",
+      "demonstrates": [
+        "watcher-wakes",
+        "share-and-watcher-unchanged"
+      ],
+      "required": true,
+      "entry": "The watcher the collaborative review reference describes, armed on the store.",
+      "tool": "PowerShell, writing a temporary file and renaming it to .json in the notes folder, then again in the answers folder.",
+      "environment": "The throwaway store. Seconds.",
+      "steps": [
+        "Arm the watcher.",
+        "Run the notes probe.",
+        "Re-arm.",
+        "Run the answers probe."
+      ],
+      "expected": "The watcher exits once per probe and prints the new path each time.",
+      "failure": "No exit, or an exit on handled.json or the share status file, fails the journey.",
+      "evidence": "The watcher output for both probes."
+    },
+    {
+      "slug": "theme-toggle",
+      "title": "The theme choice sticks",
+      "demonstrates": [
+        "themes-persist"
+      ],
+      "required": true,
+      "entry": "The theme button in the header of the served site.",
+      "tool": "Playwright driving Chromium against the served site, at 1440 by 900 and 375 pixels wide, with reduced motion off unless the step says otherwise.",
+      "environment": "A spec site built from the updated guidance on this machine: npm install, then the pinned hugo-extended build, then node serve.mjs on a free local port bound to 127.0.0.1. Local only; no cloud resources. A fresh browser profile.",
+      "steps": [
+        "Open the site.",
+        "Press the theme button.",
+        "Reload.",
+        "Open All comments."
+      ],
+      "expected": "The site opens dark, turns light, and stays light after the reload and on All comments, with the spec colours following each time.",
+      "failure": "A light first paint, a lost choice or spec colours that do not follow fail the journey.",
+      "evidence": "Four screenshots and the stored value."
+    },
+    {
+      "slug": "print-and-no-script",
+      "title": "The page reads without script and in print",
+      "demonstrates": [
+        "print-and-no-script"
+      ],
+      "required": true,
+      "entry": "The served overview page.",
+      "tool": "Playwright with JavaScript disabled, then the print media type with JavaScript enabled, saving a PDF.",
+      "environment": "A spec site built from the updated guidance on this machine: npm install, then the pinned hugo-extended build, then node serve.mjs on a free local port bound to 127.0.0.1. Local only; no cloud resources.",
+      "steps": [
+        "Load with script off and capture the full page.",
+        "Emulate print and save a PDF."
+      ],
+      "expected": "Both show every section, card, step, figure and the final frame of each animation in order, with no empty controls.",
+      "failure": "Any hidden content or a control that only works with script fails the journey.",
+      "evidence": "The full-page capture and the PDF."
+    },
+    {
+      "slug": "autoplay",
+      "title": "The opening figure ends on its result",
+      "demonstrates": [
+        "animation-plays-once"
+      ],
+      "required": true,
+      "entry": "The opening animation on the served overview page.",
+      "tool": "Playwright, ten fresh loads in each theme, reading the animation clock after its full length.",
+      "environment": "A spec site built from the updated guidance on this machine: npm install, then the pinned hugo-extended build, then node serve.mjs on a free local port bound to 127.0.0.1. Local only; no cloud resources.",
+      "steps": [
+        "Load the page without clicking.",
+        "Wait for the animation length plus one second.",
+        "Read the frame shown."
+      ],
+      "expected": "Every load reaches the final frame and holds it.",
+      "failure": "Any load that stays on the first frame fails the journey; the prototype showed this once during capture.",
+      "evidence": "The frame reached on each of the twenty loads."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+baseURL: http://127.0.0.1:4793/
+locale: en
+title: "Specification title"
+enableRobotsTXT: false
+enableGitInfo: false
+disableKinds:
+  - rss
+  - sitemap
+  - taxonomy
+  - term
+  - robotsTXT
+outputs:
+  home: [html]
+  page: [html]
+  section: [html]
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    parser:
+      attribute:
+        block: true
+        title: true
+    extensions:
+      typographer:
+        disable: true
+  highlight:
+    noClasses: false
