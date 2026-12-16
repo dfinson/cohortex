@@ -139,8 +139,9 @@ export function initCommentRail({ blocks }) {
   layout();
 
   // Keep the existing quote matching, open-note count and annotation API contract.
-  function locate(target) {
-    const quote = target.selector || target;
+  // A whole-block comment stores a RangeSelector whose start and end are quotes;
+  // its badge belongs to the block holding the start quote.
+  function locateQuote(quote) {
     const exact = squash(quote.exact);
     if (!exact) return null;
     const near = squash((quote.prefix || '').slice(-24)) + exact;
@@ -148,6 +149,17 @@ export function initCommentRail({ blocks }) {
       items.find((item) => item.key.includes(exact)) ||
       items.find((item) => item.key.includes(exact.slice(0, 40))) ||
       items.find((item) => item.key.length > 12 && exact.includes(item.key.slice(0, 30))) || null;
+  }
+  function locate(target) {
+    const selector = target.selector || target;
+    for (const one of Array.isArray(selector) ? selector : [selector]) {
+      const quotes = one?.type === 'RangeSelector' || one?.startSelector ? [one.startSelector, one.endSelector] : [one];
+      for (const quote of quotes) {
+        const item = quote && locateQuote(quote);
+        if (item) return item;
+      }
+    }
+    return null;
   }
   const read = window.fetch.bind(window);
   async function refresh() {

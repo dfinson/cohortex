@@ -1,12 +1,12 @@
-{{- /* Journeys are read by title and numbered steps. A slug is only an anchor id; it never appears as readable text. Status renders only once delivery records it. */ -}}
+{{- /* Journeys are read by title and numbered steps. A slug is only an anchor id; it never appears as readable text. Status renders only once delivery records it. A criterion's optional `rule` (an anchor id in the page) and `ruleTitle` render "Checks <rule>" back to the rule it checks. */ -}}
 {{- $titleOf := dict -}}
 {{- range hugo.Data.spec.criteria }}{{ $titleOf = merge $titleOf (dict .slug .title) }}{{ end -}}
 {{- $journeyTitle := dict -}}
 {{- range hugo.Data.spec.journeys }}{{ $journeyTitle = merge $journeyTitle (dict .slug (.title | default (humanize .slug))) }}{{ end -}}
 {{- with hugo.Data.spec.criteria -}}
 <ol class="card-grid criteria">
-{{- range hugo.Data.spec.criteria -}}
-<li class="card criterion{{ if .conditional }} conditional{{ end }}" id="{{ .slug }}"><p class="card-title">{{ .title }}{{ if .conditional }}<span class="chip chip-cond">Only when a remote runner is used</span>{{ end }}</p><p>{{ .statement }}</p>{{ with .journey }}<p class="ac-links">Shown by <a href="#{{ . }}">{{ index $journeyTitle . | default (humanize .) }}</a></p>{{ end }}</li>
+{{- range $c := hugo.Data.spec.criteria -}}
+<li class="card criterion{{ if .conditional }} conditional{{ end }}" id="{{ .slug }}"><p class="card-title">{{ .title }}{{ if .conditional }}<span class="chip chip-cond">Only when a remote runner is used</span>{{ end }}</p><p>{{ .statement }}</p>{{ with .rule }}<p class="ac-links">Checks <a href="#{{ . }}">{{ $c.ruleTitle | default (humanize .) }}</a></p>{{ end }}{{ with .journey }}<p class="ac-links">Shown by <a href="#{{ . }}">{{ index $journeyTitle . | default (humanize .) }}</a></p>{{ end }}</li>
 {{- end -}}
 </ol>
 {{- end -}}

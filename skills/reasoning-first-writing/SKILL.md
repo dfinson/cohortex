@@ -28,7 +28,7 @@ Name the subject's shape before writing. The shape sets the order:
 | Comparison: a change or an alternative | The difference, the baseline it differs from, the consequence |
 | Finding: the result of an investigation | The question, the result, the evidence, the caveats |
 | Incident: something that went wrong | The outcome, then the causal chain |
-| Proposal: a decision to make | The context, the problem, the proposal, the decision sought |
+| Proposal: a decision to make | The context, the problem, the proposal, any real fork beside what it affects |
 | Defect: one problem for one person to fix | The mechanism, the consequence, one ask |
 
 The list is open. When none fits, state the order the subject needs and why. A subject with two shapes takes the outer one first, for example a Comparison whose baseline is a Process.
@@ -44,7 +44,7 @@ Hold these in every shape:
 
 For a multi-section document or a film, write the outline before the prose: the shape, what the reader starts from, the whole in one or two sentences, then each section with its heading, what it says, its link to the next and the evidence it shows. Short items, such as a paragraph, a reply or a single review comment, apply the same order without a written outline.
 
-Every intent document presented to a user (a specification, proposal, design brief, delivery plan or demo-script approval package) also ends with a shorter closing synthesis. The reader should be able to state the intended outcome, the chosen approach and why it fits, the commitment and its boundaries, and any decision still theirs. Synthesize rather than recite sections or add requirements. Reference appendices and license notices may follow without becoming another reading path. A visual specification has no close, because its opening already states the decision and any real fork. Keep the frame and close proportional to the document. The close never restates the frame. In script briefings both sit outside the verbatim spoken text.
+Every intent document presented to a user (a specification, proposal, design brief, delivery plan or demo-script approval package) also ends with a shorter closing synthesis. The reader should be able to state the intended outcome, the chosen approach and why it fits, the commitment and its boundaries, and any real fork still open. Synthesize rather than recite sections or add requirements. Reference appendices and license notices may follow without becoming another reading path. Every reader knows an intent document seeks approval, so no intent document has a block or sentence stating the decision sought. Place each real fork or accepted risk beside the behavior or task it affects. A visual specification has no close and ends at its last section. Keep the frame and close proportional to the document. The close never restates the frame. In script briefings both sit outside the verbatim spoken text, preserving the approved narration and hook.
 
 An active template or repository instruction wins over these defaults: fit the frame and order into its required sections rather than discarding them. Routine chat, inline review comments and spoken-only output need no added frame or close, but still follow the order.
 
@@ -71,7 +71,7 @@ Compare the result with its sources and requested outcome, not only its sentence
 Run a cold read on any multi-section document or film. Give a fresh reader the artifact and the stated audience, and nothing else: no conversation, outline or sources. A fresh subagent works, or the user when no subagent is available. Ask them to restate what starts it (or what they start from), the whole in a sentence or two, and the order of the sections. It passes only when the restatement matches the outline. When it fails, fix the reading path, not the reader's answer.
 
 For an intent document, also check the opening on its own: can the reader picture
-the whole proposal and the decision sought before entering the detail? Where
+the whole proposal and any real fork before entering the detail? Where
 the document has a closing, check it on its own: can they explain what they
 would own or approve without reconstructing the document? Correct the reading path when either fails.
 

@@ -30,9 +30,10 @@ Approval reference: <human decision identifying the approved artifact versions>
 
 ## Overview (when presented for human review)
 
-Explain the selected outcome, bounded mechanism, how the necessary tasks
-connect and the decision sought before the reader encounters criteria and
-commands. Preserve the plan's actual approval status.
+Explain the selected outcome, bounded mechanism and how the necessary tasks
+connect before the reader encounters criteria and commands. State no
+decision sought, and put each real fork or accepted risk beside the task it
+affects. Preserve the plan's actual approval status.
 
 ## Acceptance criteria
 

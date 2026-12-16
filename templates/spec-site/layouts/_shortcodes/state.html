@@ -1,0 +1,7 @@
+{{- /* One view inside states. First positional parameter is its label. Content is
+  Markdown, so Mermaid fences, charts and prose render as they do on the page. */ -}}
+{{- $label := .Get 0 -}}
+<section class="state-panel" data-state="{{ $label | anchorize }}" aria-label="{{ $label }}">
+<p class="state-name">{{ $label }}</p>
+<div class="sl-markdown-content">{{ .InnerDeindent | $.Page.RenderString (dict "display" "block") }}</div>
+</section>

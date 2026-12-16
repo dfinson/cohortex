@@ -1,7 +1,9 @@
 {{- /* Static bars on one scale for a comparison. Inner: JSON list of rows
   {"label", "parts": [{"label","value"[,"c"]}]} or {"label","value"[,"c"]}.
-  Params: title, unit, caption. Each row prints its total as text; parts with two
-  or more labels get a legend. */ -}}
+  Optional per row: "group" (rows sharing a group print under one heading, for
+  grouped or paired bars), "faded": true (a rejected option, drawn faint) and
+  "note" (short words after the total, such as "rejected"). Params: title, unit,
+  caption. Each row prints its total as text; parts with two or more labels get a legend. */ -}}
 {{- $rows := transform.Unmarshal .Inner -}}
 {{- $unit := .Get "unit" | default "" -}}
 {{- $max := 0.0 -}}{{- $legend := slice -}}{{- $seen := dict -}}
@@ -17,12 +19,14 @@
 <figure class="chart chart-bars not-content"{{ with .Get "id" }} id="{{ . }}"{{ end }}>
 {{- with .Get "title" }}<p class="chart-title">{{ . }}</p>{{ end }}
 <div class="bars">
+{{- $group := "" -}}
 {{- range $rows -}}
+  {{- with .group }}{{ if ne . $group }}<p class="bar-group">{{ . }}</p>{{ $group = . }}{{ end }}{{ end -}}
   {{- $parts := .parts | default (slice (dict "label" .label "value" .value "c" .c)) -}}
   {{- $t := 0.0 -}}{{- range $parts }}{{ $t = add $t (float .value) }}{{ end -}}
-<div class="bar-row"><span class="bar-label">{{ .label }}</span><span class="bar-track"><span class="bar-fill" style="{{ printf "width:%.2f%%" (mul 100.0 (div $t $max)) | safeCSS }}">
+<div class="bar-row{{ if .faded }} is-faded{{ end }}"><span class="bar-label">{{ .label }}</span><span class="bar-track"><span class="bar-fill" style="{{ printf "width:%.2f%%" (mul 100.0 (div $t $max)) | safeCSS }}">
   {{- range $j, $p := $parts }}{{ if gt (float $p.value) 0 }}<span class="bar-seg c{{ $p.c | default $j }}" style="{{ printf "flex-grow:%v" $p.value | safeCSS }}" title="{{ $p.label }}: {{ $p.value }}{{ with $unit }} {{ . }}{{ end }}"></span>{{ end }}{{ end -}}
-</span><span class="bar-total">{{ $t }}{{ with $unit }} {{ . }}{{ end }}</span></span></div>
+</span><span class="bar-total">{{ $t }}{{ with $unit }} {{ . }}{{ end }}{{ with .note }}<span class="bar-note">, {{ . }}</span>{{ end }}</span></span></div>
 {{- end -}}
 </div>
 {{- with $legend }}{{ if gt (len .) 1 }}<ul class="chart-legend chart-legend-row">{{ range . }}<li><span class="sw c{{ .c }}" aria-hidden="true"></span><span class="lg-label">{{ .label }}</span></li>{{ end }}</ul>{{ end }}{{ end -}}

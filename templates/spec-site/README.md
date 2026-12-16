@@ -294,7 +294,45 @@ change over time); `build-animation` is for that case only.
 - `{{< line title="..." unit="ms" >}}{"x":["Mon","Tue"],"series":[{"label":"p95","values":[120,95]}]}{{< /line >}}`
 - A fenced `mermaid` block (optional `{caption="..."}`) renders as a diagram in
   the light and dark themes and prints the light one; its source stays as the
-  fallback if rendering fails.
+  fallback if rendering fails. A drawing wider than its frame scrolls inside
+  the frame and gets an "Open full size" button, which shows the whole drawing
+  at its natural width, in the current theme, in a dialog on the same page
+  (scrolls both ways, closes with Esc, Close or a click outside, and returns
+  focus to the button). It never opens a new window, because embedded browser
+  panels block them.
+
+Optional fields on those forms:
+
+- `bars` rows take `"group"` (a heading over consecutive rows with the same
+  group, for grouped comparisons such as quality per option), `"faded": true`
+  (a rejected or excluded option kept for comparison, hatched and dimmed) and
+  `"note"` (a short reason beside the total).
+- `line` takes `ceiling="..."` and `ceilingLabel="..."` for a dashed limit, and
+  `slider="true"` with `sliderLabel="..."` and `at="N"` for a what-if input
+  along the x axis. The readout for point `at` is rendered as text, so pages
+  without JavaScript and print show it; print resets to that point.
+- In a Mermaid flowchart, `:::added`, `:::changed`, `:::removed` and
+  `:::excluded` (or `class X removed`) style nodes without a `classDef`; a
+  diagram's own `classDef` of the same name wins.
+
+Alternative views and detail:
+
+- `{{< states label="..." >}}{{< state "Today" >}}...{{< /state >}}{{< state "Proposed" >}}...{{< /state >}}{{< /states >}}`
+  shows one state at a time behind a segmented toggle (for example before and
+  after on the architecture figure). Without JavaScript the states stack under
+  their names; print shows every state. `#<id>-<state>` links open a state.
+- `{{< disclose "How the 24 GB figure is derived" >}}...{{< /disclose >}}` puts
+  tuning values, derivations and method behind a summary line; print expands it.
+- `{{< verified-by "journey-slug" >}}` links a rule to the acceptance journey in
+  `data/spec.json` that verifies it, using the journey's title. An unknown slug
+  fails the build.
+- A criterion in `data/spec.json` may set `rule` (the anchor id of the rule it
+  checks, such as a heading id) and `ruleTitle` (its readable name). The
+  acceptance card then shows "Checks <ruleTitle>" linking back to that rule, so
+  acceptance stays a short summary instead of restating the rule. Both are
+  optional; criteria without them render unchanged.
+
+Tab panels print one after another, each under its tab name.
 
 All of them colour from the spec tokens and print every value as text.
 

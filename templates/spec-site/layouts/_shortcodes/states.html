@@ -1,0 +1,10 @@
+{{- /* A set of alternative views of one thing, such as the architecture before and
+  after, or one example under different inputs. Wrap {{< state "Label" >}} children.
+  Params: label (names the toggle for assistive technology), id (prefix for the
+  #<id>-<slug> link to each state). Without JavaScript, and in print, every state
+  shows in order under its label. */ -}}
+{{- $id := .Get "id" | default (printf "states-%d" .Ordinal) -}}
+<div class="states not-content" id="{{ $id }}" data-label="{{ .Get "label" | default "Views" }}">
+{{- .Inner -}}
+</div>
+{{- if not (.Page.Store.Get "statesLoaded") }}{{ .Page.Store.Set "statesLoaded" true }}{{ partial "component-script.html" "states" }}{{ end -}}

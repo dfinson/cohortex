@@ -23,8 +23,9 @@ code frames, fonts and widths) is carried over as Hugo templates, CSS and fonts
 under Starlight's MIT license, with no Hugo theme underneath. Reuse the shared
 Hugo spec-site template that the Cohortex installer places at
 `~/.cohortex/spec-site` (source: `templates/spec-site` in the Cohortex
-repository), with its dependencies installed. It provides Mermaid code blocks
-and donut, bars and line shortcodes.
+repository), with its dependencies installed. It provides Mermaid code blocks,
+chart shortcodes, a states toggle, disclosures and a verified-by link, each
+documented in its README under Figures.
 Use the [adaptive review authoring guidance](../assets/adaptive-review/README.md)
 for the reading scale, local comment placement, section widths and on-demand
 tutorial. It supplies procedures and static tutorial resources, not a copy-only
@@ -202,9 +203,14 @@ Choose components by the shape of the content, not by formula:
 - **Playground** for options or flags that combine: a control per option
   drives a live result in the true-to-form frame, for example the command's
   actual output with those flags, and highlights the governing requirement.
-- **Before/after toggle or drag slider** over the same frame.
+- **Before/after toggle or drag slider** over the same frame. A change to how
+  parts fit together toggles the architecture figure itself between today and
+  proposed (the template's states toggle), with added, changed and removed
+  parts marked, rather than two separate figures or a paragraph of moves.
 - **Variant tabs** for per-platform, per-client or per-role differences over a
   shared frame, with the differences highlighted.
+- **Sequence diagram** for a lifecycle that crosses parts: who acts, in what
+  order, and what each step hands on, rather than numbered prose.
 - **Stepped diagram or scrubbable timeline** for mechanisms and sequences:
   Next reveals one stage at a time and highlights what it changes and which
   requirements it enforces, with Previous, Reset and Show all. Each step
@@ -224,11 +230,29 @@ Choose components by the shape of the content, not by formula:
   that govern it.
 - **Hover-or-focus detail and disclosures** for definitions, rationale,
   edge-case detail, citations and appendix entries, attached to what they
-  qualify, instead of separate paragraphs or tables.
+  qualify, instead of separate paragraphs or tables. They also hold the
+  tuning values and derivations the
+  [specification template](../../spec-delivery/references/spec-template.md)
+  keeps out of the reading path.
+
+Numbers take the forms `technical-illustration` names, never a table. On a
+specification site, put a cost chart's estimation method in a disclosure
+beside it, draw excluded items in a mapping flowchart with the excluded class
+(a sankey carries no classes, so use one only when every flow is included and
+its caption names the exclusions), and give a correction or transformation
+rule an explorable example: one real input the reader changes, showing the
+output and the rule that produced it, as `states` for fixed inputs or as in
+[Make a rule explorable when that helps](#make-a-rule-explorable-when-that-helps)
+for free input.
+
+Interactive pieces replace text. They never sit beside the prose they repeat.
+Each one removes the paragraph, list or table that carried its content, and a
+block that still needs its prose is the wrong form.
 
 Every component has keyboard operation, visible focus, accessible names and a
 reduced-motion mode. Print and no-JS rendering show every step, branch, screen,
-state and option expanded.
+state and option expanded: a states toggle prints every state with its name,
+and a what-if slider prints at its default point.
 
 Remove repetition and separate independently assessable rules before choosing
 components. Cards group comparable choices or bounded concepts, not every
@@ -399,6 +423,8 @@ states, including inactive comparison controls.
 Reading content must [reflow at 320 CSS pixels](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
 For diagrams that genuinely require two dimensions, provide bounded full-size
 inspection and an accessible account instead of unreadably shrinking labels.
+Full-size inspection opens within the page, for example in a dialog that closes
+with Escape and returns focus, because embedded browser panels block new windows.
 [Complex figures](https://www.w3.org/WAI/tutorials/images/complex/) need a short
 identifying alternative plus accessible essential relationships or values.
 Adjacent prose can supply that account without duplicating whole sections in
@@ -445,8 +471,10 @@ For an example, exercise every named branch and reset against its written
 rule. Preserve usable static content when optional interaction is unavailable.
 
 Check the built page as a reader would, against every rule above and the
-template's [Approval checks](../../spec-delivery/references/spec-template.md#approval-checks):
-the table of contents and canvas, no repeated fact and no visible hash,
+template's [Approval checks](../../spec-delivery/references/spec-template.md#approval-checks),
+which govern repeated facts, tables and form. Also check the table of
+contents and canvas, no visible hash, each number in the form
+[Use the medium](#use-the-medium) gives it,
 self-explaining figures and their motion, the opening and shape, no
 paragraph that should be a component, product frames against real captures,
 diagram contrast in both appearances, keyboard operation and expanded print

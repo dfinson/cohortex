@@ -11,7 +11,7 @@
 {{- end -}}
 </ul></div>
 {{- range $i, $t := $tabs -}}
-<div id="tab-panel-{{ $n }}-{{ $i }}" aria-labelledby="tab-{{ $n }}-{{ $i }}" role="tabpanel" tabindex="0"{{ if ne $i $sel }} hidden{{ end }}>{{ $t.content | safeHTML }}</div>
+<div id="tab-panel-{{ $n }}-{{ $i }}" aria-labelledby="tab-{{ $n }}-{{ $i }}" role="tabpanel" tabindex="0" data-tab-name="{{ $t.name }}"{{ if ne $i $sel }} hidden{{ end }}>{{ $t.content | safeHTML }}</div>
 {{- end -}}
 </starlight-tabs>
 {{- if eq $n 0 }}{{ (resources.Get "sl/tabs-script.html").Content | safeHTML }}{{ end -}}

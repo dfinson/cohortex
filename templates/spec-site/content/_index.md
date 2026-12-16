@@ -9,25 +9,11 @@ cascade:
 
 <div class="status-row">{{< share-button >}}</div>
 
-<p class="context">Promptlings ships agents and skills that write specifications as small local websites, so a reviewer can read, try and comment on a proposal before anything is built. Spec Master and spec delivery build those sites with Astro and Starlight today. On a machine short of memory the Astro build stalls, and the reviewer gets no site at all. Moving the sites to Hugo makes the build fast and light, as long as nothing the reviewer relies on is lost on the way.</p>
+<p class="context">Promptlings ships agents and skills that write specifications as small local websites, so a reviewer can read, try and comment on a proposal before anything is built. Spec Master and spec delivery build those sites with Astro and Starlight today. On a machine short of memory the Astro build stalls, and the reviewer gets no site at all. With Hugo, spec sites build in about two seconds in about 150 MB and look and behave as they do today: this page is built both ways, so you can compare the two builds directly.</p>
 
-<p class="outcome">Spec sites build in about two seconds in about 150 MB with Hugo, and look and behave as they do on Astro and Starlight today. This page is built both ways, so you can compare the two builds directly. Four differences remain, and none of them changes what a reviewer sees beyond a few code colours.</p>
+<p class="scope-line">Sites already written with Astro are not rebuilt, and the review store, the Share flow and the watcher do not change.</p>
 
 {{< build-animation >}}
-
-<ol class="moves">
-<li>Hugo replaces Astro, pinned per site through npm as today, with Starlight's look carried over as Hugo templates and the same CSS.</li>
-<li>The interactive components become Hugo shortcodes with the same plain JavaScript, and the comment client is reused through a small configuration shim.</li>
-<li>Spec delivery never waits on free memory before a build. It builds locally, or on an approved remote runner when the host's environment memory records one.</li>
-<li>The guidance in spec delivery, design writing, Spec Master, the factory skill and the install docs names Hugo as the default.</li>
-</ol>
-
-<div class="ask"><p><strong>Decision sought.</strong> Compare the two builds, approve the move and answer two questions: whether to keep the right-hand contents list, and what to do with Hextra now that Starlight's look is carried over. The recommendations are to turn the list off and to drop Hextra.</p></div>
-
-<div class="scope">
-<div class="scope-in"><p><strong>In scope</strong></p><p>The default stack the guidance names, the site template it describes (configuration, layouts, shortcodes, the comment shim and the local server), the build rule for memory and remote runners, and the docs that mention Astro or Starlight.</p></div>
-<div class="scope-out"><p><strong>Out of scope</strong></p><p>Rspress, rebuilding sites already written with Astro, any change to the review store, the Share flow or the watcher, and runner tooling itself: how a runner is provisioned stays in each environment's memory.</p></div>
-</div>
 
 {{< howto >}}
 
@@ -161,5 +147,3 @@ Each criterion is shown by a journey in its record form. Delivery runs them on t
 {{< discussion >}}
 
 {{< review-client >}}
-
-<p class="close">Open: answer the contents list and Hextra questions, then approve the move.</p>

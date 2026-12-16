@@ -30,22 +30,62 @@ const palettes = {
 };
 
 // A diagram wider than its frame keeps its scroll inside the frame and offers the
-// whole drawing, in the current theme, in a new tab.
+// whole drawing, in the current theme, in a dialog on the same page. Hosts such as
+// embedded browser panels block new windows, so nothing here depends on one.
+let fullDialog;
+function fullSizeDialog() {
+  if (fullDialog) return fullDialog;
+  fullDialog = document.createElement('dialog');
+  fullDialog.className = 'mermaid-full';
+  fullDialog.setAttribute('aria-label', 'Diagram at full size');
+  fullDialog.innerHTML = '<div class="mermaid-full-bar"><span class="mermaid-full-title"></span>'
+    + '<button type="button" class="mermaid-full-close">Close</button></div>'
+    + '<div class="mermaid-full-body" tabindex="0" role="region" aria-label="Diagram, scrolls in both directions"></div>';
+  fullDialog.querySelector('.mermaid-full-close').addEventListener('click', () => fullDialog.close());
+  fullDialog.addEventListener('click', (e) => { if (e.target === fullDialog) fullDialog.close(); });
+  fullDialog.addEventListener('close', () => {
+    fullDialog.querySelector('.mermaid-full-body').replaceChildren();
+    fullDialog.opener?.focus();
+  });
+  document.body.append(fullDialog);
+  return fullDialog;
+}
 function addFullSizeLink(fig) {
   const shown = () => [...fig.querySelectorAll('.mermaid-svg')].find((b) => b.offsetParent !== null);
   const width = () => shown()?.querySelector('svg')?.viewBox?.baseVal?.width || 0;
-  const link = document.createElement('a');
+  const link = document.createElement('button');
+  link.type = 'button';
   link.className = 'mermaid-open';
-  link.href = '#';
   link.textContent = 'Open full size';
-  link.addEventListener('click', (e) => {
-    e.preventDefault();
-    const svg = shown()?.innerHTML || '';
-    const bg = getComputedStyle(document.body).backgroundColor;
-    const html = `<!doctype html><meta charset="utf-8"><title>${document.title}</title>`
-      + `<style>body{margin:0;padding:24px;background:${bg};font-family:system-ui,sans-serif}`
-      + `svg{max-width:none!important;width:${Math.round(width())}px;height:auto}</style>${svg}`;
-    window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank', 'noopener');
+  link.setAttribute('aria-haspopup', 'dialog');
+  link.addEventListener('click', () => {
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    const source = fig.querySelector(`.mermaid-svg.mermaid-wide.mermaid-${theme} svg`) || shown()?.querySelector('svg');
+    if (!source) return;
+    // The copy gets its own ids, so its styles and arrow markers do not point at
+    // the original, which may be hidden at this screen width.
+    const id = source.id;
+    const markup = id ? source.outerHTML.replace(new RegExp(`${id}(?![0-9])`, 'g'), `${id}-full`) : source.outerHTML;
+    const dialog = fullSizeDialog();
+    const body = dialog.querySelector('.mermaid-full-body');
+    body.innerHTML = markup;
+    const copy = body.querySelector('svg');
+    // Some diagram types also emit ids without the diagram prefix (sequence actors).
+    const loose = [...body.querySelectorAll('[id]')].map((el) => el.id).filter((v) => !v.endsWith('-full') && !v.startsWith(`${id}-full`));
+    if (loose.length) {
+      const rename = new Map(loose.map((v) => [v, `${v}-full`]));
+      body.querySelectorAll('[id]').forEach((el) => { if (rename.has(el.id)) el.id = rename.get(el.id); });
+      body.querySelectorAll('*').forEach((el) => [...el.attributes].forEach((a) => {
+        const v = a.value.replace(/#([\w:.-]+)/g, (m, ref) => (rename.has(ref) ? `#${rename.get(ref)}` : m));
+        if (v !== a.value) a.value = v;
+      }));
+    }
+    const w = copy?.viewBox?.baseVal?.width;
+    if (copy && w) { copy.style.width = `${Math.round(w)}px`; copy.style.maxWidth = 'none'; copy.style.height = 'auto'; }
+    dialog.querySelector('.mermaid-full-title').textContent = fig.querySelector('figcaption')?.textContent?.trim() || 'Diagram';
+    dialog.opener = link;
+    dialog.showModal();
+    body.focus();
   });
   const update = () => { const w = width(); link.hidden = !w || w <= fig.clientWidth + 1; };
   fig.insertBefore(link, fig.querySelector('figcaption'));
@@ -53,6 +93,32 @@ function addFullSizeLink(fig) {
   window.addEventListener('resize', update);
 }
 
+// Change classes for before-and-after and mapping figures. A flowchart that uses
+// :::added, :::removed, :::changed or :::excluded (or `class A removed`) without its
+// own classDef gets these, in the theme being drawn. Labels still say what changed;
+// the styling only reinforces them.
+const changeClasses = {
+  dark: {
+    added: 'stroke:hsl(190, 70%, 62%),stroke-width:2.5px',
+    changed: 'stroke:hsl(41, 82%, 63%),stroke-width:2.5px',
+    removed: 'stroke:hsl(339, 70%, 72%),stroke-dasharray:6 4,opacity:0.6',
+    excluded: 'fill:transparent,stroke:hsl(224, 6%, 46%),stroke-dasharray:3 3,color:hsl(224, 6%, 56%)',
+  },
+  light: {
+    added: 'stroke:hsl(195, 90%, 26%),stroke-width:2.5px',
+    changed: 'stroke:hsl(31, 90%, 30%),stroke-width:2.5px',
+    removed: 'stroke:hsl(339, 75%, 36%),stroke-dasharray:6 4,opacity:0.6',
+    excluded: 'fill:transparent,stroke:hsl(224, 6%, 62%),stroke-dasharray:3 3,color:hsl(224, 6%, 46%)',
+  },
+};
+function withChangeClasses(code, theme) {
+  if (!/^\s*(flowchart|graph)\b/m.test(code)) return code;
+  const extra = Object.entries(changeClasses[theme])
+    .filter(([name]) => new RegExp(`:::${name}\\b|^\\s*class\\s+\\S+\\s+${name}\\b`, 'm').test(code)
+      && !new RegExp(`^\\s*classDef\\s+${name}\\b`, 'm').test(code))
+    .map(([name, style]) => `  classDef ${name} ${style}`);
+  return extra.length ? `${code.replace(/\s*$/, '')}\n${extra.join('\n')}\n` : code;
+}
 let n = 0;
 async function renderAll() {
   const figs = [...document.querySelectorAll('figure.mermaid-fig:not(.is-rendered)')];
@@ -77,7 +143,7 @@ async function renderAll() {
             ? { wrappingWidth: 84, nodeSpacing: 10, rankSpacing: 36, padding: 6, diagramPadding: 4 }
             : { wrappingWidth: 200 },
         });
-        const { svg } = await mermaid.render(`mmd-${++n}`, code);
+        const { svg } = await mermaid.render(`mmd-${++n}`, withChangeClasses(code, theme));
         const box = document.createElement('div');
         box.className = `mermaid-svg mermaid-${theme} mermaid-${layout}`;
         box.innerHTML = svg;

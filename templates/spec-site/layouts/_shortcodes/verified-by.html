@@ -1,0 +1,10 @@
+{{- /* Inline "Verified by <journey>" beside a rule. First positional parameter is a
+  journey slug in data/spec.json; the link opens that journey in the acceptance
+  section. An unknown slug fails the build rather than printing a broken link. */ -}}
+{{- $slug := .Get 0 -}}
+{{- $j := "" -}}
+{{- range hugo.Data.spec.journeys }}{{ if eq .slug $slug }}{{ $j = . }}{{ end }}{{ end -}}
+{{- if not $j }}{{ errorf "verified-by: no journey %q in data/spec.json (%s)" $slug .Position }}
+{{- else -}}
+<span class="verified-by">Verified by <a href="#{{ $slug }}">{{ $j.title | default (humanize $slug) }}</a></span>
+{{- end -}}
