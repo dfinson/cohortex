@@ -11,7 +11,7 @@ When a change alters how parts fit together, draw it in up to three views, each 
 - A dependency view draws every edge the diff adds or removes, a removed edge included, marks an unchanged edge as unchanged, and its `desc` states the same delta as the drawing.
 - Labels never touch a box, line or arrowhead at delivery size.
 - Each view carries an SVG `title` and `desc`. At 320 CSS px no view widens the page or shrinks its labels: it reflows or stacks, or, when a genuinely two-dimensional diagram cannot, it stays inside its own frame and offers a full-size view. A chain or column of boxes is not two-dimensional: it stacks, and the template's Mermaid blocks redraw a left-to-right flowchart top-down at phone width. A flowchart keeps at most two parts side by side in any row so that redraw fits; group or split a view that needs more.
-- Draw a view with the template's Mermaid blocks when they can express it, which also gives the full-size link, rather than hand-drawn SVG or a page-specific shortcode.
+- Draw a view with the template's Mermaid blocks when they can express it, which also gives the in-page full-size view, rather than hand-drawn SVG or a page-specific shortcode.
 - Only the sequence view moves: it steps through the run, then offers a replay.
 - When the change is the point of the figure, toggle one layers or dependency view between today and proposed, as [visual specifications](../../design-writing/references/html-specifications.md#use-the-medium) describes, rather than drawing two figures.
 

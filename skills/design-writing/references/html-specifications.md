@@ -421,6 +421,8 @@ states, including inactive comparison controls.
 Reading content must [reflow at 320 CSS pixels](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
 For diagrams that genuinely require two dimensions, provide bounded full-size
 inspection and an accessible account instead of unreadably shrinking labels.
+Full-size inspection opens within the page, for example in a dialog that closes
+with Escape and returns focus, because embedded browser panels block new windows.
 [Complex figures](https://www.w3.org/WAI/tutorials/images/complex/) need a short
 identifying alternative plus accessible essential relationships or values.
 Adjacent prose can supply that account without duplicating whole sections in
