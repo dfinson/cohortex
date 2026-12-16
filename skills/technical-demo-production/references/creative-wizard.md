@@ -101,14 +101,16 @@ Write `<film>.launch.json` in the film's workspace:
   and templates, creative skills and components add to it); in motion,
   everything chosen goes into the film together; in evidence, each piece
   chosen for a part appears in that part. Each `reason` says what the option would do for
-  this film. The page shows the item's general description beside it. A
+  this film. The page shows the reason on the card, and the item's general
+  description only when it has no reason. A
   shortlisted option has a preview (a clip, still or demo the library
   carries). Items with no preview stay reachable in the library browser, and a
   launch that shortlists one is refused.
 - Audio (voice, narration, music, rhythm, sound, mix) and delivery (duration,
   format, viewing) are fields the page always shows. `fieldReasons` maps an
   option of that stage to what choosing it would mean for this film (at most
-  300 characters); the page shows it above the option's general description.
+  300 characters); the page shows it in place of the option's general
+  description, which appears only when there is no reason.
   Give one for every field option the film makes a real difference to.
 - Every string the page shows is reader-facing text: the title, audience,
   scope, each outline's title and reason, each

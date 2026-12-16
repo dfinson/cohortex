@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Circle, CircleAlert, CircleDot, Loader2, MessageSquare, Pencil, Search, Send, Upload, X } from "lucide-react";
+import { Check, ChevronRight, Circle, CircleAlert, CircleDot, Loader2, MessageSquare, Pencil, Search, Send, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -625,10 +625,6 @@ export function App({ step: stepName }: { step: Step }) {
     for (let i = here + 1; i < STEPS.length; i++) if (STEPS[i] === "summary" || !isSkipped(STEPS[i] as Stage)) return STEPS[i];
     return "summary";
   };
-  const prevStep = (): Step | null => {
-    for (let i = here - 1; i >= 0; i--) if (!isSkipped(STEPS[i] as Stage)) return STEPS[i];
-    return null;
-  };
   const stepLabel = (step: Step) => (step === "summary" ? "Review and send" : LABEL[step]);
   // An option is offered only when it fits every pick asked before it; a later pick it clashes with reopens instead.
   const blockedBy = (item: Item, stage: Stage, field?: string) => {
@@ -659,7 +655,6 @@ export function App({ step: stepName }: { step: Step }) {
     : !session.write ? "You are viewing the owner's choices. Comment on any part with the review tools."
     : saving ? "Saving" : saveError ? "" : "Every change is saved";
 
-  const back = prevStep();
   const next = nextStep();
   const title = session.context.title || session.film;
   const openByStage = STAGES.map((stage) => ({ stage, labels: openDecisions(stage, state.stages[stage], session, outline) })).filter((o) => o.labels.length);
@@ -806,11 +801,10 @@ export function App({ step: stepName }: { step: Step }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <CommentsButton />
-            {back ? <Button asChild variant="outline"><a href={pageOf(back)}><ArrowLeft />Back: {stepLabel(back)}</a></Button> : null}
             {stepName !== "summary" ? (
               <>
-                {next !== "summary" ? <Button asChild variant="secondary"><a href={pageOf("summary")}><Send />Review and send</a></Button> : null}
-                <Button asChild><a href={pageOf(next)}>Next: {stepLabel(next)}<ArrowRight /></a></Button>
+                {next !== "summary" ? <Button asChild variant="secondary"><a href={pageOf("summary")}>Review and send</a></Button> : null}
+                <Button asChild><a href={pageOf(next)}>Next: {stepLabel(next)}</a></Button>
               </>
             ) : writable ? (
               <Button
@@ -1017,78 +1011,104 @@ function SelectTitle({ className, children }: { className?: string; children: Re
   );
 }
 
-// A row of full cards that scrolls sideways: hold and drag with a mouse, swipe on touch, or use the arrow buttons.
-// The next card peeks in at the edge. A drag never counts as a click, so dragging across a card does not choose it.
-function Carousel({ label, children }: { label: string; children: React.ReactNode[] }) {
-  const ref = React.useRef<HTMLUListElement>(null);
+// A deck of whole cards that rotates around the one in front. Drag or swipe it, scroll sideways, or use the arrow keys
+// while it has focus. Clicking a side card turns it to the front as it chooses it; a drag never counts as a click.
+// Side cards stand beside the front card, turned toward it, so every card stays whole and readable.
+function Deck({ label, start = 0, children }: { label: string; start?: number; children: React.ReactNode[] }) {
+  const count = children.length;
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [index, setIndex] = React.useState(() => Math.max(0, Math.min(count - 1, start)));
+  const [drag, setDrag] = React.useState<number | null>(null);
+  const [width, setWidth] = React.useState(0);
   const dragged = React.useRef(false);
-  const [dragging, setDragging] = React.useState(false);
-  const [edges, setEdges] = React.useState({ start: true, end: true, index: 0 });
-  const measure = React.useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    const items = Array.from(el.children) as HTMLElement[];
-    const index = items.reduce((best, item, i) => Math.abs(item.offsetLeft - el.offsetLeft - el.scrollLeft) < Math.abs(items[best].offsetLeft - el.offsetLeft - el.scrollLeft) ? i : best, 0);
-    setEdges({ start: el.scrollLeft <= 2, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2, index });
-  }, []);
+  const clamp = React.useCallback((i: number) => Math.max(0, Math.min(count - 1, i)), [count]);
+  React.useEffect(() => { setIndex((i) => clamp(i)); }, [clamp]);
   React.useEffect(() => {
-    measure();
     const el = ref.current;
     if (!el) return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
     observer.observe(el);
+    setWidth(el.clientWidth);
     return () => observer.disconnect();
-  }, [measure, children.length]);
-  const go = (step: number) => {
+  }, []);
+  // The front card plus a turned card on each side fit the row, so nothing is cut at either edge.
+  const card = Math.min(480, Math.max(260, width / 2.35));
+  const step = card * 0.86;
+  React.useEffect(() => {
     const el = ref.current;
-    const target = el?.children[Math.max(0, Math.min(children.length - 1, edges.index + step))] as HTMLElement | undefined;
-    if (el && target) el.scrollTo({ left: target.offsetLeft - el.offsetLeft, behavior: "smooth" });
-  };
+    if (!el || count < 2) return;
+    let sum = 0, last = 0;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      if (e.timeStamp - last < 350) return;
+      sum += e.deltaX;
+      if (Math.abs(sum) < 40) return;
+      setIndex((i) => clamp(i + Math.sign(sum)));
+      sum = 0;
+      last = e.timeStamp;
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [count, clamp]);
   const down = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse" || e.button !== 0 || (e.target as HTMLElement).closest("a,button,audio,video,input,textarea,select")) return;
-    const el = ref.current!;
-    const x = e.clientX, left = el.scrollLeft;
+    if (count < 2 || (e.pointerType === "mouse" && e.button !== 0) || (e.target as HTMLElement).closest("a,audio,video,input,textarea,select")) return;
+    const x = e.clientX;
+    let moved = 0;
     dragged.current = false;
     const move = (m: PointerEvent) => {
-      if (!dragged.current && Math.abs(m.clientX - x) < 6) return;
-      if (!dragged.current) { dragged.current = true; setDragging(true); el.style.scrollSnapType = "none"; el.style.scrollBehavior = "auto"; window.getSelection()?.removeAllRanges(); }
-      el.scrollLeft = left - (m.clientX - x);
+      moved = m.clientX - x;
+      if (!dragged.current && Math.abs(moved) < 6) return;
+      if (!dragged.current) { dragged.current = true; window.getSelection()?.removeAllRanges(); }
+      setDrag(moved);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       if (!dragged.current) return;
-      setDragging(false);
-      el.style.scrollBehavior = "";
-      const items = Array.from(el.children) as HTMLElement[];
-      const nearest = items.reduce((best, item) => Math.abs(item.offsetLeft - el.offsetLeft - el.scrollLeft) < Math.abs(best.offsetLeft - el.offsetLeft - el.scrollLeft) ? item : best, items[0]);
-      if (nearest) el.scrollTo({ left: nearest.offsetLeft - el.offsetLeft, behavior: "smooth" });
-      window.setTimeout(() => { el.style.scrollSnapType = ""; }, 400);
+      setIndex((i) => clamp(Math.round(i - moved / step)));
+      setDrag(null);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
-  const click = (e: React.MouseEvent) => {
-    if (!dragged.current) return;
-    dragged.current = false;
-    e.stopPropagation();
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
+    setIndex((i) => clamp(i + (e.key === "ArrowRight" ? 1 : -1)));
   };
+  const position = index - (drag ?? 0) / step;
   return (
-    <div className="space-y-2">
-      <ul ref={ref} aria-label={label} onScroll={measure} onPointerDown={down} onClickCapture={click}
-        className={cn("-mx-1 flex gap-4 overflow-x-auto overscroll-x-contain px-1 py-1 [scrollbar-width:thin]",
-          dragging ? "cursor-grabbing select-none" : "cursor-grab snap-x snap-mandatory scroll-smooth",
-          "[&>*]:w-[min(46rem,88%)] [&>*]:shrink-0 [&>*]:snap-start")}>
-        {children}
-      </ul>
-      {children.length > 1 ? (
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" aria-label="Previous" tip="Previous" reason={edges.start ? "This is the first one" : null} onClick={() => go(-1)}><ChevronLeft /></Button>
-          <Button variant="outline" size="icon" aria-label="Next" tip="Next" reason={edges.end ? "This is the last one" : null} onClick={() => go(1)}><ChevronRight /></Button>
-          <span className="text-sm tabular-nums text-muted-foreground">{edges.index + 1} of {children.length}</span>
-        </div>
-      ) : null}
+    <div ref={ref} role="group" aria-roledescription="carousel" aria-label={label} tabIndex={count > 1 ? 0 : undefined}
+      onPointerDown={down} onKeyDown={key}
+      className={cn("relative grid touch-pan-y justify-items-center rounded-lg py-2 [perspective:1800px]",
+        count > 1 && (drag === null ? "cursor-grab" : "cursor-grabbing select-none"))}>
+      {children.map((child, i) => {
+        const offset = i - position;
+        const reach = Math.min(Math.abs(offset), 1);
+        const shown = Math.abs(offset) < 1.6;
+        return (
+          <div key={i} aria-hidden={!shown || undefined}
+            onClickCapture={(e) => {
+              if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); return; }
+              if (i !== index) setIndex(i);
+            }}
+            onFocusCapture={() => { if (shown && i !== index) setIndex(i); }}
+            style={{
+              width: card,
+              gridArea: "1 / 1",
+              transform: `translateX(${offset * step}px) rotateY(${-Math.sign(offset) * reach * 38}deg) scale(${1 - reach * 0.16})`,
+              opacity: shown ? 1 - reach * 0.3 : 0,
+              zIndex: 20 - Math.round(Math.abs(offset) * 4),
+              pointerEvents: shown ? undefined : "none",
+            }}
+            className={cn("flex [&>*]:w-full", drag === null && "transition-[transform,opacity] duration-500 ease-out motion-reduce:transition-none")}>
+            {child}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1106,8 +1126,7 @@ function OptionCard({ item, stage, assets, picked, recommended, reason, onToggle
           {KIND_WORDS[item.kind] ? <Badge tip={kindTip(item)}>{KIND_WORDS[item.kind]}</Badge> : null}
           {recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
         </div>
-        {reason ? <p className="text-sm">{reason}</p> : null}
-        {item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
+        {reason ? <p className="text-sm">{reason}</p> : item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
         {!onToggle && settled ? <p className="text-sm font-medium">{settled}</p> : null}
       </div>
     </SelectCard>
@@ -1141,8 +1160,7 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
                 {KIND_WORDS[focused.item!.kind] ? <Badge tip={kindTip(focused.item!)}>{KIND_WORDS[focused.item!.kind]}</Badge> : null}
                 {focused.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
               </div>
-              {focused.reason ? <p>{focused.reason}</p> : null}
-              {focused.item!.description ? <p className="text-sm text-muted-foreground">{focused.item!.description}</p> : null}
+              {focused.reason ? <p>{focused.reason}</p> : focused.item!.description ? <p className="text-sm text-muted-foreground">{focused.item!.description}</p> : null}
             </div>
           </SelectCard>
           {all.length > 1 ? (
@@ -1190,56 +1208,45 @@ function OutlineStage({ stage, session, value, onChange, state, known, remember,
   return (
     <>
       {outlines.length ? (
-        <Carousel label="Outlines">
+        <Deck label="Outlines" start={Math.max(0, outlines.findIndex((o) => o.id === chosen?.id || (!chosen && o.recommended)))}>
           {outlines.map((o) => {
             const on = chosen?.id === o.id;
             const length = o.lengths.find((l) => l.id === pickedLength) ?? o.lengths.find((l) => l.recommended) ?? o.lengths[0];
+            const order = o.sections.map((s) => s.id);
             return (
-              <SelectCard key={o.id} picked={on} onToggle={() => choose(o.id)} className="space-y-3 px-4 py-4">
-                <div className="min-w-0 space-y-1 pr-10">
+              <SelectCard key={o.id} as="div" picked={on} onToggle={() => choose(o.id)} className="flex flex-col gap-4 px-5 py-5 shadow-xl shadow-black/40">
+                <div className="min-w-0 space-y-1.5 pr-10">
                   <div className="flex flex-wrap items-center gap-2">
-                    <SelectTitle className="text-lg font-semibold">{o.title}</SelectTitle>
+                    <SelectTitle className="text-xl font-semibold leading-snug">{o.title}</SelectTitle>
                     {o.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
                   </div>
-                  {o.reason ? <p className="text-sm">{o.reason}</p> : null}
+                  {o.reason ? <p className="text-sm text-muted-foreground">{o.reason}</p> : null}
                 </div>
-                <ol className="divide-y rounded-md border bg-background/60" aria-label={`${o.title}, its parts in order`}>
+                <ol className="flex-1 space-y-2" aria-label={`${o.title}, its parts in order`}>
                   {o.sections.map((section, i) => (
-                    <li key={section.id} className="grid gap-x-4 gap-y-1 px-3 py-3 md:grid-cols-[minmax(10rem,14rem)_1fr]">
-                      <span className="flex items-start gap-2">
-                        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums text-slate-950", partColor({ section: section.id }, i, o.sections.map(s => s.id)))}>{i + 1}</span>
-                        <span className="pt-0.5 font-medium leading-snug">{section.heading}</span>
-                      </span>
-                      <span className="space-y-1 text-sm">
-                        <span className="block">{section.says}</span>
-                        {section.link ? <span className="block text-muted-foreground">Leads on: {section.link}</span> : null}
-                      </span>
+                    <li key={section.id} className="flex items-start gap-2.5">
+                      <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums text-slate-950", partColor({ section: section.id }, i, order))}>{i + 1}</span>
+                      <span className="pt-0.5 font-medium leading-snug">{section.heading}</span>
                     </li>
                   ))}
                 </ol>
                 {length ? (() => {
                   const timed = lengthOf(length, pace);
                   return (
-                    <div className="space-y-1.5">
-                      <LengthBar length={timed} order={o.sections.map((s) => s.id)} />
-                      <p className="text-sm text-muted-foreground">
-                        <span className="font-medium text-foreground">{spokenLength(timed.total)}</span>. {length.covers}
-                        {o.lengths.length > 1 ? `. Delivery offers ${o.lengths.length} lengths.` : ""}
-                      </p>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1"><LengthBar length={timed} order={order} /></div>
+                      <span className="shrink-0 text-sm font-medium tabular-nums">{spokenLength(timed.total)}</span>
                     </div>
                   );
                 })() : null}
               </SelectCard>
             );
           })}
-        </Carousel>
+        </Deck>
       ) : <Empty>No outline was drafted for this film. Write your own below.</Empty>}
       {chosen ? (
         <div className="space-y-3">
           <h3 className="text-lg font-semibold">{only ? "How it opens" : "How should it open?"}</h3>
-          <p className="text-sm text-muted-foreground">
-            {only ? `This is the opening offered for a ${chosen.shape} explanation.` : `Choose one opening. These suit a ${chosen.shape} explanation.`}
-          </p>
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {openers.map((o) => (
               <OptionCard key={o.id} item={o.item as Item} stage={stage} assets={session.assets} picked={Boolean(only) || choices.includes(o.id)} recommended={o.recommended} reason={o.reason}
@@ -1308,7 +1315,6 @@ function EvidenceStage({ stage, session, value, onChange, state, blockedBy }: St
           <li key={section.id} id={`part-${section.id}`} className="scroll-mt-24 space-y-3">
             <div>
               <h3 className="text-lg font-semibold"><span className="mr-2 tabular-nums text-muted-foreground">{i + 1}</span>{section.heading}</h3>
-              <p className="text-sm text-muted-foreground">{section.says}</p>
             </div>
             {options.length ? (
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -1400,7 +1406,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   }, [open, query, run]);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent title={`The whole ${LIBRARY_NOUN[stage]} library`} description={`Search names, descriptions and tags. ${stage === "outline" ? "Choose one opening." : PICKS[stage] ?? ""}`.trim()} className="sm:max-w-3xl">
+      <SheetContent title={`The whole ${LIBRARY_NOUN[stage]} library`} description={stage === "outline" ? "Choose one opening." : PICKS[stage] ?? ""} className="sm:max-w-3xl">
         <div className="space-y-4">
           <Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search, for example: kinetic type" aria-label="Search the library" maxLength={200} />
           {error ? <p role="alert" className="text-red-300">{error}</p> : null}
@@ -1532,7 +1538,6 @@ function LengthField({ label, current, options, sections, noOutline, pace, onCha
                   <SelectTitle className="text-2xl font-semibold tabular-nums">{spokenLength(length.total)}</SelectTitle>
                   {option.recommended ? <Badge tone="emerald" tip="The agent's recommendation for this film">Recommended</Badge> : null}
                 </div>
-                <p className="text-sm text-muted-foreground">{option.covers}</p>
               </div>
               <LengthBar length={length} order={order} />
               <LengthLegend length={length} order={order} />
