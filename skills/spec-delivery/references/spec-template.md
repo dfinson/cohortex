@@ -25,13 +25,17 @@ understanding does not select every discovered opportunity for delivery.
 The main reading path must make the referent of "implement it" unmistakable.
 Open every specification with one compact orientation under the title:
 what the product does for the affected people, what fails or is missing today,
-the proposed change and why it matters, and what the reader is asked to
-approve. Combine these functions rather than writing separate context,
-problem, outcome, proposal and scope summaries. Supply the product background
-this audience needs, not a product tour or a fixed sentence count. This
-orientation survives every trim. It states the outcome without restating what
-the architecture figure shows. Name a material exclusion or real fork here
-when it changes the approval boundary. There is no in-scope list: the
+and the proposed change and why it matters. Combine these functions rather
+than writing separate context, problem, outcome, proposal and scope summaries.
+Supply the product background this audience needs, not a product tour or a
+fixed sentence count. This orientation survives every trim. It states the
+outcome without restating what the architecture figure shows. Every reader
+knows the page seeks approval, so no "decision sought" block or sentence
+states it. Name a material exclusion in one scope line when it changes the
+approval boundary, with any risk the approver accepts because of it beside
+it. A real fork sits beside the behavior it affects: in
+[Decisions](#decisions) for the full shape, beside its rule for a small
+change. There is no in-scope list: the
 proposal is the scope. Name a non-goal only when a reader would reasonably
 expect it to be included. Explain alternatives beside the choice
 they justify, not in another opening inventory: a rejected alternative is
@@ -211,8 +215,8 @@ decision section.
 revision, owner or review-round line.>
 
 <One compact orientation, with no heading of its own: the needed product
-context, today's problem, the proposed change, why it matters and the
-approval sought. No separate summary.>
+context, today's problem, the proposed change and why it matters. No
+separate summary and no decision-sought statement.>
 
 ## The change
 
@@ -238,8 +242,9 @@ it proves, including the original failure for a bug. No status line:
 delivery and review choose and run journeys from the risky paths under
 acceptance-journeys and record results in their reports.
 
-<Nothing follows Acceptance except a requested catalogue or changelog. The
-opening already states the decision and any real fork.>
+<Nothing follows Acceptance except a requested catalogue or changelog, and
+nothing restates what is approved. A real fork, at most one, sits beside its
+rule.>
 ```
 
 ### Full shape
@@ -251,9 +256,10 @@ opening already states the decision and any real fork.>
 revision, owner or review-round line.>
 
 <One compact orientation, with no heading of its own: the needed product
-context, today's problem, the proposed change, why it matters and the
-approval sought. Name a material exclusion or real fork when it changes that
-approval. No separate outcome, moves or scope inventory.>
+context, today's problem, the proposed change and why it matters, then a
+scope line only for a material exclusion and the risk accepted with it. No
+decision-sought statement and no separate outcome, moves or scope
+inventory.>
 
 ## Experience
 
@@ -315,7 +321,8 @@ recipe.
 Use decisive observable checks against the contract above, not a second
 requirements catalogue. Keep it a short summary that links back to the rules
 it checks: a criterion names what evidence establishes success, never the
-rule again, and sets its `rule` field to the rule's anchor id (with
+rule again, and sets its `rule` field to the rule's anchor id (the id the
+rule's heading generates, or an explicit `{#id}` attribute on it, with
 `ruleTitle` as its readable name) so the card links back. A check may cover
 related rules while keeping distinct pass
 conditions explicit.

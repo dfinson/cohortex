@@ -38,8 +38,9 @@ main reading path.
 
 Keep overview and close proportional to the document. They do not excuse an
 oversized or unreadable body, and the close never restates the overview. When
-the document is a visual specification, its opening already states the
-decision and any real fork, so it has no close and ends at its last section.
+the document is a visual specification, it states no decision sought and
+places each real fork beside the behavior it affects, so it has no close and
+ends at its last section.
 In script briefings they frame the document,
 outside the verbatim spoken text, preserving the approved narration and hook.
 This is not a requirement for boilerplate in routine chat, inline review
@@ -62,7 +63,8 @@ comments or spoken-only output.
 Compare the result with its sources and requested outcome, not only its sentence style. Check factual support, meaning, attribution, terminology, argument order, required structure, and repeated ideas. Correct failures before returning.
 
 For an intent document, check the opening on its own: can the reader picture
-the whole proposal and the decision sought before entering the detail? Where
+the whole proposal before entering the detail, and, outside a visual
+specification, the decision sought? Where
 the document has a closing, check it on its own: can they explain what they
 would own or approve without reconstructing the document? Correct the reading path when either fails.
 

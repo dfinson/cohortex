@@ -133,8 +133,9 @@ For writing-only work:
    small-change shape lists (a change with no screen of its own has no figure
    but its technical view, and that only when it crosses a component
    boundary) and acceptance is the shape's criteria, risky paths and unit
-   tests. For every page, confirm the decision sought is above the first
-   section heading, commenting help is hidden until opened and its panel
+   tests. For every page, confirm no block or sentence states the decision
+   sought, any real fork sits beside the behavior it affects,
+   commenting help is hidden until opened and its panel
    shows no storage detail, the review panel and acceptance list are the
    shared template's components, readable text has no slug, status or
    revision line, hash, path, inline code or command line (a public contract
