@@ -91,6 +91,9 @@ For writing-only work:
    product's real styles without asking in chat.
    Follow spec-template.md's opening, content roles and state comparisons in
    either shape, preserving required context and comparisons through trims.
+   Before writing prose, sort the content by shape into the forms
+   html-specifications.md's "Use the medium" names, with tuning values and
+   derivations where spec-template.md places them.
    The page ends at acceptance and discussion, with no closing line.
    State each fact once, name everything in
    descriptive words (never codes such as R1 or AC-3, including in ids and
@@ -129,8 +132,9 @@ For writing-only work:
    small-change shape lists (a change with no screen of its own has no figure
    but its technical view, and that only when it crosses a component
    boundary) and acceptance is the shape's criteria, risky paths and unit
-   tests. For every page, confirm the decision sought is above the first
-   section heading, commenting help is hidden until opened and its panel
+   tests. For every page, confirm no block or sentence states the decision
+   sought, any real fork sits beside the behavior it affects,
+   commenting help is hidden until opened and its panel
    shows no storage detail, the review panel and acceptance list are the
    shared template's components, readable text has no slug, status or
    revision line, hash, path, inline code or command line (a public contract
@@ -140,8 +144,9 @@ For writing-only work:
    follows the discussion. Figures use the template's Mermaid blocks or chart
    shortcodes wherever those can draw them, no caption tells the reader how
    to read a figure, and at 320 CSS px only a genuinely two-dimensional
-   figure scrolls, inside its own frame. Cut or fix a page that fails before
-   presenting it.
+   figure scrolls, inside its own frame. Run spec-template.md's Approval
+   checks on the rendered page and confirm print expands every state. Cut or fix a
+   page that fails before presenting it.
    When acceptance requires end-to-end behavior, load `acceptance-journeys`
    and write the Risky paths list spec-template.md describes, with no journey
    steps or status line.
