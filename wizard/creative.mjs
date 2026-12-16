@@ -8,7 +8,7 @@ import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSyn
 import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_MEDIA, MEDIA_FILE, STAGES, VISUAL_ROLES, conflictBetween, libraryInfo, loadClassification, loadShowcase, readItems, safePath, searchItems } from "./library.mjs";
+import { MAX_MEDIA, MEDIA_FILE, PLAYABLE, STAGES, VISUAL_ROLES, conflictBetween, libraryInfo, loadClassification, loadShowcase, readItems, safePath, searchItems } from "./library.mjs";
 
 export const LAUNCH_CONTRACT = "cohortex.creative-wizard.launch/1";
 export const BRIEF_CONTRACT = "cohortex.creative-brief/1";
@@ -170,6 +170,9 @@ export function validateLaunch(launch, itemsById) {
       }
       // A shortlisted direction must be seen, not only described; options without a preview stay in the library browser.
       if (!item.example && !(item.field && FIELD_STAGES.includes(stage))) throw new Error(`${option.id} has no preview, so it cannot be shortlisted for ${stage}.`);
+      if (stage === "visual" && VISUAL_ROLES[item.kind] === "direction" && !PLAYABLE.includes(item.example?.type)) {
+        throw new Error(`${option.id} is a film example without a playable preview, so it cannot be shortlisted for visual.`);
+      }
       if (options.some((seen) => seen.id === item.id)) continue;
       options.push({ id: item.id, reason: text(option.reason, 300) ?? "", recommended: option.recommended === true });
     }
@@ -178,7 +181,13 @@ export function validateLaunch(launch, itemsById) {
       options.push({ id: "cohortex:option/identity-derived", reason: identity.from ? `${identity.value} (read from ${identity.from})` : identity.value, recommended: false });
     }
     // A decision is asked only between two or more genuinely different options; one option is settled, not asked.
-    if (!outlines && !FIELD_STAGES.includes(stage) && stage !== "evidence" && options.length < 2) {
+    // The look is chosen between film examples; colours and type, the subject's identity and scene elements only modify it.
+    if (stage === "visual") {
+      const films = options.filter((option) => VISUAL_ROLES[itemsById.get(option.id).kind] === "direction").length;
+      if (films < 2) {
+        throw new Error(`The visual stage offers ${films} film example${films === 1 ? "" : "s"}. Offer at least two templates or creative skills with playable previews; colours and type and scene elements do not count.`);
+      }
+    } else if (!outlines && !FIELD_STAGES.includes(stage) && stage !== "evidence" && options.length < 2) {
       throw new Error(`The ${stage} stage offers ${options.length} option${options.length === 1 ? "" : "s"}. Offer at least two genuinely different options, or settle the stage.`);
     }
     normalized.stages[stage] = { status: "open", options };

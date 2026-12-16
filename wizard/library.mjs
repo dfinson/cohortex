@@ -19,6 +19,8 @@ export const STAGES = ["outline", "evidence", "visual", "motion", "audio", "deli
 export const VISUAL_ROLES = {
   template: "direction", skill: "direction", brandkit: "styling", "design-system": "styling", option: "styling", component: "component",
 };
+// Film examples are chosen by watching them, so only these preview types qualify.
+export const PLAYABLE = ["demo", "clip"];
 export const MAX_READ = 1024 * 1024;
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -445,7 +447,7 @@ export function searchItems(items, { query = "", stage, kind, role, limit = 60, 
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = items.filter((item) => (!stage || item.stages?.includes(stage)) && (!kind || item.kind === kind)
     && (!visualRole || VISUAL_ROLES[item.kind] === visualRole)
-    && (visualRole !== "direction" || ["demo", "clip"].includes(item.example?.type))
+    && (visualRole !== "direction" || PLAYABLE.includes(item.example?.type))
     && terms.every((term) => `${item.name} ${item.description} ${item.category ?? ""} ${(item.tags ?? []).join(" ")}`.toLowerCase().includes(term)));
   const size = Math.max(1, Math.min(Number(limit) || 60, 200));
   const start = Math.max(0, Number(offset) || 0);

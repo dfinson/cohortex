@@ -40,6 +40,7 @@ function fixtureHome(t) {
   put(root, "library/templates/catalog/motion-alpha/source/demos/sequence.html", "<p>demo</p>");
   put(root, "library/templates/catalog/motion-beta/template.json", template("Beta", 1080, 1920, "brand promotion"));
   put(root, "library/templates/catalog/motion-beta/TEMPLATE.md", "# Beta\n");
+  put(root, "library/templates/catalog/motion-beta/source/demos/sequence.html", "<p>demo</p>");
   put(root, "library/templates/catalog/motion-beta/source/assets/reference-1.webp",
     `version https://git-lfs.github.com/spec/v1\noid sha256:${"a".repeat(64)}\nsize 1234\n`);
   put(root, "studio/src/motion/skillCatalog.ts", [
@@ -95,7 +96,8 @@ const launchFor = (overrides = {}) => ({
   stages: { outline: { outlines: outlinesFor(), options: [{ id: QUESTION_FIRST, reason: "What will it touch?", recommended: true },
     { id: RESULT_FIRST, reason: "The plan is the result" }] },
   evidence: { options: [{ id: TERMINAL, reason: "The real dry run" }, { id: CODE, reason: "Where the plan is built" }] },
-  visual: { options: [{ id: "openmotion:brandkit/acme", reason: "Bold and dark" }, { id: "openmotion:design-system/mono", reason: "One plain typeface" }] },
+  visual: { options: [{ id: "openmotion:template/alpha", reason: "Wide and calm" }, { id: "openmotion:template/beta", reason: "Tall and bold" },
+    { id: "openmotion:brandkit/acme", reason: "Bold and dark" }] },
   motion: { options: [{ id: "openmotion:template/alpha", reason: "Eases out" }, { id: "openmotion:template/beta", reason: "A tall frame" }] } },
   ...overrides,
 });
