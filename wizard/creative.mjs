@@ -8,7 +8,7 @@ import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSyn
 import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_MEDIA, MEDIA_FILE, STAGES, conflictBetween, libraryInfo, loadClassification, loadShowcase, readItems, safePath, searchItems } from "./library.mjs";
+import { MAX_MEDIA, MEDIA_FILE, STAGES, VISUAL_ROLES, conflictBetween, libraryInfo, loadClassification, loadShowcase, readItems, safePath, searchItems } from "./library.mjs";
 
 export const LAUNCH_CONTRACT = "cohortex.creative-wizard.launch/1";
 export const BRIEF_CONTRACT = "cohortex.creative-brief/1";
@@ -512,7 +512,12 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
   const missing = [];
   const options = (stage) => launch.stages[stage].options ?? [];
   const recommended = (stage, id) => options(stage).some((option) => option.id === id && option.recommended);
-  const nameOf = (id) => itemsById.get(id)?.name ?? id;
+  const nameOf = (id) => {
+    const item = itemsById.get(id);
+    if (item?.kind === "brandkit") return `${item.name} (brand kit)`;
+    if (item?.kind === "design-system") return `${item.name} (design system)`;
+    return item?.name ?? id;
+  };
   const chosenIds = [];
   const classification = loadClassification();
   const outline = chosenOutline(launch, state);
@@ -594,8 +599,15 @@ export function compileBrief(launch, state, itemsById, { previous = null, librar
         decision.choices = [{ id: fitting[0].id, only: true, ...(fitting[0].recommended ? { recommended: true } : {}) }];
       } else if (fitting.length && !entry.choices?.length && !entry.custom) { missing.push("outline opening"); continue; }
     }
-    if (entry.choices?.length) decision.choices = entry.choices.map((id) => (recommended(stage, id) ? { id, recommended: true } : { id }));
+    if (entry.choices?.length) decision.choices = entry.choices.map((id) => ({
+      id, ...(recommended(stage, id) ? { recommended: true } : {}),
+      ...(stage === "visual" ? { role: VISUAL_ROLES[itemsById.get(id).kind] } : {}),
+    }));
     if (entry.custom) decision.custom = entry.custom;
+    if (stage === "visual" && !decision.custom && !decision.choices?.some((choice) => choice.role === "direction")) {
+      missing.push("visual direction");
+      continue;
+    }
     if (!decision.outline && !decision.choices && !decision.custom) { missing.push(stage); continue; }
     decisions[stage] = decision;
     chosenIds.push(...(decision.choices ?? []).map((choice) => choice.id));
@@ -650,6 +662,12 @@ function describeDecision(decision, nameOf, stage) {
     const parts = decision.sections.map((section) =>
       `${section.heading}: ${section.choices?.length ? section.choices.map((choice) => nameOf(choice.id)).join(", ") : "narration only"}`);
     return [parts.join(". "), decision.custom].filter(Boolean).join(". ");
+  }
+  if (stage === "visual" && decision.choices?.some((choice) => choice.role)) {
+    const names = (role) => decision.choices.filter((choice) => choice.role === role).map((choice) => nameOf(choice.id)).join(", ");
+    const styling = names("styling");
+    const elements = names("component");
+    return [names("direction"), decision.custom, styling && `Styling: ${styling}`, elements && `Scene elements: ${elements}`].filter(Boolean).join(". ");
   }
   const names = (decision.choices ?? []).map((choice) => nameOf(choice.id));
   const order = isObject(decision.outline)
@@ -890,6 +908,9 @@ if (window.__timelines?.main) {
 // writes the brief, then closed.json in the review store, which ends the review for the launcher and the watcher.
 export function creativeHandler(session, { store } = {}) {
   const { info, classification, rules, items, itemsById, browsable, launch, playable, statePath, briefPath, tracksDir, previous, launchHash } = session;
+  // Lead each visual collection with the film's shortlist, including its own identity when offered.
+  const suggested = new Set((launch.stages.visual.options ?? []).map(({ id }) => id));
+  const visuals = [...Array.from(suggested, (id) => itemsById.get(id)), ...browsable.filter((item) => !suggested.has(item.id))];
   // Previews run in sandboxed frames that send no cookie, so their paths carry an unguessable segment instead.
   const token = randomBytes(24).toString("base64url");
   const assets = `${PREFIX}t/${token}/`;
@@ -974,7 +995,7 @@ export function creativeHandler(session, { store } = {}) {
             decision: launch.stages[stage].decision ?? null, outlines: launch.stages[stage].outlines ?? null,
             outline: launch.stages[stage].outline ?? null,
             fieldReasons: launch.stages[stage].fieldReasons ?? {}, options: options[stage] }])),
-          fields: fieldOptions, musicDirection: musicDirection(launch, session.state, itemsById),
+          fields: fieldOptions, visualRoles: VISUAL_ROLES, musicDirection: musicDirection(launch, session.state, itemsById),
           conflicts: rules.map(({ name, reason }) => ({ name, reason })), state: session.state,
           revision: (previous?.revision ?? 0) + 1, assets, write, completed: completed(),
           library: { commit: info.commit, catalogVersion: info.manifest.catalogVersion },
@@ -991,8 +1012,9 @@ export function creativeHandler(session, { store } = {}) {
       if (path === "/api/search" && req.method === "GET") {
         const stage = url.searchParams.get("stage");
         if (stage && !STAGES.includes(stage)) return send(res, 400, { error: "Unknown stage" });
-        const found = searchItems(browsable, { query: url.searchParams.get("q") ?? "", stage: stage || undefined,
-          kind: url.searchParams.get("kind") || undefined, limit: url.searchParams.get("limit"), offset: url.searchParams.get("offset") });
+        const found = searchItems(stage === "visual" ? visuals : browsable, { query: url.searchParams.get("q") ?? "", stage: stage || undefined,
+          kind: url.searchParams.get("kind") || undefined, role: url.searchParams.get("role") || undefined,
+          limit: url.searchParams.get("limit"), offset: url.searchParams.get("offset") });
         return send(res, 200, { total: found.total, items: found.items.map(itemView) });
       }
       if (path === "/api/item" && req.method === "GET") {

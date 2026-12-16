@@ -5,7 +5,7 @@
 //   node catalog.mjs status
 //   node catalog.mjs openmotion_list_templates | openmotion_list_skills
 //   node catalog.mjs openmotion_get_template <motion-id> | openmotion_get_skill <skill-id>
-//   node catalog.mjs search [query] [--stage <stage>] [--kind <kind>] [--limit <n>] [--offset <n>]
+//   node catalog.mjs search [query] [--stage <stage>] [--kind <kind>] [--role <role>] [--limit <n>] [--offset <n>]
 //   node catalog.mjs reference <item-id>
 import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
@@ -14,12 +14,12 @@ import {
 } from "./library.mjs";
 
 const usage = "Usage: catalog.mjs status | openmotion_list_templates | openmotion_get_template <id> | openmotion_list_skills"
-  + " | openmotion_get_skill <id> | search [query] [--stage s] [--kind k] [--limit n] [--offset n] | reference <item-id>";
+  + " | openmotion_get_skill <id> | search [query] [--stage s] [--kind k] [--role r] [--limit n] [--offset n] | reference <item-id>";
 
 function options(args) {
   const out = { terms: [] };
   for (let i = 0; i < args.length; i++) {
-    const flag = /^--(stage|kind|limit|offset)$/.exec(args[i]);
+    const flag = /^--(stage|kind|role|limit|offset)$/.exec(args[i]);
     if (flag) {
       if (i + 1 >= args.length) throw new Error(`${args[i]} needs a value`);
       out[flag[1]] = args[++i];
@@ -42,8 +42,8 @@ export function runCatalog(argv, home = homedir()) {
     case "openmotion_get_skill": return getSkill(args[0], home);
     case "search": {
       const info = libraryInfo(home);
-      const { terms, stage, kind, limit, offset } = options(args);
-      return searchItems(readItems(info.path), { query: terms.join(" "), stage, kind, limit, offset });
+      const { terms, stage, kind, role, limit, offset } = options(args);
+      return searchItems(readItems(info.path), { query: terms.join(" "), stage, kind, role, limit, offset });
     }
     case "reference": {
       if (!ITEM_ID.test(args[0] ?? "")) throw new Error(`Not an item ID: ${JSON.stringify(args[0])}`);

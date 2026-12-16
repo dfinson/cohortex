@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, ChevronRight, CircleAlert, Clapperboard, Loader2, MessageSquare, Pause, Pencil, Play, Search, Upload, X } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Clapperboard, Layers, Loader2, MessageSquare, Palette, Pause, Pencil, Play, Search, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -36,7 +36,7 @@ const LIBRARY_NOUN: Record<Stage, string> = { outline: "opening", evidence: "evi
 // What choosing more than one option does on each stage that allows it.
 const PICKS: Partial<Record<Stage, string>> = {
   evidence: "What should viewers see? Choose one source or combine several.",
-  visual: "Pick a look or combine references for the film.",
+  visual: "Choose a film example or combine several. Keep their colours and type or choose your own.",
   motion: "Pick one movement or combine several across scenes.",
 };
 const KIND_WORDS: Record<string, string> = {
@@ -99,10 +99,18 @@ type StageState = {
   settled?: boolean; source?: string; value?: string; choices?: string[]; custom?: string; fields?: Record<string, FieldValue>; unavailable?: string[];
   outline?: string; for?: string; sections?: Record<string, string[]>;
 };
+type VisualRole = "direction" | "styling" | "component";
+const VISUAL_LABEL = { direction: "Film examples", styling: "Colours and type", component: "Scene elements" };
+const VISUAL_HELP = {
+  direction: "Choose the examples that show how you want the film to look.",
+  styling: "The agent applies these colours and fonts when making the film. A design system also sets spacing, corners and shadows.",
+  component: "Add individual elements, such as a title or a background, to your scenes.",
+};
 type WizardState = { version: 1; launch: string; step: number; stages: Record<Stage, StageState> };
 type Preference = { stage: string; field?: string; value?: string; source: string; from?: string };
 type Session = {
   film: string;
+  visualRoles: Record<string, VisualRole>;
   musicDirection: string;
   context: { title?: string; intent?: string; audience?: string; shape?: string; startsFrom?: string; whole?: string; preferences: Preference[]; paces?: Pace[]; tracks?: Measured[] } & Record<string, unknown>;
   stages: Record<Stage, {
@@ -120,6 +128,11 @@ type Session = {
   completed: boolean;
   library: { commit: string; catalogVersion?: string };
 };
+
+// Saved choices use source:kind/slug, including before their library details have loaded.
+function visualRole(session: Session, id: string) {
+  return session.visualRoles[id.split(/[:/]/)[1]];
+}
 
 async function api<T>(path: string, init?: { method?: string; body?: unknown; keepalive?: boolean }): Promise<T> {
   const res = await fetch(path, {
@@ -434,6 +447,7 @@ type Question = { id: string; label: string; title: string; answered: boolean; a
 function questionsFor(stage: Stage, s: StageState, session: Session, outline: Outline | null): Question[] {
   const question = { id: stage, label: LABEL[stage], title: QUESTION[stage], answered: Boolean(s.choices?.length) };
   if (s.settled) return [{ ...question, answered: true, automatic: true }];
+  if (stage === "visual") return [{ ...question, answered: Boolean(s.custom || s.choices?.some((id) => visualRole(session, id) === "direction")) }];
   if (FIELD_STAGES.includes(stage)) {
     return session.fields[stage as "audio" | "delivery"].map((field) => {
       const current = s.fields?.[field.name];
@@ -540,6 +554,13 @@ function reviewAnswers(stage: Stage, session: Session, state: WizardState, names
     const opening = questions[1];
     const id = opening.automatic ? openingsFor(session, outline)[0]?.id : s.choices?.[0];
     if (!opening.automatic || id) add(opening, s.custom || (id && names(id)), opening.automatic ? "only" : undefined);
+    return answers;
+  } else if (stage === "visual") {
+    for (const role of ["direction", "styling", "component"] as const) {
+      const picked = s.choices?.filter((id) => visualRole(session, id) === role).map(names) ?? [];
+      if (role === "direction") add(questions[0], [picked.join(", "), s.custom].filter(Boolean).join(". "), s.source);
+      else if (picked.length) add({ ...questions[0], label: VISUAL_LABEL[role] }, picked.join(", "), s.source);
+    }
     return answers;
   } else if (stage === "evidence" && outline) {
     outline.sections.forEach((section, i) => {
@@ -741,7 +762,11 @@ export function App({ step: stepName }: { step: Step }) {
     return <div className="studio-loading flex items-center py-12 text-muted-foreground"><Loader2 className="mr-2 size-5 animate-spin" />Opening the creative wizard</div>;
   }
 
-  const names = (id: string) => known[id]?.name ?? id;
+  const names = (id: string) => {
+    const item = known[id];
+    if (!item) return id;
+    return item.kind === "brandkit" || item.kind === "design-system" ? `${item.name} (${KIND_WORDS[item.kind]})` : item.name;
+  };
   const stepLabel = (step: Step) => (step === "summary" ? "Review" : LABEL[step]);
   // An option is offered only when it fits every pick asked before it; a later pick it clashes with reopens instead.
   const blockedBy = (item: Item, stage: Stage, field?: string) => {
@@ -1277,7 +1302,8 @@ function OptionCard({ item, assets, picked, recommended, reason, onToggle, child
 }
 
 function ChoiceStage({ stage, session, value, onChange, known, remember, blockedBy }: StageProps) {
-  const [browsing, setBrowsing] = React.useState(false);
+  const [browsing, setBrowsing] = React.useState<VisualRole | "library" | null>(null);
+  const visual = stage === "visual";
   const options = session.stages[stage].options;
   const choices = value.choices ?? [];
   const extra = choices.filter((id) => !options.some((o) => o.id === id)).map((id) => known[id]).filter(Boolean) as Item[];
@@ -1289,15 +1315,33 @@ function ChoiceStage({ stage, session, value, onChange, known, remember, blocked
   const fits = (item: Item, picked: boolean) => picked || !blockedBy(item, stage);
   const shown = options.filter((o) => o.item && fits(o.item, choices.includes(o.id)));
   const all: Option[] = [...shown, ...extra.map((item) => ({ id: item.id, item }))];
+  const primary = visual ? all.filter((o) => visualRole(session, o.id) === "direction") : all;
+  const selected = visual ? choices.filter((id) => visualRole(session, id) === "direction") : choices;
+  const modifiers = visual ? choices.filter((id) => visualRole(session, id) !== "direction") : [];
   return (
     <>
-      <Preview label={LABEL[stage]} options={all} selected={choices} assets={session.assets} onChoose={toggle} thumbnails playing={!browsing} />
-      {!shown.length && !extra.length ? <Empty>No options were picked for this stage. Search the library or write your own.</Empty> : null}
+      <Preview label={LABEL[stage]} options={primary} selected={selected} assets={session.assets} onChoose={toggle} thumbnails playing={!browsing} />
+      {!primary.length ? <Empty>{visual ? "Browse film examples or describe the look you want." : "No options were picked for this stage. Search the library or write your own."}</Empty> : null}
       <div className="alternatives">
-        <Button variant="ghost" onClick={() => setBrowsing(true)}><Search />Browse library</Button>
+        <Button variant="ghost" onClick={() => setBrowsing(visual ? "direction" : "library")}><Search />{visual ? "Browse film examples" : "Browse library"}</Button>
+        {visual ? <>
+          <Button variant="ghost" onClick={() => setBrowsing("styling")}><Palette />{VISUAL_LABEL.styling}</Button>
+          <Button variant="ghost" onClick={() => setBrowsing("component")}><Layers />{VISUAL_LABEL.component}</Button>
+        </> : null}
         <CustomDirection stage={stage} value={value} onChange={onChange} />
       </div>
-      <LibrarySheet open={browsing} onOpenChange={setBrowsing} stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} fits={(item) => fits(item, choices.includes(item.id))} />
+      {modifiers.length ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        {modifiers.map((id) => {
+          const item = known[id];
+          const label = KIND_WORDS[item?.kind] ?? VISUAL_LABEL[visualRole(session, id)];
+          return <Button key={id} variant="secondary" size="sm" className="h-auto whitespace-normal py-2"
+            aria-label={`Remove ${label}: ${item?.name ?? id}`} onClick={() => toggle(id)}>
+            {label}: {item?.name ?? id}<X />
+          </Button>;
+        })}
+      </div> : null}
+      {browsing ? <LibrarySheet open onOpenChange={(open) => { if (!open) setBrowsing(null); }} role={browsing === "library" ? undefined : browsing}
+        stage={stage} session={session} choices={choices} onToggle={toggle} remember={remember} fits={(item) => fits(item, choices.includes(item.id))} /> : null}
     </>
   );
 }
@@ -1327,6 +1371,8 @@ function Preview({ label, options, selected, assets, onChoose, thumbnails, playi
   label: string; options: Option[]; selected: string[]; assets: string; onChoose?: (id: string) => void; thumbnails?: boolean; playing?: boolean;
 }) {
   const [preview, setPreview] = React.useState<string>();
+  // A hover from before the library opened must not mask the pick made inside it.
+  React.useEffect(() => { if (!playing) setPreview(undefined); }, [playing]);
   const active = options.find((o) => o.id === preview) ?? options.find((o) => o.id === selected.at(-1))
     ?? options.find((o) => o.recommended) ?? options[0];
   if (!active?.item) return null;
@@ -1542,8 +1588,9 @@ function libraryCount(results: { total: number; items: Item[] }, fits: (item: It
   return `${count} item${count === 1 ? "" : "s"}`;
 }
 
-function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, remember, fits }: {
+function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, remember, fits, role }: {
   open: boolean; onOpenChange: (v: boolean) => void; stage: Stage; session: Session; choices: string[];
+  role?: VisualRole;
   onToggle: (id: string) => void; remember: (items: Item[]) => void; fits: (item: Item) => boolean;
 }) {
   const [query, setQuery] = React.useState("");
@@ -1556,7 +1603,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   const run = React.useCallback((q: string, offset: number) => {
     const ticket = ++searchTicket.current;
     setLoading(true);
-    api<{ total: number; items: Item[] }>(`/_creative/api/search?stage=${stage}&q=${encodeURIComponent(q)}&limit=24&offset=${offset}`)
+    api<{ total: number; items: Item[] }>(`/_creative/api/search?stage=${stage}${role ? `&role=${role}` : ""}&q=${encodeURIComponent(q)}&limit=24&offset=${offset}`)
       .then((r) => {
         if (ticket !== searchTicket.current) return;
         remember(r.items);
@@ -1565,7 +1612,7 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
       })
       .catch((e: Error) => { if (ticket === searchTicket.current) setError(e.message); })
       .finally(() => { if (ticket === searchTicket.current) setLoading(false); });
-  }, [stage, remember]);
+  }, [stage, role, remember]);
   React.useEffect(() => {
     if (!open) return;
     setLoading(true);
@@ -1574,26 +1621,32 @@ function LibrarySheet({ open, onOpenChange, stage, session, choices, onToggle, r
   }, [open, query, run]);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent title={`The whole ${LIBRARY_NOUN[stage]} library`} description={stage === "outline" ? "Choose one opening." : PICKS[stage] ?? ""} className="sm:max-w-3xl">
+      <SheetContent title={role ? VISUAL_LABEL[role] : `The whole ${LIBRARY_NOUN[stage]} library`}
+        description={role ? VISUAL_HELP[role] : stage === "outline" ? "Choose one opening." : PICKS[stage] ?? ""} className="sm:max-w-3xl">
         <div className="space-y-4">
-          <Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search, for example: kinetic type" aria-label="Search the library" maxLength={200} />
+          <Input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={role === "styling" ? "Search by name, for example: GitHub" : "Search, for example: kinetic type"} aria-label="Search the library" maxLength={200} />
           {error ? <p role="alert" className="text-red-300">{error}</p> : null}
           <p className="text-sm text-muted-foreground" aria-live="polite">{loading ? "Searching" : results ? libraryCount(results, fits) : ""}</p>
           <ul className="grid gap-4 sm:grid-cols-2">
-            {(results?.items ?? []).filter(fits).map((item) => (
-              <SelectCard key={item.id} picked={choices.includes(item.id)} onToggle={() => onToggle(item.id)} className="bg-background"
-                onHover={() => setPreview(item.id)}>
-                <ExampleView item={item} assets={session.assets} active={preview === item.id ? undefined : false} />
-                <div className="space-y-2 p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SelectTitle className="font-semibold">{item.name}</SelectTitle>
-                    {KIND_WORDS[item.kind] ? <Badge tip={kindTip(item)}>{KIND_WORDS[item.kind]}</Badge> : null}
-                    {item.category ? <Badge tip={`The library's own group for this ${(KIND_WORDS[item.kind] ?? "entry").toLowerCase()}.`}>{item.category}</Badge> : null}
+            {(results?.items ?? []).filter(fits).map((item) => {
+              const suggestion = role && session.stages.visual.options.find((o) => o.id === item.id);
+              const description = suggestion?.reason || item.description;
+              return (
+                <SelectCard key={item.id} picked={choices.includes(item.id)} onToggle={() => onToggle(item.id)} className="bg-background"
+                  onHover={() => setPreview(item.id)}>
+                  <ExampleView item={item} assets={session.assets} active={preview === item.id ? undefined : false} />
+                  <div className="space-y-2 p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SelectTitle className="font-semibold">{item.name}</SelectTitle>
+                      {KIND_WORDS[item.kind] ? <Badge tip={kindTip(item)}>{KIND_WORDS[item.kind]}</Badge> : null}
+                      {suggestion?.recommended ? <span className="text-sm text-primary">Recommended</span> : null}
+                      {item.category ? <Badge tip={`The library's own group for this ${(KIND_WORDS[item.kind] ?? "entry").toLowerCase()}.`}>{item.category}</Badge> : null}
+                    </div>
+                    {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
                   </div>
-                  {item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
-                </div>
-              </SelectCard>
-            ))}
+                </SelectCard>
+              );
+            })}
           </ul>
           {results && !loading && !results.items.length ? <Empty>Nothing matches. Try fewer words.</Empty> : null}
           {results && results.items.length < results.total ? (

@@ -15,10 +15,14 @@ local. Only the owner's explicit Generate action sends a music sample request to
 `node ~/.cohortex/creative-wizard/catalog.mjs <command>` prints JSON.
 
 - `status`: the library's revision and counts.
-- `search [terms] --stage <stage> [--kind <kind>] [--limit n] [--offset n]`:
+- `search [terms] --stage <stage> [--kind <kind>] [--role <role>] [--limit n] [--offset n]`:
   compact matches for one stage (`outline`, `evidence`, `visual`, `motion`,
   `audio`, `delivery`). Use it to pick launch options. Outline items are
   openings, each fitting the explanation shapes in its `shapes`.
+  `--stage visual` finds templates and creative skills with playable examples.
+  Search `--stage visual --role styling` for brand kits and design systems,
+  or `--stage visual --role component` for scene elements. An explicit
+  `--kind` searches that kind directly, including entries without previews.
 - `reference <id>`: the chosen item's guidance and implementation reference.
   Fetch this only for items in the brief.
 - `openmotion_list_templates`, `openmotion_list_skills`,
@@ -98,9 +102,10 @@ Write `<film>.launch.json` in the film's workspace:
   A decision with one option is settled and stated. A launch that leaves a
   choice stage open with one option is refused. One option may be
   `recommended`, and every option starts unselected. The user can choose
-  several, and the page says what that does: in visual, everything chosen
-  goes into one look (a design system or brand kit sets the colors and type,
-  and templates, creative skills and components add to it); in motion,
+  several. For visual direction, offer at least two distinct film examples
+  (templates or creative skills). Put any relevant styling and scene elements
+  in the same `options` list. The page presents them separately and they do
+  not count as film examples. In motion,
   everything chosen goes into the film together; in evidence, each piece
   chosen for a part appears in that part. Each `reason` says what the option would do for
   this film. The page shows the reason on the card, and the item's general
@@ -110,7 +115,8 @@ Write `<film>.launch.json` in the film's workspace:
   Its copy, timing and transitions do not carry into the film. Thumbnails,
   reduced motion and unavailable playback use a cover or specimen. Browsing requires no new
   renders, voice samples or model calls. Hover or focus previews an option.
-  Clicking it changes the pick. Items with no preview stay reachable in the library browser, and a
+  Clicking it changes the pick. Film examples require playable previews.
+  Other collections can include entries without previews in search, but a
   launch that shortlists one is refused.
 - Audio (voice, narration style, music) and delivery (duration,
   format, viewing) are fields the page always shows. `fieldReasons` maps an
@@ -239,7 +245,10 @@ Press Enter on a focused outline or click a card to select it. Other takes
 an outline and opening in the user's own words. For a proposed outline, the
 opening and each scene with competing sources get their own preview. Hover
 or focus to compare, then click to select. Evidence, visual direction and
-motion allow several picks. Browse library opens search on demand.
+motion allow several picks. Browse film examples searches visual directions.
+**Colours and type** and **Scene elements** modify the chosen look without adding
+a question. A saved modifier alone leaves visual direction open until the
+user picks a film example or describes the look.
 
 The Summary page ends with Complete and send to Technical Demo. It writes the
 brief and records the completion, and the run ends.
@@ -266,7 +275,12 @@ option the agent suggested, which stays the user's choice when picked.
 `custom` is the user's own words. The outline decision carries the chosen
 `outline` with its sections and links, and the one opening in `choices`. The
 evidence decision lists `sections`, each with its heading and the evidence
-chosen for it. Delivery's duration carries the chosen length's parts with
+chosen for it. In `decisions.visual.choices`, `role: direction` sets the
+composition and visual treatment, alongside any `custom` direction. Keep
+that look unless modified: `role: styling` applies the chosen colors and
+type, plus spacing, corners and shadows for a design system. Adapt
+`role: component` entries as individual scene elements. Keep the examples'
+own styling when no override is chosen. Delivery's duration carries the chosen length's parts with
 their sections, its total and, when narration is timed from words, the voice
 and measured pace it was timed at. A brief written before the outline stage
 existed carries its `story` decision into `outline` when reopened.

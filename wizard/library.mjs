@@ -15,6 +15,10 @@ export const PERMISSIVE = new Set(["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-C
 export const isPermissive = (license) => typeof license === "string"
   && license.split(" AND ").every((part) => PERMISSIVE.has(part.trim()));
 export const STAGES = ["outline", "evidence", "visual", "motion", "audio", "delivery"];
+// The subject's own identity is the only visual option outside the library.
+export const VISUAL_ROLES = {
+  template: "direction", skill: "direction", brandkit: "styling", "design-system": "styling", option: "styling", component: "component",
+};
 export const MAX_READ = 1024 * 1024;
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -430,12 +434,18 @@ export function readItems(root) {
 }
 
 // Case-insensitive search over name, description, category and tags; every term must match.
-export function searchItems(items, { query = "", stage, kind, limit = 60, offset = 0 } = {}) {
+export function searchItems(items, { query = "", stage, kind, role, limit = 60, offset = 0 } = {}) {
   if (typeof query !== "string" || query.length > 200) throw new Error("Invalid query");
   if (stage === "story") throw new Error("The story stage is now outline: search --stage outline for openings.");
   if (stage && !STAGES.includes(stage)) throw new Error(`Unknown stage ${JSON.stringify(stage)}; stages are ${STAGES.join(", ")}.`);
+  if (role && (stage !== "visual" || !Object.values(VISUAL_ROLES).includes(role))) {
+    throw new Error("Use --stage visual with --role direction, styling or component.");
+  }
+  const visualRole = role || (stage === "visual" && !kind ? "direction" : null);
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = items.filter((item) => (!stage || item.stages?.includes(stage)) && (!kind || item.kind === kind)
+    && (!visualRole || VISUAL_ROLES[item.kind] === visualRole)
+    && (visualRole !== "direction" || ["demo", "clip"].includes(item.example?.type))
     && terms.every((term) => `${item.name} ${item.description} ${item.category ?? ""} ${(item.tags ?? []).join(" ")}`.toLowerCase().includes(term)));
   const size = Math.max(1, Math.min(Number(limit) || 60, 200));
   const start = Math.max(0, Number(offset) || 0);
