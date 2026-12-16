@@ -47,11 +47,9 @@ more figures or collapsed sections cannot substitute for engineering synthesis.
 
 Use the foundation's overview, detail and close structure for every
 intent document. Establish the whole proposal before its detailed mechanisms
-or tasks, with matching visual hierarchy. Every reader knows an intent
-document seeks approval, so no block or sentence states the decision sought.
-Each real fork sits beside the behavior or task it affects, and the close
-names any fork still open. A visual specification ends at acceptance and
-discussion. Keep both grounded
+or tasks, with matching visual hierarchy. Place real forks and state no
+decision sought as the foundation describes. A visual specification ends at
+acceptance and discussion. Keep both grounded
 in the same contract, without creating a second approval or repeated inventory.
 
 ## Draft or revise

@@ -91,11 +91,9 @@ For writing-only work:
    product's real styles without asking in chat.
    Follow spec-template.md's opening, content roles and state comparisons in
    either shape, preserving required context and comparisons through trims.
-   Before writing prose, sort the content by shape: comparisons, growth,
-   costs, mappings, lifecycles and before/after changes take the forms
-   html-specifications.md's "Use the medium" names, tuning values and
-   derivations go where spec-template.md places them, and prose carries only
-   what no form can.
+   Before writing prose, sort the content by shape into the forms
+   html-specifications.md's "Use the medium" names, with tuning values and
+   derivations where spec-template.md places them.
    The page ends at acceptance and discussion, with no closing line.
    State each fact once, name everything in
    descriptive words (never codes such as R1 or AC-3, including in ids and

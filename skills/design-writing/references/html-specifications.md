@@ -22,11 +22,8 @@ npm `hugo-extended` package. Starlight's look (header, sidebar, tabs, asides,
 code frames, fonts and widths) is carried over as Hugo templates, CSS and fonts
 under Starlight's MIT license, with no Hugo theme underneath. Reuse the stored
 Hugo spec-site template at the durable location the host's environment memory
-records. It provides Mermaid code blocks (with added, changed, removed and
-excluded classes), donut, bars (grouped, with faded rows) and line (with a
-ceiling and a what-if slider) shortcodes, a states toggle for before and after
-views of one figure, disclosures and a verified-by link from a rule to its
-risky path. The template's README documents each under Figures.
+records. It provides Mermaid code blocks, chart shortcodes, a states toggle,
+disclosures and a verified-by link, each documented in its README under Figures.
 Use the [adaptive review authoring guidance](../assets/adaptive-review/README.md)
 for the reading scale, local comment placement, section widths and on-demand
 tutorial. It supplies procedures and static tutorial resources, not a copy-only
@@ -236,24 +233,15 @@ Choose components by the shape of the content, not by formula:
   [specification template](../../spec-delivery/references/spec-template.md)
   keeps out of the reading path.
 
-Numbers have forms too, and a table is never one of them:
-
-- **Grouped bars** for a quality comparison across options: one group per
-  measure, one bar per option, the chosen option emphasized and rejected
-  options faded, so the reason for the choice is visible at a glance.
-- **Line with a ceiling and a what-if slider** for a value that grows with an
-  input (load, data size, users): the line, the limit it must stay under, and
-  a slider that moves the reader's point along the input with its value shown.
-- **Paired bars** for costs: today beside proposed for each cost, with the
-  estimation method in a disclosure beside the chart.
-- **Mapping diagram** for how one set of things maps onto another (projects to
-  banks, tenants to stores): a Mermaid flowchart with excluded items drawn in
-  the excluded class. A sankey carries no classes, so use one only when every
-  flow shown is included and the exclusions are named in its caption.
-- **Explorable example** for a correction or transformation rule: one real
-  input the reader can change, showing the output and which rule produced it.
-  Use `states` with one state per fixed example input; for free input, see
-  [Make a rule explorable when that helps](#make-a-rule-explorable-when-that-helps).
+Numbers take the forms `technical-illustration` names, never a table. On a
+specification site, put a cost chart's estimation method in a disclosure
+beside it, draw excluded items in a mapping flowchart with the excluded class
+(a sankey carries no classes, so use one only when every flow is included and
+its caption names the exclusions), and give a correction or transformation
+rule an explorable example: one real input the reader changes, showing the
+output and the rule that produced it, as `states` for fixed inputs or as in
+[Make a rule explorable when that helps](#make-a-rule-explorable-when-that-helps)
+for free input.
 
 Interactive pieces replace text. They never sit beside the prose they repeat.
 Each one removes the paragraph, list or table that carried its content, and a

@@ -29,17 +29,15 @@ and the proposed change and why it matters. Combine these functions rather
 than writing separate context, problem, outcome, proposal and scope summaries.
 Supply the product background this audience needs, not a product tour or a
 fixed sentence count. This orientation survives every trim. It states the
-outcome without restating what the architecture figure shows. Every reader
-knows the page seeks approval, so no "decision sought" block or sentence
-states it. Name a material exclusion in one scope line when it changes the
-approval boundary, with any risk the approver accepts because of it beside
-it. A real fork sits beside the behavior it affects: in the full shape's
-Decisions section, beside its rule for a small change. There is no in-scope list: the
-proposal is the scope. Name a non-goal only when a reader would reasonably
-expect it to be included. Explain alternatives beside the choice
-they justify, not in another opening inventory: a rejected alternative is
-faded in the figure that compares it or takes one line beside the choice it
-lost to.
+outcome without restating what the architecture figure shows, and no block
+or sentence states the decision sought: every reader knows the page seeks
+approval. Name a material exclusion in one scope line when it changes the
+approval boundary, with any risk accepted because of it. A real fork sits
+beside the behavior it affects (in the full shape's Decisions section, beside
+its rule for a small change). The proposal is the scope, so there is no
+in-scope list. Name a non-goal only when a reader would reasonably expect it
+included. A rejected alternative is faded in the figure that compares it or
+takes one line beside the choice it lost to, never an opening inventory.
 A change to visible behavior also shows the screen today beside the proposed
 screen, true to form. Account for every newly reachable state. Stages sharing
 an interaction pattern can reuse one representative view with their distinct
@@ -153,8 +151,7 @@ design and mechanisms judgeable before implementation, each in the form
 without its surrounding text. Keep the precise
 contract visible beside the explanation. Do not add a summary or decorative
 images above an unchanged text wall. State each fact once and link to it
-rather than restating it: every number and claim has one home across the
-opening, body, figures and acceptance. Bounded interactions may let the reader
+rather than restating it. Bounded interactions may let the reader
 change an assumption while acceptance criteria remain fixed. Provide reset,
 accessible static/print equivalents and no implication of approval.
 
@@ -272,9 +269,9 @@ that the shared view cannot explain.
 Keep the behavioral contract here, organized around the user's flow or
 meaningful groups of rules. State each independently assessable rule once,
 with its trigger and outcome. Where a risky path demonstrates a rule, place
-a "Verified by" link beside the rule to that path (the template's verified-by
-component), so the reader meets the rule and its evidence together. Keep
-exact business values, constraints and preserved behavior the reviewer could reasonably fear this change breaks.
+the template's "Verified by" link to that path beside the rule. Keep exact
+business values, constraints and preserved behavior the reviewer could
+reasonably fear this change breaks.
 Let screens carry visible layout and interaction, with text supplying rules
 they cannot establish. Do not narrate controls already visible.
 Distinguish observed failures from proposals.
@@ -319,12 +316,10 @@ recipe.
 
 Use decisive observable checks against the contract above, not a second
 requirements catalogue. Keep it a short summary that links back to the rules
-it checks: a criterion names what evidence establishes success, never the
-rule again, and sets its `rule` field to the rule's anchor id (the id the
-rule's heading generates, or an explicit `{#id}` attribute on it, with
-`ruleTitle` as its readable name) so the card links back. A check may cover
-related rules while keeping distinct pass
-conditions explicit.
+it checks through the acceptance card's `rule` and `ruleTitle` fields (the
+template's README documents them): a criterion names what evidence
+establishes success, never the rule again. A check may cover related rules
+while keeping distinct pass conditions explicit.
 Follow with **Risky paths** for failures that need a real flow to expose them:
 name the predicted defect, real entry point and observable result, not a
 click-by-click script or a compound inventory of every edge case. Preserve
@@ -379,21 +374,14 @@ padded one: restore the reviewer-facing material it lacks, not the removed
 detail.
 Show a left-hand table of contents only with at least two entries (none for
 a small change), few headings and meaningful section and
-question names. Each fact appears once. Prove it with three explicit passes
-over the rendered page before presenting it:
-
-1. **Duplicate scan.** List every number and claim across the opening,
-   body, figures and acceptance. Keep one home for each and turn every other
-   occurrence into a link or delete it.
-2. **Table count.** The count is zero unless a table carries necessary
-   information no other form can, under the no-tables rule above.
-3. **Form versus effectiveness.** For each block ask whether its form helps
-   the reader judge the change or only looks formal: a list of in-scope
-   items, pasted tuning values, a table of numbers a chart would show, an
-   acceptance list that restates the rules, a rejected alternative given more
-   than one line or an unfaded place in its comparison figure, or an
-   interactive piece added beside the text it should replace. Change the
-   form, or remove the block.
+question names. Each fact appears once. Before presenting, make three passes over the rendered page.
+List every number and claim across the opening, body, figures and acceptance,
+keep one home for each and link or delete every other occurrence. Count the
+tables: zero unless the no-tables rule above allows one. Check each block's
+form against the rules above, changing or removing any that only looks
+formal: an in-scope list, pasted tuning values, numbers a chart would show,
+acceptance that restates rules, an unfaded or long rejected alternative, or
+an interactive piece beside the text it should replace.
 
 Beyond the product context, supply
 the background this audience needs without repeating its product knowledge.
