@@ -75,11 +75,13 @@ Memory:
 
 ## Hindsight memory
 
-Cohortex installs a local [Hindsight](https://github.com/vectorize-io/hindsight) server and registers its `hindsight` memory tools with every assistant it detects. Copilot CLI and Claude Code also get start and stop hooks: the start hook brings back recent context for the repository, and the stop hook saves the session transcript. Other assistants reach the same server through a small bridge process. Nothing runs at login: the server starts on first use and stops after 10 minutes with no session and no pending saves. It listens on loopback port 8888; choose another with:
+Cohortex installs a local [Hindsight](https://github.com/vectorize-io/hindsight) server and registers its `hindsight` memory tools with every assistant it detects. Copilot CLI and Claude Code also get memory hooks: the session start hook starts the server when it is down and brings back recent context for the repository, and HTTP hooks on each prompt, stop and session end report activity and save the session transcript without starting a process. Other assistants reach the same server through a small bridge process and save through the memory capture skill. Nothing runs at login: the server starts on first use and stops after 10 minutes with no session and no pending saves. A session left idle for more than two hours counts as ended, so if the server has stopped by then, memory returns at the next session start. It listens on loopback port 8888; choose another with:
 
 ```shell
 npx cohortex --memory-port 8900
 ```
+
+Copilot CLI sends HTTP hooks to a loopback address only when `COPILOT_HOOK_ALLOW_LOCALHOST=1` is set, so the installer sets it for your user (with `setx` on Windows, and in `~/.profile`, `~/.bashrc` or `~/.zshrc` elsewhere). Restart your terminal so Copilot CLI sees it. An assistant started from a desktop shortcut or launcher that does not read these files misses the variable, and Copilot CLI then skips the prompt, stop and end hooks without a warning; set the variable in that launcher's environment too.
 
 Each repository has its own memory bank, named after its `origin` repository. Preferences and environment guidance live in the `global` bank.
 
