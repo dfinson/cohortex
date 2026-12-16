@@ -69,13 +69,7 @@ and that PR text follows [pr-description-writing](../skills/pr-description-writi
 Keep the Claude plugin
 copies synchronized using its [documented adaptations](../plugins/cohortex-code-review/README.md#relationship-to-the-source-files).
 
-For memory-contract changes, use the [memory fidelity cases](../tests/memory-regressions.md).
-Check both routine capture and full Memory Manager behavior. Source coverage,
-standalone claim fidelity, repeated summaries, and actual backend retrieval are
-separate results from static contract and publication checks.
-Also check that quoted evidence is retained while attachments and generated files
-are indexed without their payloads, regardless of size, with honest temporary or
-missing availability under the existing artifact policy.
+For memory changes, check that a session saved on each changed host is recalled in a later session, against a disposable Hindsight server off your workstation.
 
 For intent-alignment changes, run the
 [alignment regression cases](../tests/intent-alignment-regressions.md) to check

@@ -13,7 +13,7 @@ Choose an agent for its role. Ask your current agent to load a skill when you ne
 <ul class="directory">
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/reasoning/sparring-partner.agent.md">Sparring Partner</a><p>Review a change, explore a design or investigate a technical problem.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/code-review/the-nitcracker.agent.md">the-nitcracker</a><p>Read Sparring Partner's review as an explanation of the change and ready-to-post comments.</p></li>
-<li><a href="https://github.com/dfinson/cohortex/blob/main/agents/context/memory-manager.agent.md">Memory Manager</a><p>Preserve session context and retrieve earlier decisions and unfinished work.</p></li>
+<li><a href="https://github.com/dfinson/cohortex/blob/main/agents/context/memory-manager.agent.md">Memory Manager</a><p>Migrate Basic Memory notes into Hindsight and administer memory banks.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/orchestration/spec-master.agent.md">Spec Master</a><p>Develop a reviewable specification and incorporate contextual feedback.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/orchestration/factory.agent.md">Factory</a><p>Take a change from specification and approval through implementation, review and open pull requests.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/orchestration/foreman.agent.md">Foreman</a><p>Resume your engineering day and coordinate independent implementation and review sessions.</p></li>

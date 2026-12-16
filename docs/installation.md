@@ -12,7 +12,7 @@ Use Node.js 22.20 or later and run:
 npx cohortex
 ```
 
-The installer prints its plan and asks for approval. It installs agents, bundled skills, supporting tools and Basic Memory. Restart your terminal and assistant when it finishes.
+The installer prints its plan and asks for approval. It installs agents, bundled skills, supporting tools and Hindsight memory. Restart your terminal and assistant when it finishes.
 
 ## Supported systems
 
@@ -48,7 +48,7 @@ Install the agents you use:
 npx cohortex --agents sparring-partner,the-nitcracker
 ```
 
-Agent selection controls which agent instructions are refreshed. Every selection includes the complete supporting tools, bundled skills and Basic Memory. Existing unrelated agent definitions and rule registrations are preserved.
+Agent selection controls which agent instructions are refreshed. Every selection includes the complete supporting tools, bundled skills and Hindsight memory. Existing unrelated agent definitions and rule registrations are preserved.
 
 Foreman's selection includes its dashboard and CodeBurn. Interactive Presentation's selection includes the prerequisites for its complete experience.
 
@@ -57,7 +57,7 @@ Foreman's selection includes its dashboard and CodeBurn. Interactive Presentatio
 ```text
 Usage: npx cohortex [options]
 
-Install agents, supporting tools, skills and Basic Memory.
+Install agents, supporting tools, skills and Hindsight memory.
 
 Options:
   --agents NAME,NAME   Select agents (default: all)
@@ -67,45 +67,33 @@ Options:
   --help, -h          Show help
   --version, -v       Show version
 
-Storage and ports:
-  --memory-backend sqlite|postgres
-  --memory-port PORT
-  --memory-proxy-port PORT
-  --memory-postgres-port PORT
+Memory:
+  --memory-port PORT   Local Hindsight port (default: 8888)
 ```
 
 `--help`, `--version` and `--list` finish before installation. Unsupported inputs fail before your system changes and point to the supported installer.
 
-## Basic Memory
+## Hindsight memory
 
-Cohortex installs the shared queue proxy and registers that proxy with supported assistants after readiness succeeds. The backend remains upstream-only.
-
-An existing installation keeps its backend. A fresh installation uses SQLite. The backend listens on loopback port 8000 and the proxy uses the following port. Choose distinct service ports from 1 through 65535 when overriding them:
+Cohortex installs a local [Hindsight](https://github.com/vectorize-io/hindsight) server and registers its `hindsight` memory tools with every assistant it detects. Copilot CLI and Claude Code also get start and stop hooks: the start hook brings back recent context for the repository, and the stop hook saves the session transcript. Other assistants reach the same server through a small bridge process. Nothing runs at login: the server starts on first use and stops after 10 minutes with no session and no pending saves. It listens on loopback port 8888; choose another with:
 
 ```shell
-npx cohortex --memory-port 8100 --memory-proxy-port 8101
+npx cohortex --memory-port 8900
 ```
 
-Choose PostgreSQL explicitly when required:
+Each repository has its own memory bank, named after its `origin` repository. Preferences and environment guidance live in the `global` bank.
 
-```shell
-npx cohortex --memory-backend postgres --memory-postgres-port 5433
-```
+### The memory model
 
-PostgreSQL requires Docker. Its host port defaults to 5433 and must differ from the backend and proxy ports. Port 5432 is reserved to protect an existing local database.
+Hindsight extracts facts with a language model you choose. Set `HINDSIGHT_API_LLM_PROVIDER` (and its `HINDSIGHT_API_LLM_API_KEY` and `HINDSIGHT_API_LLM_MODEL`) before installing to pick any provider Hindsight supports. Otherwise the installer uses the first of these it finds: `ANTHROPIC_API_KEY` (Claude Haiku 5.5), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, then the sign-in of Copilot CLI, Codex or Cursor. The choice is written to `~/.cohortex/memory/.env`, readable only by you; edit it there to change it later. Installation stops with a message when no model is available.
 
-The installer preserves current memory projects, credentials, accepted queue work and installed components. Existing storage identifiers remain attached to their data.
+### Upgrading from Basic Memory
 
-## Verify and recover memory work
+The installer stops and removes the Basic Memory service, its queue proxy, its `basic-memory` registration and its upstream skills. Your Basic Memory note folders stay on disk unchanged. To move the notes agents still read into Hindsight, ask Memory Manager to migrate them; everything else remains as a read-only archive.
 
-Ask Memory Manager to retrieve or preserve a small piece of project context through the installed `basic-memory` MCP registration.
+### Verify memory
 
-A mutation returns queued acceptance and an operation ID. Use `memory_queue_status` to inspect that operation. Treat it as saved after a completed, non-error result or `resolved_applied`, then read the exact target through MCP.
-
-Keep the operation ID while work is pending. The proxy owns retries and durable reconciliation. Inspect an uncertain result before submitting dependent work. Replay of an accepted request can duplicate a mutation.
-
-Use the installed Memory Manager and [memory-capture guidance](https://github.com/dfinson/cohortex/tree/main/skills/cohortex-memory-capture) for project routing, readback and unresolved-write handling.
-
+Ask an agent to recall something it saved earlier in the repository. Saves return an operation ID at once and the server finishes them in the background, retrying on its own.
 ## Update or repair
 
 Run the same command again:
