@@ -165,8 +165,8 @@ installer places at `~/.cohortex/spec-site`, the same foundation as
 specifications and code reviews. The launch file becomes a small Hugo site
 with one page per stage (Outline, Evidence, Visual direction, Motion, Audio,
 Delivery) and a Brief page. The spec-site server serves it with the wizard as
-its extension, so every page keeps the template's look, light and dark
-appearance, comments and replies. Only the owner link can make picks or
+its extension, so every page keeps the template's comments, replies and
+sharing, in a dark appearance. Only the owner link can make picks or
 finish; reviewers comment.
 
 Start `node ~/.cohortex/creative-wizard/server.mjs --launch <file>` in the
