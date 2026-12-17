@@ -30,7 +30,6 @@ from hindsight_api.api.mcp import (
     get_current_mcp_authenticated,
     get_current_tenant_id,
 )
-from hindsight_api.config import get_config
 from hindsight_api.engine.response_models import VALID_RECALL_FACT_TYPES, Budget
 from hindsight_api.engine.search.tags import TagsMatch
 from hindsight_api.engine.token_encoding import count_tokens
@@ -517,7 +516,7 @@ def _register_recall(mcp, memory, multi_bank):
             context = _get_request_context(config)
             if max_tokens is None:
                 settings = await memory.get_bank_config(bank, request_context=context)
-                max_tokens = settings.config.get("recall_max_tokens", get_config().recall_max_tokens)
+                max_tokens = settings.config["recall_max_tokens"]
             kwargs = {
                 "bank_id": bank,
                 "query": query,
