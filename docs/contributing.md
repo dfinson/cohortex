@@ -71,7 +71,7 @@ copies synchronized using its [documented adaptations](../plugins/cohortex-code-
 
 For memory changes, check that a session saved on each changed host is recalled in a later session, against a disposable Hindsight server off your workstation.
 
-Sessions see only the built-in Hindsight MCP tools that a shipped agent, rule or skill names in backticks, plus Cohortex's own tools. The installer derives that list from the Markdown, matched against the installed engine's tool catalog, so an instruction that starts using another Hindsight tool must name it in backticks, and the next install exposes it. Cohortex replaces the MCP `recall` with one that groups facts by document and keeps the whole response within the caller's `max_tokens`; the REST API keeps upstream's.
+Sessions see only the built-in Hindsight MCP tools that a shipped agent, rule or skill names in backticks, plus Cohortex's own tools. The installer derives that list from the Markdown, matched against the installed engine's tool catalog, so an instruction that starts using another Hindsight tool must name it in backticks, and the next install exposes it. Cohortex replaces the MCP `recall` with one that returns each fact's text, date and type grouped by source document, without upstream's ids, scores, entities and per-fact metadata; the REST API keeps upstream's.
 
 For intent-alignment changes, run the
 [alignment regression cases](../tests/intent-alignment-regressions.md) to check
