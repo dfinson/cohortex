@@ -17,6 +17,8 @@ The notes are also the production's resumable state: each phase's status, the cu
 
 One 158 second film took 6 h 23 min from the brief to the MP4. Rendering was 11 minutes of that. The rest was serial turns: 819 tool calls at about 10.3 s each, 135 context compactions totalling 116.6 min, 31 min writing the script beat by beat, 103 min capturing and recapturing a subject that moved under the capture, 100 min building scenes one at a time and 122 min idle after a model error. The fixes follow that time. Pin the subject and record each shot's dependencies, so only changed shots are recaptured. Write the beat spec section by section and hand each section to speech and scene building as it passes, so the script no longer holds up everything after it. Build scenes in parallel against one shared scene contract. Keep resumable state and large output in files, so an error or compaction resumes instead of restarting. Render the full film once. Record each phase's measured time in the notes so the next film can compare.
 
+The next three cuts took 39, 56 and 47 min at about 20 s per model turn, with tool time under a third of the wall time. Serial turns were still the cost, and none of those cuts built a scene in parallel: the main session wrote every scene itself, one file after another. Building scenes is therefore a required fan-out step with its own record (see Build scenes in parallel), not a suggestion.
+
 ## Write the beat spec
 
 The script and storyboard are one file, written one outline section at a time in outline order, each section whole. Each beat gives:
@@ -28,7 +30,7 @@ The script and storyboard are one file, written one outline section at a time in
 - the decisive region at native resolution, the focal object and what dims or leaves
 - the seam out: transition kind, the on-screen cause and the overlap in seconds
 
-A scene is built from its entry alone, so a subagent can build it without the conversation.
+A scene is built from its entry and the scene contract alone, so a scene agent builds it without the conversation.
 
 ## Post the outline card
 
@@ -39,6 +41,28 @@ As production starts, post a short card in chat: the chosen outline's title and 
 On the HyperFrames route, take the look from the director's `look.md` and the brief's chosen items (`catalog.mjs reference <id>` for each), search the registry (`npx hyperframes catalog`) before writing a scene, then follow the `hyperframes` skill's composition contract. When no registry block or runtime adapter provides the behavior, read [the library reference](references/libraries.md) and use a listed library at its pinned revision, with its license and notices, in the production workspace. Write a new block only when the approved visual behavior is still missing, and check every library shot with that reference's frame-equality check before accepting it.
 
 A simulated terminal or chat is illustration, not proof of execution.
+
+## Build scenes in parallel
+
+Every scene is built by its own background scene agent. The main session writes the contract, the root composition, the seams and the audio, and does not author scene files. Take these steps in order; a step does not start until the one before it exists.
+
+1. **Write `scene-contract.md`** in the production workspace before any scene file exists. It holds, under these headings:
+   - Canvas: width, height, fps.
+   - Fonts: each family, its file path and the weights in use.
+   - Colors: named tokens with values, from `look.md`.
+   - Safe areas: margins in pixels and where captions sit.
+   - Motion: eases and durations from the brief's motion decisions.
+   - Cue IDs: the convention, for example `<beat-id>-<event>`, and the cues the root composition reads.
+   - Blocks: the registry blocks, components and libraries in use, with their paths.
+   - Files: `compositions/<beat-id>.html`, the composition ID convention and the asset paths a scene may use.
+   - Scene check: the commands a scene agent runs before it returns, and what passes. Use `npx hyperframes lint --json` with no errors in its own file, then `npx hyperframes snapshot --composition <id> --at <times>` at its visible changes, with each frame read against its beat entry.
+2. **Launch the scene agents in one response.** As soon as a section's word timings exist, launch one background agent per scene in that section, all of them in a single response (Copilot: one `task` call per scene with `mode: "background"`). When every section already has timings, launch every scene at once. Brief each agent with: its beat entry copied verbatim, the path of `scene-contract.md`, its output path, the scene check, and the instruction to change no other file. It reads the `hyperframes` skill and the contract, builds its scene, runs the scene check, fixes its own failures, and returns the check output and its file path.
+3. **Integrate while they run.** Wire the root composition, seams and audio for the scenes in flight; do not wait idle and do not write a scene. When a scene agent returns failing, send its failure back to that agent or launch a new agent for that scene. Edit a scene file in the main session only to fix an integration defect of a few lines (host timing, an ID, a path) that the seam needs.
+4. **Record the build** in the production notes before the build counts as done: the wall-clock start and end of the build, each scene with its agent ID and its check result, and the number of scene files the main session authored, which is 0.
+
+Build a scene in the main session only when the film has a single scene, when a revision changes a single scene, or when the host has no background subagents. Record which exception applied.
+
+A revision that changes several scenes fans out the same way: one agent per affected scene, all launched in one response, each briefed with the revised beat entry, the unchanged contract and the defect to fix. Unchanged scenes are not rebuilt.
 
 ## Build the seams
 
@@ -63,7 +87,7 @@ Follow the brief's audio decisions. A supplied track arrives measured for length
 
 After treatment and inputs are settled, asset preparation, capture setup and composition scaffolding can overlap. Synthesize narration with an accepted voice one section at a time, as each section of the beat spec passes its checks, and time that section's beats from its word timings. A changed line re-synthesizes and re-times only its own section, and later sections shift by the measured difference. Start the preview server and render browser while the script is being written, so neither waits on the other.
 
-Before the first scene is built, write the shared scene contract into the workspace: canvas size and frame rate, fonts, colors, safe areas, the cue ID convention, the registry blocks and components in use, and file naming. Scenes built from separate beat spec entries against that contract are independent and can be built in parallel, each in its own file, as soon as their section's timings exist. When a scene fails its check, repair the smallest failing unit first: the line, then the block, then the scene, never the film. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
+Scenes are built by scene agents against `scene-contract.md` as Build scenes in parallel describes, starting as soon as their section's timings exist. When a scene fails its check, repair the smallest failing unit first: the line, then the block, then the scene, never the film. Final cue scheduling depends on measured audio and actual recorded events. Final rendering depends on the settled inputs and complete timeline.
 
 Use separate output locations and browser sessions for independent operations. Avoid simultaneous writers to a composition or shared capture session. Budget CPU, memory and browser workers across the host. A synchronous tool need not block unrelated preparation, but parallelism does not waive the user's voice and cost decisions or justify more directors.
 
