@@ -89,7 +89,7 @@ On Windows, Hindsight's embedded PostgreSQL needs the [Microsoft Visual C++ 2015
 
 ### The memory model
 
-Hindsight extracts facts with a language model you choose. Set `HINDSIGHT_API_LLM_PROVIDER` (and its `HINDSIGHT_API_LLM_API_KEY` and `HINDSIGHT_API_LLM_MODEL`) before installing to pick any provider Hindsight supports. Otherwise the installer uses the first of these it finds: `ANTHROPIC_API_KEY` (Claude Haiku 5.5), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, then the sign-in of Copilot CLI, Codex or Cursor. The choice is written to `~/.cohortex/memory/.env`, readable only by you; edit it there to change it later. Installation stops with a message when no model is available.
+Hindsight extracts facts with a language model you choose. Set `HINDSIGHT_API_LLM_PROVIDER` (and its `HINDSIGHT_API_LLM_API_KEY` and `HINDSIGHT_API_LLM_MODEL`) before installing to pick any provider Hindsight supports. Otherwise the installer uses the first of these it finds: `ANTHROPIC_API_KEY` (Claude Haiku 5.5), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, then the sign-in of Copilot CLI (Claude Haiku 5.5 through Copilot, no API key), Codex or Cursor. The choice is written to `~/.cohortex/memory/.env`, readable only by you; edit it there to change it later. Installation stops with a message when no model is available.
 
 ### Upgrading from Basic Memory
 
