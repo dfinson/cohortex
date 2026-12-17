@@ -3,7 +3,8 @@
 Loaded by the server through HINDSIGHT_API_HTTP_EXTENSION and
 HINDSIGHT_API_MCP_EXTENSION. The HTTP routes serve the session hooks and the
 bridge, the MCP extension replaces the agent-facing recall tool with one whose
-whole response fits the caller's token budget, and an idle timer stops the
+whole response fits the caller's token budget and wraps reflect so both leave
+session transcripts out by default, and an idle timer stops the
 server when no session is open and no save is pending. Corrections use
 Hindsight's own tools: retain with the same document_id replaces a document,
 and invalidate_memory retires one fact.
@@ -34,7 +35,7 @@ from hindsight_api.api.mcp import (
 from hindsight_api.engine.response_models import VALID_RECALL_FACT_TYPES, Budget
 from hindsight_api.engine.stored_dates import is_placeholder_date
 from hindsight_api.engine.search.tags import TagsMatch
-from hindsight_api.extensions import HttpExtension, MCPExtension
+from hindsight_api.extensions import HttpExtension, MCPExtension, OperationValidationError
 from hindsight_api.mcp_tools import (
     _TAG_GROUP_LIST_ADAPTER,
     MCPToolsConfig,
@@ -54,9 +55,10 @@ CHECKPOINT_DAYS = 14
 RECALL_TOKENS = 1500
 GLOBAL_BANK = "global"
 INJECTED = re.compile(r"<cohortex-memory>.*?</cohortex-memory>", re.S)
-# Raw transcripts crowd distilled records out of the top results, so recall leaves them out unless
-# the caller filters by tags itself.
-NO_TRANSCRIPTS = [{"not": {"tags": ["kind:transcript"], "match": "any_strict"}}]
+# Raw transcripts crowd distilled records out of the top results, so recall and reflect leave them
+# out unless the caller's tag filter names kind:transcript.
+TRANSCRIPT_TAG = "kind:transcript"
+NO_TRANSCRIPTS = [{"not": {"tags": [TRANSCRIPT_TAG], "match": "any_strict"}}]
 # Each append re-reads its whole document, so a long session rolls over to a new transcript document.
 TRANSCRIPT_SEGMENT_CHARS = 200_000
 # Writes are stored as chunks (HINDSIGHT_API_RETAIN_EXTRACTION_MODE=chunks). The tidy pass re-extracts
@@ -587,7 +589,24 @@ RECALL_DESCRIPTION = """Search stored memories and return the matching facts, gr
 
 Each document group gives its document id once, usable with get_document, and its retain
 context once; each fact gives only its text, its date and its fact type. Groups and facts
-are in rank order. Session transcripts are left out unless tags or tag_groups are given."""
+are in rank order. Session transcripts are left out unless tags or tag_groups name
+kind:transcript."""
+
+REFLECT_DESCRIPTION = """Reason across stored memories and return a synthesized answer.
+
+Use recall for "what did we record about X?" and reflect for "what should we do about X,
+given everything recorded?". Reflect is slower and costs model calls. Session transcripts
+are left out unless tags or tag_groups name kind:transcript."""
+
+
+def _tag_groups(tags, tag_groups):
+    """The caller's tag_groups, with transcripts excluded unless the caller's filter names them.
+
+    The engine AND-s tags and tag_groups, so a tags-only filter keeps the exclusion too."""
+    groups = list(tag_groups or [])
+    if TRANSCRIPT_TAG not in (tags or []) and TRANSCRIPT_TAG not in json.dumps(groups):
+        groups += NO_TRANSCRIPTS
+    return _TAG_GROUP_LIST_ADAPTER.validate_python(groups)
 
 
 def _fact_date(fact):
@@ -608,7 +627,7 @@ def _project(facts):
     return json.dumps({"documents": list(groups.values())}, separators=(",", ":"))
 
 
-def _register_recall(mcp, memory, multi_bank):
+def _tools_config(memory, multi_bank):
     config = MCPToolsConfig(
         bank_id_resolver=get_current_bank_id,
         api_key_resolver=get_current_api_key,
@@ -628,7 +647,15 @@ def _register_recall(mcp, memory, multi_bank):
 
     config.bank_alias_resolver = resolve_alias
     config.knowledge_bank_refuser = refuse_knowledge_bank
-    budgets = {"low": Budget.LOW, "mid": Budget.MID, "high": Budget.HIGH}
+    return config
+
+
+BUDGETS = {"low": Budget.LOW, "mid": Budget.MID, "high": Budget.HIGH}
+
+
+def _register_recall(mcp, memory, multi_bank):
+    config = _tools_config(memory, multi_bank)
+    budgets = BUDGETS
 
     async def run(query, max_tokens, budget, types, prefer_observations, tags, tags_match, tag_groups,
                   query_timestamp, bank_id):
@@ -654,10 +681,7 @@ def _register_recall(mcp, memory, multi_bank):
             if tags is not None:
                 kwargs["tags"] = tags
                 kwargs["tags_match"] = tags_match
-            if tag_groups is not None:
-                kwargs["tag_groups"] = _TAG_GROUP_LIST_ADAPTER.validate_python(tag_groups)
-            elif tags is None:
-                kwargs["tag_groups"] = _TAG_GROUP_LIST_ADAPTER.validate_python(NO_TRANSCRIPTS)
+            kwargs["tag_groups"] = _tag_groups(tags, tag_groups)
             if query_timestamp is not None:
                 kwargs["question_date"] = parse_timestamp(query_timestamp)
             recalled = await memory.recall_async(**kwargs)
@@ -691,9 +715,9 @@ def _register_recall(mcp, memory, multi_bank):
                 types: Fact types to include ('world', 'experience', 'observation'). Default: all.
                 prefer_observations: Drop raw facts that a returned observation was built from.
                     Default: the bank's recall_prefer_observations setting.
-                tags: Tags to filter by. Mutually exclusive with tag_groups. With neither tags nor
-                    tag_groups, session transcripts (tag kind:transcript) are left out; pass
-                    tags=["kind:transcript"] to search them.
+                tags: Tags to filter by. Mutually exclusive with tag_groups. Session transcripts
+                    (tag kind:transcript) are left out unless tags or tag_groups name that tag;
+                    pass tags=["kind:transcript"] to search them.
                 tags_match: 'any', 'all', 'any_strict', 'all_strict' or 'exact' (default 'any').
                 tag_groups: Compound tag filter, for example
                     [{"not": {"tags": ["closeout"], "match": "any_strict"}}].
@@ -726,9 +750,9 @@ def _register_recall(mcp, memory, multi_bank):
                 types: Fact types to include ('world', 'experience', 'observation'). Default: all.
                 prefer_observations: Drop raw facts that a returned observation was built from.
                     Default: the bank's recall_prefer_observations setting.
-                tags: Tags to filter by. Mutually exclusive with tag_groups. With neither tags nor
-                    tag_groups, session transcripts (tag kind:transcript) are left out; pass
-                    tags=["kind:transcript"] to search them.
+                tags: Tags to filter by. Mutually exclusive with tag_groups. Session transcripts
+                    (tag kind:transcript) are left out unless tags or tag_groups name that tag;
+                    pass tags=["kind:transcript"] to search them.
                 tags_match: 'any', 'all', 'any_strict', 'all_strict' or 'exact' (default 'any').
                 tag_groups: Compound tag filter, for example
                     [{"not": {"tags": ["closeout"], "match": "any_strict"}}].
@@ -738,15 +762,135 @@ def _register_recall(mcp, memory, multi_bank):
                              query_timestamp, None)
 
 
+def _register_reflect(mcp, memory, multi_bank):
+    """Upstream reflect, plus tag_groups and the transcript exclusion recall applies."""
+    config = _tools_config(memory, multi_bank)
+
+    async def run(query, context, budget, max_tokens, response_schema, tags, tags_match, tag_groups,
+                  apply_all_directives, include_based_on, include_trace, bank_id):
+        try:
+            bank = await _resolve_bank(config, bank_id)
+            if bank is None:
+                return "Error: No bank_id configured"
+            if tags is not None and tag_groups is not None:
+                raise ValueError("'tags' and 'tag_groups' are mutually exclusive. Use 'tag_groups' for compound filtering.")
+            kwargs = {
+                "bank_id": bank,
+                "query": query,
+                "budget": BUDGETS.get(budget.lower(), Budget.LOW),
+                "context": context,
+                "max_tokens": max_tokens,
+                "apply_all_directives": apply_all_directives,
+                "request_context": _get_request_context(config),
+                "tag_groups": _tag_groups(tags, tag_groups),
+            }
+            if response_schema is not None:
+                kwargs["response_schema"] = response_schema
+            if tags is not None:
+                kwargs["tags"] = tags
+                kwargs["tags_match"] = tags_match
+            result = await memory.reflect_async(**kwargs)
+            data = json.loads(result.model_dump_json())
+            if not include_based_on:
+                data.pop("based_on", None)
+            if not include_trace:
+                for key in ("tool_trace", "llm_trace", "directives_applied"):
+                    data.pop(key, None)
+            if response_schema is not None and hasattr(result, "structured_output"):
+                data["structured_output"] = result.structured_output
+            return json.dumps(data, indent=2)
+        except OperationValidationError as e:
+            return json.dumps({"error": str(e)})
+        except Exception as e:
+            logger.exception("Cohortex reflect failed")
+            return _error_json(e, text="")
+
+    if multi_bank:
+
+        @mcp.tool(name="reflect", description=REFLECT_DESCRIPTION, annotations=_tool_annotations("reflect"), output_schema=None)
+        async def reflect(
+            query: str,
+            context: str | None = None,
+            budget: str = "low",
+            max_tokens: int = 4096,
+            response_schema: dict | None = None,
+            tags: list[str] | None = None,
+            tags_match: TagsMatch = "any",
+            tag_groups: list[dict] | None = None,
+            apply_all_directives: bool = False,
+            include_based_on: bool = False,
+            include_trace: bool = False,
+            bank_id: str | None = None,
+        ) -> str:
+            """
+            Args:
+                query: The question or topic to reflect on.
+                context: Why this reflection is needed.
+                budget: Search effort, 'low', 'mid' or 'high' (default 'low').
+                max_tokens: Maximum tokens for the answer (default 4096).
+                response_schema: JSON schema for a structured_output field in the response.
+                tags: Tags to filter memories by. Mutually exclusive with tag_groups. Session
+                    transcripts (tag kind:transcript) are left out unless tags or tag_groups name
+                    that tag.
+                tags_match: 'any', 'all', 'any_strict', 'all_strict' or 'exact' (default 'any').
+                tag_groups: Compound tag filter, for example
+                    [{"not": {"tags": ["closeout"], "match": "any_strict"}}].
+                apply_all_directives: Apply every active directive regardless of tags.
+                include_based_on: Include the source facts the answer used.
+                include_trace: Include the internal trace (large; for debugging).
+                bank_id: Bank to reflect in. Default: the session bank.
+            """
+            return await run(query, context, budget, max_tokens, response_schema, tags, tags_match, tag_groups,
+                             apply_all_directives, include_based_on, include_trace, bank_id)
+
+    else:
+
+        @mcp.tool(name="reflect", description=REFLECT_DESCRIPTION, annotations=_tool_annotations("reflect"), output_schema=None)
+        async def reflect(
+            query: str,
+            context: str | None = None,
+            budget: str = "low",
+            max_tokens: int = 4096,
+            response_schema: dict | None = None,
+            tags: list[str] | None = None,
+            tags_match: TagsMatch = "any",
+            tag_groups: list[dict] | None = None,
+            apply_all_directives: bool = False,
+            include_based_on: bool = False,
+            include_trace: bool = False,
+        ) -> str:
+            """
+            Args:
+                query: The question or topic to reflect on.
+                context: Why this reflection is needed.
+                budget: Search effort, 'low', 'mid' or 'high' (default 'low').
+                max_tokens: Maximum tokens for the answer (default 4096).
+                response_schema: JSON schema for a structured_output field in the response.
+                tags: Tags to filter memories by. Mutually exclusive with tag_groups. Session
+                    transcripts (tag kind:transcript) are left out unless tags or tag_groups name
+                    that tag.
+                tags_match: 'any', 'all', 'any_strict', 'all_strict' or 'exact' (default 'any').
+                tag_groups: Compound tag filter, for example
+                    [{"not": {"tags": ["closeout"], "match": "any_strict"}}].
+                apply_all_directives: Apply every active directive regardless of tags.
+                include_based_on: Include the source facts the answer used.
+                include_trace: Include the internal trace (large; for debugging).
+            """
+            return await run(query, context, budget, max_tokens, response_schema, tags, tags_match, tag_groups,
+                             apply_all_directives, include_based_on, include_trace, None)
+
+
 class CohortexMcpExtension(MCPExtension):
     def register_tools(self, mcp, memory):
-        # Upstream recall stays the engine API over REST; on MCP, where agents read it, Cohortex's replaces it.
-        # Only an endpoint that offered recall gets one, with the same bank parameter.
-        upstream = _get_mcp_tools(mcp).get("recall")
-        if upstream is not None:
-            multi_bank = "bank_id" in (upstream.parameters or {}).get("properties", {})
-            mcp.local_provider.remove_tool("recall")
-            _register_recall(mcp, memory, multi_bank)
+        # Upstream recall and reflect stay the engine API over REST; on MCP, where agents read them,
+        # Cohortex's replace them. Only an endpoint that offered a tool gets one, with the same bank parameter.
+        tools = _get_mcp_tools(mcp)
+        for name, register in (("recall", _register_recall), ("reflect", _register_reflect)):
+            upstream = tools.get(name)
+            if upstream is not None:
+                multi_bank = "bank_id" in (upstream.parameters or {}).get("properties", {})
+                mcp.local_provider.remove_tool(name)
+                register(mcp, memory, multi_bank)
 
         @mcp.tool(output_schema=None)
         async def latest_checkpoint_document(bank_id: str, branch: str = "", session: str = "") -> str:
