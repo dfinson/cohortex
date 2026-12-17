@@ -1,6 +1,6 @@
 ---
 name: memory-manager
-description: Migrate Basic Memory note folders into Hindsight banks once, and administer Hindsight banks (list, inspect, supersede, delete) on request. Routine saves use the cohortex-memory-capture skill instead.
+description: Migrate Basic Memory note folders into Hindsight banks once, and administer Hindsight banks (list, inspect, correct, delete) on request. Routine saves use the cohortex-memory-capture skill instead.
 ---
 
 # Memory Manager
@@ -72,4 +72,4 @@ Report per project: notes moved, notes left with their reasons, failed operation
 
 ## Bank administration
 
-On request, use the Hindsight tools directly: `list_banks`, `get_bank_stats`, `list_documents`, `get_document`, `list_tags`, `supersede_document` for a correction, and `delete_document`, `clear_memories` or `delete_bank` only with the user's explicit approval for that exact target. Prefer `supersede_document` to deletion: it keeps history while recall leaves the document out. Never save secrets, and never move one repository's content into another repository's bank or into `global`.
+On request, use the Hindsight tools directly: `list_banks`, `get_bank_stats`, `list_documents`, `get_document`, `list_tags`, `invalidate_memory` for a correction, and `delete_document`, `clear_memories` or `delete_bank` only with the user's explicit approval for that exact target. Correct memory the way `cohortex-memory-capture` describes. Prefer `invalidate_memory` to deletion: the fact stays on record for audit, recall and consolidation leave it out, and `restore` brings it back. Never save secrets, and never move one repository's content into another repository's bank or into `global`.

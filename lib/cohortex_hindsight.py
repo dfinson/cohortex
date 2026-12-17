@@ -1,10 +1,10 @@
 """Cohortex extensions for a self-hosted Hindsight server.
 
-Loaded by the server through HINDSIGHT_API_HTTP_EXTENSION,
-HINDSIGHT_API_MCP_EXTENSION and HINDSIGHT_API_OPERATION_VALIDATOR_EXTENSION.
-The HTTP routes serve the session hooks and the bridge, the validator keeps
-superseded documents out of recall, and an idle timer stops the server when no
-session is open and no save is pending.
+Loaded by the server through HINDSIGHT_API_HTTP_EXTENSION and
+HINDSIGHT_API_MCP_EXTENSION. The HTTP routes serve the session hooks and the
+bridge, and an idle timer stops the server when no session is open and no save
+is pending. Corrections use Hindsight's own tools: retain with the same
+document_id replaces a document, and invalidate_memory retires one fact.
 """
 
 import asyncio
@@ -20,8 +20,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 
 from hindsight_api.engine.response_models import Budget
-from hindsight_api.engine.search.tags import TagGroupLeaf, TagGroupNot
-from hindsight_api.extensions import HttpExtension, MCPExtension, OperationValidatorExtension, ValidationResult
+from hindsight_api.extensions import HttpExtension, MCPExtension
 from hindsight_api.models import RequestContext
 
 HOME = Path(__file__).resolve().parent
@@ -31,7 +30,6 @@ CHECKPOINT_DAYS = 14
 RECALL_TOKENS = 1500
 GLOBAL_BANK = "global"
 INJECTED = re.compile(r"<cohortex-memory>.*?</cohortex-memory>", re.S)
-NOT_SUPERSEDED = TagGroupNot(filter=TagGroupLeaf(tags=["superseded"], match="any_strict"))
 
 
 def _ctx():
@@ -231,8 +229,7 @@ async def session_context(memory, bank, branch, session):
     try:
         query = f"Recent decisions, outcomes, failed approaches and open work for {bank}" + (f" on branch {branch}" if branch else "")
         recalled = await memory.recall_async(
-            bank, query, budget=Budget.MID, max_tokens=RECALL_TOKENS,
-            tag_groups=[NOT_SUPERSEDED], request_context=_ctx(),
+            bank, query, budget=Budget.MID, max_tokens=RECALL_TOKENS, request_context=_ctx(),
         )
         facts = [f"- {fact.text}" + (f" (source: {fact.document_id})" if fact.document_id else "") for fact in recalled.results]
         if facts:
@@ -252,7 +249,7 @@ async def latest_checkpoint(memory, bank, branch, session):
     for tags in candidates:
         try:
             page = await memory.list_documents(
-                bank, tags=tags, tags_match="all_strict", tag_groups=[NOT_SUPERSEDED], time_field="updated_at",
+                bank, tags=tags, tags_match="all_strict", time_field="updated_at",
                 start_date=since, limit=1, request_context=_ctx(),
             )
             items = page.get("items") or []
@@ -298,10 +295,6 @@ def host_reply(host, event, text):
     if host == "claude":
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
     return {"additionalContext": text}
-
-
-async def supersede(memory, bank_id, document_id):
-    return await memory.update_document(document_id, bank_id, add_tags=["superseded"], request_context=_ctx())
 
 
 class CohortexHttpExtension(HttpExtension):
@@ -424,12 +417,6 @@ class CohortexHttpExtension(HttpExtension):
                 state.drop(key)
             return {}
 
-        @router.post("/supersede")
-        async def supersede_route(request: Request):
-            body = await body_of(request)
-            state.touch()
-            return {"superseded": await supersede(memory, body["bank_id"], body["document_id"])}
-
         @router.post("/shutdown")
         async def shutdown(request: Request):
             json_only(request)
@@ -439,34 +426,8 @@ class CohortexHttpExtension(HttpExtension):
         return router
 
 
-class CohortexValidator(OperationValidatorExtension):
-    """Leaves superseded documents out of every recall that does not ask for them."""
-
-    async def validate_retain(self, ctx):
-        return ValidationResult.accept()
-
-    async def validate_recall(self, ctx):
-        if "superseded" in repr(ctx.tags) + repr(ctx.tag_groups):
-            return ValidationResult.accept()
-        return ValidationResult.accept_with(tag_groups=[*(ctx.tag_groups or []), NOT_SUPERSEDED])
-
-    async def validate_reflect(self, ctx):
-        return ValidationResult.accept()
-
-
 class CohortexMcpExtension(MCPExtension):
     def register_tools(self, mcp, memory):
-        @mcp.tool(output_schema=None)
-        async def supersede_document(bank_id: str, document_id: str) -> str:
-            """Mark a stored document as superseded by a newer correction.
-
-            Recall leaves superseded documents out unless a query asks for them.
-            Store the correcting document first, then call this with the earlier
-            document's id.
-            """
-            done = await supersede(memory, bank_id, document_id)
-            return f"superseded {document_id}" if done else f"no document {document_id} in {bank_id}"
-
         @mcp.tool(output_schema=None)
         async def latest_checkpoint_document(bank_id: str, branch: str = "", session: str = "") -> str:
             """Return the latest checkpoint from the last 14 days, word for word.
