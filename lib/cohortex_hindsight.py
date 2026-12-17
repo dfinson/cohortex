@@ -12,6 +12,7 @@ and invalidate_memory retires one fact.
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import re
 import subprocess
@@ -32,7 +33,6 @@ from hindsight_api.api.mcp import (
 )
 from hindsight_api.engine.response_models import VALID_RECALL_FACT_TYPES, Budget
 from hindsight_api.engine.search.tags import TagsMatch
-from hindsight_api.engine.token_encoding import count_tokens
 from hindsight_api.extensions import HttpExtension, MCPExtension
 from hindsight_api.mcp_tools import (
     _TAG_GROUP_LIST_ADAPTER,
@@ -46,6 +46,7 @@ from hindsight_api.mcp_tools import (
 from hindsight_api.models import RequestContext
 
 HOME = Path(__file__).resolve().parent
+logger = logging.getLogger(__name__)
 IDLE_SECONDS = int(os.environ.get("COHORTEX_MEMORY_IDLE_SECONDS", "600"))
 STALE_SESSION_SECONDS = 2 * 60 * 60
 CHECKPOINT_DAYS = 14
@@ -451,46 +452,26 @@ class CohortexHttpExtension(HttpExtension):
 RECALL_DESCRIPTION = """Search stored memories and return the matching facts, grouped by the document each came from.
 
 Each document group gives its document id once, usable with get_document, and its retain
-context once; each fact gives its text, its date and its fact type. Groups and facts are
-in rank order. The whole response, not just the fact text, stays within max_tokens;
-'omitted' counts the lowest-ranked facts left out to fit, so narrow the query or the tags
-when it is not zero."""
+context once; each fact gives only its text, its date and its fact type. Groups and facts
+are in rank order."""
 
 
 def _fact_date(fact):
     return fact.mentioned_at or fact.occurred_start
 
 
-def _project(facts, omitted, detail):
+def _project(facts):
     """The agent-facing recall payload: facts grouped by source document, in rank order."""
     groups = {}
     for fact in facts:
         group = groups.get(fact.document_id)
         if group is None:
             group = groups[fact.document_id] = {"document": fact.document_id, "context": fact.context, "facts": []}
-        if detail:
-            item = fact.model_dump(mode="json", exclude_none=True)
-        else:
-            item = {"text": fact.text, "date": _fact_date(fact), "type": fact.fact_type}
-            if fact.context != group["context"]:
-                item["context"] = fact.context
+        item = {"text": fact.text, "date": _fact_date(fact), "type": fact.fact_type}
+        if fact.context != group["context"]:
+            item["context"] = fact.context
         group["facts"].append(item)
-    return json.dumps({"documents": list(groups.values()), "omitted": omitted}, separators=(",", ":"))
-
-
-def _fit(facts, max_tokens, detail):
-    """Keep the most facts, best-ranked first, whose whole serialized response fits max_tokens."""
-    def render(count):
-        return _project(facts[:count], len(facts) - count, detail)
-
-    low, high = 0, len(facts)
-    while low < high:
-        middle = (low + high + 1) // 2
-        if count_tokens(render(middle)) <= max_tokens:
-            low = middle
-        else:
-            high = middle - 1
-    return render(low)
+    return json.dumps({"documents": list(groups.values())}, separators=(",", ":"))
 
 
 def _register_recall(mcp, memory, multi_bank):
@@ -503,10 +484,20 @@ def _register_recall(mcp, memory, multi_bank):
         extra_headers_resolver=get_current_extra_headers,
         include_bank_id_param=multi_bank,
     )
+
+    # The same bank checks upstream register_mcp_tools wires into its own tools.
+    async def resolve_alias(bank_id):
+        return await memory.resolve_bank_alias(bank_id, request_context=_get_request_context(config))
+
+    async def refuse_knowledge_bank(bank_id):
+        await memory.refuse_knowledge_bank(bank_id, request_context=_get_request_context(config))
+
+    config.bank_alias_resolver = resolve_alias
+    config.knowledge_bank_refuser = refuse_knowledge_bank
     budgets = {"low": Budget.LOW, "mid": Budget.MID, "high": Budget.HIGH}
 
     async def run(query, max_tokens, budget, types, prefer_observations, tags, tags_match, tag_groups,
-                  query_timestamp, detail, bank_id):
+                  query_timestamp, bank_id):
         try:
             bank = await _resolve_bank(config, bank_id)
             if bank is None:
@@ -534,9 +525,10 @@ def _register_recall(mcp, memory, multi_bank):
             if query_timestamp is not None:
                 kwargs["question_date"] = parse_timestamp(query_timestamp)
             recalled = await memory.recall_async(**kwargs)
-            return _fit(recalled.results, max_tokens, detail)
+            return _project(recalled.results)
         except Exception as e:
-            return _error_json(e, documents=[], omitted=0)
+            logger.exception("Cohortex recall failed")
+            return _error_json(e, documents=[])
 
     # The two signatures mirror upstream: the multi-bank endpoint takes bank_id, a single-bank one does not.
     if multi_bank:
@@ -552,13 +544,12 @@ def _register_recall(mcp, memory, multi_bank):
             tags_match: TagsMatch = "any",
             tag_groups: list[dict] | None = None,
             query_timestamp: str | None = None,
-            detail: bool = False,
             bank_id: str | None = None,
         ) -> str:
             """
             Args:
                 query: Natural language search query.
-                max_tokens: Token bound on the whole response, counted with the server's tokenizer.
+                max_tokens: Token budget for the recalled fact text.
                     Default: the bank's recall_max_tokens setting.
                 budget: Search effort, 'low', 'mid' or 'high' (default 'high').
                 types: Fact types to include ('world', 'experience', 'observation'). Default: all.
@@ -569,12 +560,10 @@ def _register_recall(mcp, memory, multi_bank):
                 tag_groups: Compound tag filter, for example
                     [{"not": {"tags": ["closeout"], "match": "any_strict"}}].
                 query_timestamp: ISO time anchoring relative dates in the query.
-                detail: Return every stored field of each fact (ids, scores, entities, tags)
-                    instead of text, date and type. Default: False.
                 bank_id: Bank to search. Default: the session bank.
             """
             return await run(query, max_tokens, budget, types, prefer_observations, tags, tags_match, tag_groups,
-                             query_timestamp, detail, bank_id)
+                             query_timestamp, bank_id)
 
     else:
 
@@ -589,12 +578,11 @@ def _register_recall(mcp, memory, multi_bank):
             tags_match: TagsMatch = "any",
             tag_groups: list[dict] | None = None,
             query_timestamp: str | None = None,
-            detail: bool = False,
         ) -> str:
             """
             Args:
                 query: Natural language search query.
-                max_tokens: Token bound on the whole response, counted with the server's tokenizer.
+                max_tokens: Token budget for the recalled fact text.
                     Default: the bank's recall_max_tokens setting.
                 budget: Search effort, 'low', 'mid' or 'high' (default 'high').
                 types: Fact types to include ('world', 'experience', 'observation'). Default: all.
@@ -605,11 +593,9 @@ def _register_recall(mcp, memory, multi_bank):
                 tag_groups: Compound tag filter, for example
                     [{"not": {"tags": ["closeout"], "match": "any_strict"}}].
                 query_timestamp: ISO time anchoring relative dates in the query.
-                detail: Return every stored field of each fact (ids, scores, entities, tags)
-                    instead of text, date and type. Default: False.
             """
             return await run(query, max_tokens, budget, types, prefer_observations, tags, tags_match, tag_groups,
-                             query_timestamp, detail, None)
+                             query_timestamp, None)
 
 
 class CohortexMcpExtension(MCPExtension):
