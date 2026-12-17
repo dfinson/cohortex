@@ -99,6 +99,13 @@ The installer stops and removes the Basic Memory service, its queue proxy, its `
 
 Ask an agent to recall something it saved earlier in the repository. Saves return an operation ID at once and the server finishes them in the background, retrying on its own.
 
+Sessions see only the Hindsight MCP tools Cohortex's instructions use. To debug with every built-in Hindsight tool, restart the server with the full surface, then restart it normally when done:
+
+```shell
+node ~/.cohortex/memory/memory-launcher.mjs stop
+node ~/.cohortex/memory/memory-launcher.mjs start --full-surface
+```
+
 ## Update or repair
 
 Run the same command again:
