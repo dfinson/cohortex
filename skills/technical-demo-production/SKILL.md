@@ -44,7 +44,7 @@ A simulated terminal or chat is illustration, not proof of execution.
 
 ## Build scenes in parallel
 
-Every scene is built by its own background scene agent. The main session writes the contract, the root composition, the seams and the audio, and does not author scene files. Take these steps in order; a step does not start until the one before it exists.
+Every scene is built by its own background scene agent. The main session writes the contract, the root composition, the seams and the audio, and does not author scene files. Take these steps in order; a step does not start until the one before it exists. The contract's shared headings are written once; the Scenes entries, root hosts and launch repeat for each section as its word timings exist, so earlier sections build while later ones are still being written.
 
 1. **Write `scene-contract.md`** in the production workspace before any scene file exists. It holds, under these headings:
    - Canvas: width, height, fps.
@@ -55,10 +55,10 @@ Every scene is built by its own background scene agent. The main session writes 
    - Cue IDs: the convention, for example `<beat-id>-<event>`, and the cues the root composition reads.
    - Blocks: the registry blocks, components and libraries in use, with their paths.
    - Files: `compositions/<beat-id>.html`, the composition ID convention and the asset paths a scene may use.
-   - Scenes: each scene's composition ID, file path, root-timeline start and duration.
+   - Scenes: each scene's composition ID, file path, root-timeline start and duration, added for a section once its word timings exist.
    - Scene check: the commands a scene agent runs before it returns, and what passes. Use `npx hyperframes lint compositions/<beat-id>.html --json` with no errors, then `npx hyperframes snapshot --at <times> --no-end` at its visible changes, with each frame read against its beat entry. `--at` takes root-timeline times (the scene's start plus the scene time) and cannot be combined with `--composition`, so give each scene its start time.
 
-   Then add a host for every scene to the root composition (its composition ID, `data-composition-src`, start and duration), even though the scene files do not exist yet. A snapshot of the root timeline only shows a scene that the root includes, so a scene check run before this step passes without seeing its scene.
+   As soon as a section's word timings exist, add its Scenes entries and a host for each of its scenes to the root composition (its composition ID, `data-composition-src`, start and duration), before launching that section's agents and even though the scene files do not exist yet. A snapshot of the root timeline only shows a scene that the root includes, so a scene check run before this step passes without seeing its scene.
 2. **Launch the scene agents in one response.** As soon as a section's word timings exist, launch one background agent per scene in that section, all of them in a single response (Copilot: one `task` call per scene with `mode: "background"`, or the host's equivalent). When every section already has timings, launch every scene at once. Brief each agent with: its beat entry copied verbatim, the path of `scene-contract.md`, its output path, the scene check, and the instruction to change no other file. It reads the `hyperframes` skill and the contract, builds its scene, runs the scene check, fixes its own failures, and returns the check output, its file path and the root-timeline time at which each of its cue IDs becomes visible. The main session places clicks and sound effects at those reported times, not at the beat entry's planned times.
 3. **Integrate while they run.** Build the seams and audio for the scenes in flight; do not wait idle and do not write a scene. When a scene agent returns failing, send its failure back to that agent or launch a new agent for that scene. Edit a scene file in the main session only to fix an integration defect of a few lines (host timing, an ID, a path) that the seam needs.
 4. **Record the build** in the production notes before the build counts as done: the wall-clock start and end of the build, each scene with its agent ID and its check result, and the number of scene files the main session authored, which is 0 unless an exception below applied.
