@@ -24,22 +24,24 @@ discarding its required structure.
 
 Before detailed tasks, scenes or contracts, establish the purpose, intended
 outcome, selected scope and overall mechanism or story. Explain how the main
-parts connect and what the reader is being asked to judge. A title, status
+parts connect and any real fork the reader must judge. A title, status
 badge, contents list or file inventory is not that overview. Give the overview
 visual priority through heading hierarchy, grouping and placement, so reading
 order matches conceptual order.
 
 End the substantive explanation with a briefer summary that lets the reader
 state the intended outcome, the chosen approach and why it fits, the commitment
-and its boundaries, and any actual decision still theirs to make. Synthesize
+and its boundaries, and any real fork still open. Synthesize
 these points rather than reciting sections or introducing new requirements.
 Reference appendices and license notices may follow without becoming another
 main reading path.
 
 Keep overview and close proportional to the document. They do not excuse an
-oversized or unreadable body, and the close never restates the overview. When
-the document is a visual specification, its opening already states the
-decision and any real fork, so it has no close and ends at its last section.
+oversized or unreadable body, and the close never restates the overview. Every
+reader knows an intent document seeks approval, so no intent document has a
+block or sentence stating the decision sought. Place each real fork or accepted
+risk beside the behavior or task it affects. A visual specification has no
+close and ends at its last section.
 In script briefings they frame the document,
 outside the verbatim spoken text, preserving the approved narration and hook.
 This is not a requirement for boilerplate in routine chat, inline review
@@ -62,7 +64,7 @@ comments or spoken-only output.
 Compare the result with its sources and requested outcome, not only its sentence style. Check factual support, meaning, attribution, terminology, argument order, required structure, and repeated ideas. Correct failures before returning.
 
 For an intent document, check the opening on its own: can the reader picture
-the whole proposal and the decision sought before entering the detail? Where
+the whole proposal and any real fork before entering the detail? Where
 the document has a closing, check it on its own: can they explain what they
 would own or approve without reconstructing the document? Correct the reading path when either fails.
 

@@ -25,13 +25,19 @@ understanding does not select every discovered opportunity for delivery.
 The main reading path must make the referent of "implement it" unmistakable.
 Open every specification with one compact orientation under the title:
 what the product does for the affected people, what fails or is missing today,
-the proposed change and why it matters, and what the reader is asked to
-approve. Combine these functions rather than writing separate context,
-problem, outcome, proposal and scope summaries. Supply the product background
-this audience needs, not a product tour or a fixed sentence count. This
-orientation survives every trim. Name a material exclusion or real fork here
-when it changes the approval boundary. Explain alternatives beside the choice
-they justify, not in another opening inventory.
+and the proposed change and why it matters. Combine these functions rather
+than writing separate context, problem, outcome, proposal and scope summaries.
+Supply the product background this audience needs, not a product tour or a
+fixed sentence count. This orientation survives every trim. It states the
+outcome without restating what the architecture figure shows, and no block
+or sentence states the decision sought: every reader knows the page seeks
+approval. Name a material exclusion in one scope line when it changes the
+approval boundary, with any risk accepted because of it. A real fork sits
+beside the behavior it affects (in the full shape's Decisions section, beside
+its rule for a small change). The proposal is the scope, so there is no
+in-scope list. Name a non-goal only when a reader would reasonably expect it
+included. A rejected alternative is faded in the figure that compares it or
+takes one line beside the choice it lost to, never an opening inventory.
 A change to visible behavior also shows the screen today beside the proposed
 screen, true to form. Account for every newly reachable state. Stages sharing
 an interaction pattern can reuse one representative view with their distinct
@@ -56,7 +62,11 @@ supportable recommendation and is cheap to change later is a rule.
 Describe behavior in product terms. File, module, function and field names,
 per-file change lists, code-path walkthroughs and how values are resolved
 internally belong to delivery and the conversation, not this page. So do
-links to source, commits or line ranges. For a bug, the reproduction and why
+links to source, commits or line ranges. Tuning parameters (buffer, pool and
+batch sizes, thresholds, timeouts, retry counts) are implementation detail
+too: show the choice and its reason, and put the values behind a disclosure
+beside it. How a number was derived goes in a disclosure beside that number,
+never in the reading path. For a bug, the reproduction and why
 the work was filed are product facts the page states. An uncertainty the
 approver must weigh becomes a rule or a real fork. An exact
 interface appears only when it is itself what the reader approves: a public
@@ -149,10 +159,11 @@ Use no tables unless there is no other way to present necessary information.
 Being shorter, conventional, agent-parseable, or useful for tracking is not
 sufficient. This template needs no tables, and no disguised table of labelled
 fragments. When a sentence or short list cannot carry shaped content (cases,
-options, steps, states, variants), use the component that
-design-writing's HTML specification guidance maps to that shape. Prose
-connects and explains them. A list of one-line rules carries a small change's
-cases without one.
+options, steps, states, variants, quantities), use the component that
+design-writing's HTML specification guidance maps to that shape. Numbers are
+never a reason for a table: comparisons, trends and costs have chart forms
+there. Prose connects and explains them. A list of one-line rules carries a
+small change's cases without one.
 
 Explain experience and reasoning at guide level. The opening orients,
 Experience owns behavior, How adds mechanisms and tradeoffs, and Acceptance
@@ -200,8 +211,8 @@ decision section.
 revision, owner or review-round line.>
 
 <One compact orientation, with no heading of its own: the needed product
-context, today's problem, the proposed change, why it matters and the
-approval sought. No separate summary.>
+context, today's problem, the proposed change and why it matters. No
+separate summary and no decision-sought statement.>
 
 ## The change
 
@@ -227,8 +238,9 @@ it proves, including the original failure for a bug. No status line:
 delivery and review choose and run journeys from the risky paths under
 acceptance-journeys and record results in their reports.
 
-<Nothing follows Acceptance except a requested catalogue or changelog. The
-opening already states the decision and any real fork.>
+<Nothing follows Acceptance except a requested catalogue or changelog, and
+nothing restates what is approved. A real fork, at most one, sits beside its
+rule.>
 ```
 
 ### Full shape
@@ -240,9 +252,10 @@ opening already states the decision and any real fork.>
 revision, owner or review-round line.>
 
 <One compact orientation, with no heading of its own: the needed product
-context, today's problem, the proposed change, why it matters and the
-approval sought. Name a material exclusion or real fork when it changes that
-approval. No separate outcome, moves or scope inventory.>
+context, today's problem, the proposed change and why it matters, then a
+scope line only for a material exclusion and the risk accepted with it. No
+decision-sought statement and no separate outcome, moves or scope
+inventory.>
 
 ## Experience
 
@@ -255,8 +268,10 @@ that the shared view cannot explain.
 
 Keep the behavioral contract here, organized around the user's flow or
 meaningful groups of rules. State each independently assessable rule once,
-with its trigger and outcome. Keep exact business values, constraints and
-preserved behavior the reviewer could reasonably fear this change breaks.
+with its trigger and outcome. Where a risky path demonstrates a rule, place
+the template's "Verified by" link to that path beside the rule. Keep exact
+business values, constraints and preserved behavior the reviewer could
+reasonably fear this change breaks.
 Let screens carry visible layout and interaction, with text supplying rules
 they cannot establish. Do not narrate controls already visible.
 Distinguish observed failures from proposals.
@@ -300,8 +315,12 @@ recipe.
 ## Acceptance
 
 Use decisive observable checks against the contract above, not a second
-requirements catalogue. A check names what evidence establishes success and
-may cover related rules while keeping distinct pass conditions explicit.
+requirements catalogue. Keep it a short summary that links back to the rules
+it checks through the acceptance card's `rule` field (the rule heading's
+generated id, or an explicit `{#id}` on it) and `ruleTitle` (its readable
+name): a criterion names what evidence
+establishes success, never the rule again. A check may cover related rules
+while keeping distinct pass conditions explicit.
 Follow with **Risky paths** for failures that need a real flow to expose them:
 name the predicted defect, real entry point and observable result, not a
 click-by-click script or a compound inventory of every edge case. Preserve
@@ -356,7 +375,16 @@ padded one: restore the reviewer-facing material it lacks, not the removed
 detail.
 Show a left-hand table of contents only with at least two entries (none for
 a small change), few headings and meaningful section and
-question names. Each fact appears once. Beyond the product context, supply
+question names. Each fact appears once. Before presenting, make three passes over the rendered page.
+List every number and claim across the opening, body, figures and acceptance,
+keep one home for each and link or delete every other occurrence. Count the
+tables: zero unless the no-tables rule above allows one. Check each block's
+form against the rules above, changing or removing any that only looks
+formal: an in-scope list, pasted tuning values, numbers a chart would show,
+acceptance that restates rules, an unfaded or long rejected alternative, or
+an interactive piece beside the text it should replace.
+
+Beyond the product context, supply
 the background this audience needs without repeating its product knowledge.
 Introduce relevant context before actions and use connected complete
 sentences that name who acts, not fragments or a legend for internal labels. Question answers

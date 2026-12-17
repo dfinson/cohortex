@@ -17,7 +17,9 @@ Admin merge requires an explicit user request for this run. Invoking the skill a
 
 ## Reinstall
 
-Load `rulesync-publishing` before any local reinstall and follow its inventory, recovery, preview and readback procedure. Reinstall from a checkout containing the verified merged revision without overwriting unrelated work. Preserve existing agent definitions and ordered rule registrations. A repository-only skill stays in this checkout and is not globally published. Do not substitute an npm release or wider toolchain installation for the authorized reinstall.
+Load `rulesync-publishing` before any local reinstall. Pack the verified merged package content, install that tarball globally, and refresh content using the global package's publisher and dependencies. No checkout dependency installation, copied runtime or dependency links are needed.
+
+Preserve existing agent definitions, custom content and ordered rule registrations. A repository-only skill stays in this checkout and is not globally published. A content-only refresh does not invoke the full installer, supporting tool installation, memory-service setup, dashboards or hook registration. Do not substitute an npm release or wider setup for the authorized refresh.
 
 Read installed changed artifacts back against the merged sources. Report the verified merge and installation result, plus any specific unfinished acceptance criterion.
 
