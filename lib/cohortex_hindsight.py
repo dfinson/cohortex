@@ -201,6 +201,7 @@ def _turn(host, event):
 class _State:
     def __init__(self):
         self.sessions = {}
+        self.locks = {}
         self.last_activity = time.monotonic()
         self.offsets_dir = HOME / "state"
         self.offsets_dir.mkdir(exist_ok=True)
@@ -215,6 +216,9 @@ class _State:
     def drop(self, key):
         self.sessions.pop(key, None)
         self.last_activity = time.monotonic()
+
+    def lock(self, key):
+        return self.locks.setdefault(key, asyncio.Lock())
 
     def _offset_file(self, key):
         return self.offsets_dir / (hashlib.sha256(key.encode()).hexdigest()[:32] + ".json")
@@ -290,12 +294,19 @@ async def save_transcript(memory, state, host, body):
     path = body.get("transcript_path") or body.get("transcriptPath")
     if not path or key.endswith(":"):
         return 0
+    # The file read and git calls run off the event loop, which serves every session; the lock keeps
+    # two hooks for one session from appending the same turns.
+    async with state.lock(key):
+        return await _save_new_turns(memory, state, host, body, key, path)
+
+
+async def _save_new_turns(memory, state, host, body, key, path):
     start = state.offset(key)
-    turns, line = _transcript_turns(host, path, start)
+    turns, line = await asyncio.to_thread(_transcript_turns, host, path, start)
     if not turns:
         state.set_offset(key, line)
         return 0
-    bank, branch = resolve_bank(body.get("cwd"))
+    bank, branch = await asyncio.to_thread(resolve_bank, body.get("cwd"))
     session = _session_of(host, body)
     tags = ["kind:transcript", f"repo:{bank}", f"session:{session}", f"host:{host}"] + ([f"branch:{branch}"] if branch else [])
     text = "\n\n".join(f"[{t['time'] or ''}] {t['role']}: {t['text']}" for t in turns)
@@ -410,7 +421,7 @@ class CohortexHttpExtension(HttpExtension):
         async def session_start(request: Request, host: str = "copilot", pid: int = 0):
             body = await body_of(request)
             session = _session_of(host, body)
-            bank, branch = resolve_bank(body.get("cwd"))
+            bank, branch = await asyncio.to_thread(resolve_bank, body.get("cwd"))
             state.touch(f"{host}:{session}", {"bank": bank, "pid": pid if _process_alive(pid) else 0})
             text = await session_context(memory, bank, branch, session)
             return host_reply(host, "SessionStart", text)
