@@ -43,7 +43,7 @@ Identify the project from the current workspace and canonical Git remote.
 
 Gather relevant context from:
 
-- Basic Memory, following the installed Cohortex project and environment routing.
+- Hindsight memory, following the installed Cohortex persistent memory rules: the repository bank and `global`.
 - Previous sessions, checkpoints, decisions, blockers, and accepted plans.
 - Local Git state, worktrees, branches, commits, and uncommitted changes.
 - The code host: change requests (pull or merge requests), reviews, and CI results.
@@ -75,7 +75,7 @@ Do not assume a session is still active based only on memory. Verify its current
 
 ## 3. Prepare the Environment
 
-Use project configuration, Basic Memory environment knowledge, and previous working procedures to determine required dependencies.
+Use project configuration, environment guidance recalled from the `global` memory bank, and previous working procedures to determine required dependencies.
 
 Check relevant Docker or Podman services, Compose stacks, databases, caches, queues, emulators, development servers, SDKs, tunnels, and other prerequisites.
 
@@ -223,7 +223,7 @@ Find candidates with `git worktree list` and remove review worktrees under the F
 
 Do not interrupt productive workers.
 
-Load the installed `cohortex-memory-capture` skill for meaningful decisions, verified outcomes, failures, and handoffs, and use Memory Manager for full session capture. Do not create a competing persistent state system.
+Load the installed `cohortex-memory-capture` skill for meaningful decisions, verified outcomes, failures, and handoffs. Do not create a competing persistent state system.
 
 ## 7. Startup Briefing
 
@@ -291,7 +291,7 @@ A field the tool did not provide stays unknown, never zero. A reader that cannot
 ### Built-in sources
 
 - **git** (`git`): `git worktree list --porcelain`. A tick does not fetch.
-- **Basic Memory** (`memory`): notes tagged `session-checkpoint` from the last 14 days in the resolved project. A checkpoint matches a lane by `session_key` (the lane's session `id` or one of its `keys`, recorded as match `session`), otherwise by `repository` and `branch` (match `branch`). A session match wins; the latest `capture_time_anchor` wins among matches. Extract only the sections whose headings contain "next", "blocker", "remaining" or "open question", "decision" and "verif", as plain text of at most 600 characters each.
+- **Hindsight memory** (`memory`): checkpoint documents from the last 14 days in the repository bank, read word for word with `latest_checkpoint_document` (bank, the lane's `branch`, and its session `id` or one of its `keys`). A document tagged with the lane's session is match `session`; otherwise the latest for its branch is match `branch`. Record the document ID as `permalink`. Extract only the sections whose headings contain "next", "blocker", "remaining" or "open question", "decision" and "verif", as plain text of at most 600 characters each.
 - **Session status** (`sessions`): each lane session's activity and since when, through the host's session tools (`get_sessions_status` in the Copilot app), including domain leads and their lanes, found in the host's session tree or else the lead's latest checkpoint (never ask the lead). Without such a tool the source is `unsupported`: "this host does not report other sessions".
 - **Service health** (`health`): one `GET` with a 3 second timeout to each environment entry's loopback health URL; `2xx` or `3xx` is healthy.
 
@@ -323,7 +323,7 @@ The server rejects a file that is not a JSON object, is over 1 MB or has an unkn
 - `dailyUpdate`: the latest draft, with `runId`, `at`, `reviews` (change requests the user reviewed since the previous update), `plan` (2 to 4 items for today), `unavailable` and `text`.
 - `events`: `at`, `source`, `text`, optional `lane`. Keep the current day and the previous briefing day, trimming events to stay under 1 MB.
 
-Never put secrets, tokens, kickoff prompt text or transcripts in the file. From Basic Memory, only the checkpoint fields above. From trackers, code hosts and pipelines, only titles, states, assignees, identifiers, counts and links, never comment or description bodies.
+Never put secrets, tokens, kickoff prompt text or transcripts in the file. From memory, only the checkpoint fields above. From trackers, code hosts and pipelines, only titles, states, assignees, identifiers, counts and links, never comment or description bodies.
 
 ### Reading the lane tools
 

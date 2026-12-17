@@ -95,8 +95,6 @@ jobs:
         shell: bash
         run: npm version "$RELEASE_VERSION" --no-git-tag-version --ignore-scripts --allow-same-version
       - run: npm ci --include=dev --no-fund --no-audit
-      - name: Install pinned proxy protocol dependency
-        run: node --input-type=module -e "import { pins } from './lib/pins.js'; import { spawnSync } from 'node:child_process'; const result = spawnSync('python', ['-m', 'pip', 'install', pins.memoryProxy], { stdio:'inherit' }); if (result.error) throw result.error; process.exit(result.status ?? 1);"
       - run: npm test
 
   publish:

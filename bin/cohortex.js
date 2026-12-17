@@ -20,11 +20,7 @@ function printPlan(options) {
   console.log(`Memory read-side rule: ${on(includesReadSide(options))}.`);
   console.log("PR description rule: yes.");
   console.log(`Foreman dashboard and lane tools MCP server: ${on(includesDashboard(options))}.`);
-  console.log(`Basic Memory: login startup=yes, backend port=${options.memoryPort}, MCP proxy port=${options.memoryProxyPort}, skills=yes.`);
-  console.log(`Memory storage: ${options.memoryBackend || "preserve existing backend, otherwise SQLite"}.`);
-  if (options.memoryBackend === "postgres") {
-    console.log(`Dedicated pgvector Postgres container: loopback port=${options.memoryPostgresPort}, persistent volume, generated credentials. Requires Docker running. Reindexes Markdown before service startup.`);
-  }
+  console.log(`Hindsight memory: local server port=${options.memoryPort}, starts on demand, stops when idle. Start hooks for Copilot CLI and Claude Code; other hosts use a stdio bridge. Basic Memory service, registration and skills are removed.`);
   if (options.experience) console.log("Interactive Presentation: pinned experience toolkit.");
   console.log("Agent, skill and memory files go to your home directory and global agent configuration. No repository files are changed.");
 }

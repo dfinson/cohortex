@@ -1,7 +1,7 @@
 {
   "name": "cohortex",
   "version": "0.1.0-alpha.5",
-  "description": "Install the Cohortex agents, skills, Basic Memory and supporting toolchain on any OS.",
+  "description": "Install the Cohortex agents, skills, Hindsight memory and supporting toolchain on any OS.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

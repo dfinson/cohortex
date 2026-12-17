@@ -17,7 +17,7 @@ Use your coding assistant on Windows, macOS or Linux with [Node.js 22.20 or late
 npx cohortex
 ```
 
-Read the printed plan and approve it. The installer sets up agents, bundled skills, supporting tools and Basic Memory. Restart your terminal and assistant when it finishes.
+Read the printed plan and approve it. The installer sets up agents, bundled skills, supporting tools and Hindsight memory. Restart your terminal and assistant when it finishes.
 
 Run the same command to update or repair your installation. [The installation guide](https://dfinson.github.io/cohortex/installation/) covers supported systems, agent selection, unattended setup and memory settings.
 
@@ -28,7 +28,7 @@ Run the same command to update or repair your installation. [The installation gu
 ```text
 Sparring Partner: Review this branch against origin/main.
 Spec Master: Develop a specification for this change before implementation.
-Memory Manager: Save the decisions and unfinished work from this session.
+Memory Manager: Migrate my Basic Memory notes into Hindsight.
 ```
 
 Agents load skills for focused methods such as investigation, acceptance journeys, technical illustration and remote execution.
