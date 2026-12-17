@@ -98,6 +98,7 @@ The installer stops and removes the Basic Memory service, its queue proxy, its `
 ### Verify memory
 
 Ask an agent to recall something it saved earlier in the repository. Saves return an operation ID at once and the server finishes them in the background, retrying on its own.
+
 ## Update or repair
 
 Run the same command again:
