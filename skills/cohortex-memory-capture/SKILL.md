@@ -51,7 +51,12 @@ A continuing session reads the latest matching checkpoint from the last 14 days 
 
 ## Corrections
 
-When a new fact corrects or replaces an earlier document, save the new document first, then call `supersede_document` with the earlier document's identifier. Never edit or delete the earlier document: it stays in history, and recall leaves it out unless asked for the `superseded` tag. A shared subject alone is not supersession. When two credible claims conflict and neither is clearly newer, save both and say so in each.
+Correct memory with Hindsight's own mechanisms:
+
+- **The earlier document is wrong or out of date as a whole.** Save the corrected document under the earlier document's `document_id`. Hindsight replaces that document's facts, so recall returns only the correction. The earlier wording is not kept, so state in the new text what changed and why.
+- **Specific facts are wrong, or the wrong claim sits in a document you are not rewriting.** Find each wrong memory with `recall` or `list_memories` and call `invalidate_memory` with its ID and a `reason`. Recall and consolidation leave it out, it stays on record for audit, and `restore` brings it back.
+
+Do not delete a document to correct it: `delete_document` needs the user's explicit approval for that exact document. A shared subject alone is not a correction. When two credible claims conflict and neither is clearly newer, save both and say so in each.
 
 ## Confirming a save
 
