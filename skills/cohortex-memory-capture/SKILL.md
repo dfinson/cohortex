@@ -7,7 +7,7 @@ description: 'Save durable session context to Hindsight memory. Use when a decis
 
 Em dashes are banned from all output. Use commas, colons, periods, or parentheses instead.
 
-Save what a future session would otherwise have to rediscover, as whole documents in the right Hindsight bank. The server extracts facts from each document and links every fact to it, so write the document for a reader, not for a search index. Any session can run this skill directly.
+Save what a future session would otherwise have to rediscover, as whole documents in the right Hindsight bank. The server stores each document at once as searchable text, then, in the background, extracts facts from it and links every fact to it, so write the document for a reader, not for a search index. Any session can run this skill directly.
 
 ## When to save
 
