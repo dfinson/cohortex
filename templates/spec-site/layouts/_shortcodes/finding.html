@@ -1,0 +1,7 @@
+{{- /* One finding card from data/record.json: {{< finding id="..." >}} */ -}}
+{{- $id := .Get "id" -}}
+{{- $found := false -}}
+{{- range (site.Data.record.findings | default slice) -}}
+  {{- if eq .id $id -}}{{- $found = true -}}{{- partial "review/finding-card.html" . -}}{{- end -}}
+{{- end -}}
+{{- if not $found -}}{{- errorf "finding shortcode: no finding with that id in data/record.json (%s)" .Position -}}{{- end -}}

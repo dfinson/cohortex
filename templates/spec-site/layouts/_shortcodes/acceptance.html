@@ -1,0 +1,18 @@
+{{- /* Journeys are read by title and numbered steps. A slug is only an anchor id; it never appears as readable text. Status renders only once delivery records it. A criterion's optional `rule` (an anchor id in the page) and `ruleTitle` render "Checks <rule>" back to the rule it checks. */ -}}
+{{- $titleOf := dict -}}
+{{- range hugo.Data.spec.criteria }}{{ $titleOf = merge $titleOf (dict .slug .title) }}{{ end -}}
+{{- $journeyTitle := dict -}}
+{{- range hugo.Data.spec.journeys }}{{ $journeyTitle = merge $journeyTitle (dict .slug (.title | default (humanize .slug))) }}{{ end -}}
+{{- with hugo.Data.spec.criteria -}}
+<ol class="card-grid criteria">
+{{- range $c := hugo.Data.spec.criteria -}}
+<li class="card criterion{{ if .conditional }} conditional{{ end }}" id="{{ .slug }}"><p class="card-title">{{ .title }}{{ if .conditional }}<span class="chip chip-cond">Only when a remote runner is used</span>{{ end }}</p><p>{{ .statement }}</p>{{ with .rule }}<p class="ac-links">Checks <a href="#{{ . }}">{{ $c.ruleTitle | default (humanize .) }}</a></p>{{ end }}{{ with .journey }}<p class="ac-links">Shown by <a href="#{{ . }}">{{ index $journeyTitle . | default (humanize .) }}</a></p>{{ end }}</li>
+{{- end -}}
+</ol>
+{{- end -}}
+<div class="journeys">
+{{- range hugo.Data.spec.journeys -}}
+<details class="journey{{ if not .required }} optional{{ end }}" id="{{ .slug }}"><summary><span class="journey-title">{{ index $journeyTitle .slug }}</span><span class="chip {{ if .required }}chip-req{{ else }}chip-opt{{ end }}">{{ if .required }}Required{{ else }}Optional{{ end }}</span></summary><div class="journey-body"><p class="ac-links">Demonstrates {{ if .demonstrates }}{{ range $i, $d := .demonstrates }}{{ if gt $i 0 }}, {{ end }}<a href="#{{ $d }}">{{ index $titleOf $d | default (humanize $d) }}</a>{{ end }}{{ else }}<span>no criterion; supporting evidence only</span>{{ end }}</p><p><strong>Entry point.</strong> {{ .entry }}</p><p><strong>Tool.</strong> {{ .tool }}</p><p><strong>Environment and cost.</strong> {{ .environment }}</p>{{ if reflect.IsSlice .steps }}<ol class="journey-steps">{{ range .steps }}<li>{{ if reflect.IsMap . }}{{ with .name }}<strong>{{ . }}.</strong> {{ end }}{{ .text | markdownify }}{{ else }}{{ . | markdownify }}{{ end }}</li>{{ end }}</ol>{{ else }}<p><strong>Steps.</strong> {{ .steps }}</p>{{ end }}<p><strong>Expected result.</strong> {{ .expected }}</p><p><strong>Failure cases.</strong> {{ .failure }}</p>{{ with .unitTests }}<p><strong>Unit tests.</strong> {{ . }}</p>{{ end }}<p><strong>Evidence.</strong> {{ .evidence }}</p>{{ with .status }}<p class="journey-status"><strong>Status.</strong> {{ . }}</p>{{ end }}</div></details>
+{{- end -}}
+</div>
+{{ partial "component-script.html" "acceptance" }}

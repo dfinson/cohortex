@@ -33,7 +33,7 @@ The anchor line must be inside a diff hunk on that side. When the reviewer's con
 
 ## Write the comment
 
-Load `reasoning-first-writing` and apply it. Then:
+Load `reasoning-first-writing` and apply it. A review comment has its Defect shape: the mechanism, its consequence, and one ask. Then:
 
 1. Start with what the code does and when it goes wrong, in concrete terms: the input, state, or sequence that triggers it and what the user or caller sees.
 2. Give the ask: the change that fixes it, or the question the author needs to answer. One ask per comment.
@@ -46,7 +46,7 @@ Leave out:
 
 - Headings, `#` markup, bold labels such as **Issue:** or **Fix:**, and severity tags. `nit:` is allowed only when the reviewer's contract or the repository uses it.
 - Internal identifiers: finding numbers, case IDs, commit hashes in the text, line coordinates, and review-process labels ("verified", "red-team", "not a finding").
-- Hedges and disclaimers: might, possibly, seems, "I could be wrong", "as an AI", "feel free to ignore", "not blocking but".
+- Hedges and disclaimers, as listed in `reasoning-first-writing`.
 - Praise sandwiches, greetings, thanks, sign-offs, and a closing recap.
 - Restating what the diff obviously does before getting to the point.
 - Emoji and em dashes.

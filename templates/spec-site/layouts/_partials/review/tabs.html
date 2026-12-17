@@ -1,0 +1,20 @@
+{{- $current := .page -}}
+<nav class="review-tabs no-annotate" aria-label="Review pages"><ul>
+{{- range .pages -}}
+<li><a href="{{ .RelPermalink }}"{{ if eq .RelPermalink $current.RelPermalink }} aria-current="page"{{ end }}>{{ .Title }}</a></li>
+{{- end -}}
+</ul></nav>
+{{- /* What the owner's Post dialog needs: the head sentence, read by share-client.js. */ -}}
+{{- with site.Data.record }}<div id="review-record" hidden data-reviewed-head="{{ .reviewedHead }}" data-newer-head="{{ if .newerHead }}true{{ else }}false{{ end }}" data-head-text="{{ partial "review/head-text.html" . | plainify | strings.TrimSpace }}"></div>
+{{- /* Every finding, so one Post covers what is included on every tab. Fields match finding-card.html. */ -}}
+{{- $list := slice -}}
+{{- range .findings -}}
+{{- $line := .line | default dict -}}
+{{- $comment := .comment | default "" -}}
+{{- $lineText := "General comment" -}}
+{{- if and (eq (.postAs | default "line") "line") $line.file }}{{ $lineText = printf "%s, line %v" $line.file $line.line }}{{ end -}}
+{{- $list = $list | append (dict "id" .id "title" .title "line" $lineText "comment" $comment "bodySha256" (sha256 $comment) "state" ((.posting | default dict).state | default "draft")) -}}
+{{- end -}}
+<script type="application/json" id="review-findings">{{ $list | jsonify | safeJS }}</script>{{ end -}}
+{{- /* Every review page loads the owner client so Include works on the finding pages too. */ -}}
+{{- if not ($current.HasShortcode "share-button") }}{{ partial "share-slot.html" . }}{{ end -}}

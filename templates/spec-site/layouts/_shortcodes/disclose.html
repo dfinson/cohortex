@@ -1,0 +1,7 @@
+{{- /* Closed disclosure for detail a reviewer may want but the decision does not
+  rest on: tuning values, derivations, measurement method. First positional
+  parameter is the summary line. Content is Markdown. Print opens it. */ -}}
+<details class="disclose">
+<summary>{{ .Get 0 | default "Details" }}</summary>
+<div class="disclose-body">{{ .InnerDeindent | $.Page.RenderString (dict "display" "block") }}</div>
+</details>

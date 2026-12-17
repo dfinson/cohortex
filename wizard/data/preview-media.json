@@ -1,0 +1,1423 @@
+{
+ "schema": "cohortex.preview-media/1",
+ "note": "Upstream previews that carry no published hash, pinned by size and sha256 so the installer can verify each download. Clips over 4 MB and URLs that refuse access are left out.",
+ "componentRevision": "8c799ebd1b673dc2a61a06b0ba4e283c1b42b2f4",
+ "components": {
+  "ai-chat-reveal": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes/templates/promoted/254fe4bd8a3f00c1e70ac5e38a1bce25060f7590/ai-chat-reveal/preview.mp4",
+    "bytes": 865893,
+    "sha256": "00afd59db45dd4e3bdc4ba7c19438e1b3e3371a44f06e03aba34f482338c4fd7"
+   }
+  },
+  "app-showcase": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/app-showcase.mp4",
+    "bytes": 1110468,
+    "sha256": "27d6d0ab395d21bde1556ad9afaecc3f16471d7491664863e85f02582e46f4a4"
+   }
+  },
+  "apple-money-count": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/apple-money-count.mp4",
+    "bytes": 1333232,
+    "sha256": "0c5e5a0480985f31b04fdb4e8efe1bb5127469bd7adcf630f909c920bb38c2e7"
+   }
+  },
+  "aurora": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/aurora.mp4",
+    "bytes": 42242,
+    "sha256": "c6b97d82e7be4ee8739905b961f1ee51724d33def002e1fb4bcb0ee94ee267fb"
+   }
+  },
+  "blob": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/blob.mp4",
+    "bytes": 33402,
+    "sha256": "63f618ec219cb4f87c05c0028379df8729810e3df54952dc32c61b13a0b15c8f"
+   }
+  },
+  "blue-sweater-intro-video": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/blue-sweater-intro-video.mp4",
+    "bytes": 1192680,
+    "sha256": "e95b5c0a52289e790022ed6ba20a0763b4c53d1d830414c9917e3bcb78d4af51"
+   }
+  },
+  "camcorder-hud": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/camcorder-hud.mp4",
+    "bytes": 1173729,
+    "sha256": "18521b7d67566cf5511c8f32c13647b27d8a8c2b8124f5e16029e8e3438cd61f"
+   }
+  },
+  "canopy-part-title": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/canopy-part-title.mp4",
+    "bytes": 1117642,
+    "sha256": "10183cd740675a0d276516457fa3f5b8544a5c77eecec51359af2298a61bd179"
+   }
+  },
+  "caption-clip-wipe": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-clip-wipe/preview-v2.mp4",
+    "bytes": 398591,
+    "sha256": "d910efe52f0400cd0d8dd36267034ef3bcac6c8c871e66d8c261ee7ea395d5d7"
+   }
+  },
+  "caption-editorial-emphasis": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-editorial-emphasis/preview.mp4?v=1779051416",
+    "bytes": 586528,
+    "sha256": "b6b5cfb1724d4b376540df31a214abe90ee221de3e862d45f3ee018deea7e717"
+   }
+  },
+  "caption-emoji-pop": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-emoji-pop/preview.mp4?v=1779051416",
+    "bytes": 445379,
+    "sha256": "f0ad239a28c4a7ec088fe38d36d6f789f1dc84f241a683bb23d2eb692e895640"
+   }
+  },
+  "caption-glitch-rgb": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-glitch-rgb/preview-v2.mp4",
+    "bytes": 759731,
+    "sha256": "158474770497613f2ee0702097982cd973650e59b339e1f33ca4ee39d141c9da"
+   }
+  },
+  "caption-gradient-fill": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-gradient-fill/preview-v2.mp4",
+    "bytes": 1280360,
+    "sha256": "9b9fa579a52121ad77a2cef45fa5d4d6a5e756d80dc06d9d0e05bd6844c49847"
+   }
+  },
+  "caption-highlight": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-highlight/preview-v2.mp4",
+    "bytes": 893910,
+    "sha256": "67d00f7358c1a553527aa2c7e1ec6be8280dffb2ffc2279c328938009beb888d"
+   }
+  },
+  "caption-kinetic-slam": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-kinetic-slam/preview.mp4?v=1779051416",
+    "bytes": 888864,
+    "sha256": "aa94308ed616f75b79cc73b8ca0290777d382e67970f1d6ab01276e694f6e71d"
+   }
+  },
+  "caption-matrix-decode": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-matrix-decode/preview-v2.mp4",
+    "bytes": 861192,
+    "sha256": "8e48c837572eecc2231e9259f05cce578581ff6bedca436fd17e83952ef7e78e"
+   }
+  },
+  "caption-neon-accent": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-neon-accent/preview.mp4?v=1779051416",
+    "bytes": 2012937,
+    "sha256": "3cfc99025d67b849aaeff5aaae8f7d894910657bdaacf39cfdd41ae4b0009fbb"
+   }
+  },
+  "caption-neon-glow": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-neon-glow/preview.mp4?v=1779051416",
+    "bytes": 799383,
+    "sha256": "088cb7c6727928fa454976711c848ef1150cd996a9f8a0eb732df21d9d350338"
+   }
+  },
+  "caption-parallax-layers": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-parallax-layers/preview.mp4?v=1779051692",
+    "bytes": 1065224,
+    "sha256": "c86134da3950e139d859d934153c0c0324ded3f1f3d278615a44aba6ce8fbeb5"
+   }
+  },
+  "caption-particle-burst": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-particle-burst/preview.mp4?v=1779051416",
+    "bytes": 829966,
+    "sha256": "371d8938018763e57e2d0e7bf5744b3ca7e8a3535e46509499eb1a8547b4996e"
+   }
+  },
+  "caption-pill-karaoke": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-pill-karaoke/preview.mp4?v=1779051416",
+    "bytes": 267047,
+    "sha256": "3d13e060d29f31d4f97a4ac74c8991811b8a8a9cc2f3d7538519dd19c0a3564c"
+   }
+  },
+  "caption-texture": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-texture-lava/preview.mp4?v=1779051416",
+    "bytes": 3521154,
+    "sha256": "556ef763c0b2afac72000c8f63a5cd95496d651233a89fc21b1241b071b42924"
+   }
+  },
+  "caption-weight-shift": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/registry/components/caption-weight-shift/preview-v2.mp4",
+    "bytes": 348802,
+    "sha256": "b80f1d6047160df6b50ce05284df6b7bd4cfc8f0a415498d5ec2a97fba222d32"
+   }
+  },
+  "chatgpt-exchange": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes/templates/promoted/254fe4bd8a3f00c1e70ac5e38a1bce25060f7590/chatgpt-exchange/preview.mp4",
+    "bytes": 1049318,
+    "sha256": "0d92e330e212253e54b30d7dad6c04bdce9b797d198e5e41342679b8760a4e0e"
+   }
+  },
+  "chromatic-radial-split": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/chromatic-radial-split.mp4",
+    "bytes": 333543,
+    "sha256": "521d97b993a22cb2f597c7ddeb8b65bab5a133d05bcc24e38fe3f85c59e19603"
+   }
+  },
+  "chrome-orb": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/chrome-orb.mp4",
+    "bytes": 16540,
+    "sha256": "08955fd7c20b2975c12d0ca9d43827ab86d1281ac525e5f77bfaaacf85888425"
+   }
+  },
+  "cinematic-zoom": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/cinematic-zoom.mp4",
+    "bytes": 361285,
+    "sha256": "a9def8f5c1a6338c831fe6d4c9c6d6c80000bdc2f045b10bcd454e24f0de520c"
+   }
+  },
+  "claude-exchange": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes/templates/promoted/254fe4bd8a3f00c1e70ac5e38a1bce25060f7590/claude-exchange/preview.mp4",
+    "bytes": 2866715,
+    "sha256": "676ee5e398479ac6671644bfecf3a902185b63ff5e6b0464582ef95283534c9f"
+   }
+  },
+  "code-3d-extrude": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-3d-extrude.png",
+    "bytes": 315085,
+    "sha256": "8570b13191ecd6901b19ee735016b77e368a925d1fb0c30c995c2e0455fa1cf2"
+   }
+  },
+  "code-diff": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-diff.mp4",
+    "bytes": 497540,
+    "sha256": "4eb088b617cb7dfa054870ea30869afcffe11b3b0c2a5538146637bf0e3a551f"
+   }
+  },
+  "code-highlight": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-highlight.mp4",
+    "bytes": 661738,
+    "sha256": "5df46d15c7a6374763c207a8915f4238ddb4fb18a011b453004274ba3aad05b7"
+   }
+  },
+  "code-morph": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-morph.mp4",
+    "bytes": 903922,
+    "sha256": "778cd0babc519a96788b7c398ae725f62b92e34b151dc5f2bb50c1aa3ac40814"
+   }
+  },
+  "code-particle-assemble": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-particle-assemble.png",
+    "bytes": 195281,
+    "sha256": "b12a63d4fe4d5b20299fcd3221ff1426e4f2bfc2aafe0d124f561d6697dc0b3e"
+   }
+  },
+  "code-scroll": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-scroll.mp4",
+    "bytes": 2407218,
+    "sha256": "bb5108f4a1e09fe37fda116797caa74398439e5bf031b745b7982c78e450712c"
+   }
+  },
+  "code-shader-dissolve": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-shader-dissolve.mp4",
+    "bytes": 3189996,
+    "sha256": "4cd3d078bd5e5c12c8ef009138bce7c250fc92f759ad930e8b171538e4b4bce7"
+   }
+  },
+  "code-slice-hero": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-slice-hero.mp4",
+    "bytes": 98356,
+    "sha256": "71ae4c0088a4d612ce17cafc6a7a31ad1e403555950dbb1a8061932c24b00ab3"
+   }
+  },
+  "code-snippet-apple-terminal-pro": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-snippet-apple-terminal-pro.mp4",
+    "bytes": 122375,
+    "sha256": "b20d66508229c42ccf9afad434cb6b8e4bb3f4d6367562da55483f43c403ecab"
+   }
+  },
+  "code-typing": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/code-typing.mp4",
+    "bytes": 355678,
+    "sha256": "ec19890a3ca64e672755d77ef777accc41870828073ae5da2f48bf1db6d9e292"
+   }
+  },
+  "color-wheel": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/color-wheel.mp4",
+    "bytes": 29161,
+    "sha256": "e111fd5885383c3cf8d89c8d9383d85e0b7f64de28e8db13a7298f5b149449d0"
+   }
+  },
+  "cross-warp-morph": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/cross-warp-morph.mp4",
+    "bytes": 234819,
+    "sha256": "d31d524cb244b6dd0ccdeafec67d7f05b7a0eb4df8198313cd26eaa573c7bd9f"
+   }
+  },
+  "cuboid-carousel": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/cuboid-carousel.mp4",
+    "bytes": 308700,
+    "sha256": "1d48704ee0fd6438f513b6759f9ef4c9f5ee94a4a3d0d44c8135a5968acc7169"
+   }
+  },
+  "data-chart": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/data-chart.mp4",
+    "bytes": 130617,
+    "sha256": "f18719a01a0b08ab27108da2a4ce8bf6d2cdd099c972c483ccf5c6e921239c2d"
+   }
+  },
+  "domain-warp-dissolve": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/domain-warp-dissolve.mp4",
+    "bytes": 1051439,
+    "sha256": "a8dbd727855e4c39269def9d158cb5663a0042c9f0af07befb24a34287d20797"
+   }
+  },
+  "editorial-flash-overlay": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/editorial-flash-overlay.mp4",
+    "bytes": 2298448,
+    "sha256": "3a80686e667ed341e41877bccde0456ac7366ed301420040907547cd5525d24f"
+   }
+  },
+  "falling-lines": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/falling-lines.mp4",
+    "bytes": 39970,
+    "sha256": "99b9eb0659878b52414122c99e82044555983b4cebb9e2fe31cd78428b8e0d75"
+   }
+  },
+  "filmed-screen": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/filmed-screen.mp4",
+    "bytes": 1835999,
+    "sha256": "4a888cbe35e5828b6fed71a25c79cca296cfb859fac0e5de1a7ba1639954a364"
+   }
+  },
+  "flash-through-white": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/flash-through-white.mp4",
+    "bytes": 338313,
+    "sha256": "48ef3c8979acaf64e3dcfd6fc3751a27a892ff687ffa7946f06dfd1897dcb8ea"
+   }
+  },
+  "flowchart": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/flowchart.mp4",
+    "bytes": 387090,
+    "sha256": "7ece24f7671e40d4758b76a1905bb20969e49d9f7ffb309d952c4a240539ec6b"
+   }
+  },
+  "flowchart-vertical": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/flowchart-vertical.mp4",
+    "bytes": 456659,
+    "sha256": "7b9888f640d8be3234a7b7e27add5c76f04cb4d7442891d6481db1da2ec41947"
+   }
+  },
+  "flowing-gradient": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/flowing-gradient.mp4",
+    "bytes": 63031,
+    "sha256": "863a3ab5bba6bc98305c2716ccd078e182530c78438c80425b978674debcd428"
+   }
+  },
+  "fractal-noise": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/fractal-noise.mp4",
+    "bytes": 60878,
+    "sha256": "aac2f156a8e36d87685c87b41bb2c2a58f849d577bcdde36dac2af3b5d88c9d0"
+   }
+  },
+  "freeze-frame-dressing": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/freeze-frame-dressing.mp4",
+    "bytes": 319095,
+    "sha256": "2cdad4b96609b00dd90855fb463fbf4dc5b656c57db652e967ef6964abcf28ae"
+   }
+  },
+  "frost": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/frost.mp4",
+    "bytes": 13422,
+    "sha256": "18b6a1e299297c8383e847b42a49ec164b014c500a61ec10be2d19bd625537aa"
+   }
+  },
+  "frost-sequence-camera-orbit": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/frost-sequence-camera-orbit.png",
+    "bytes": 545230,
+    "sha256": "ce84a083bcc415a18cf1c5fc2d89077223b2ed1b26eda0d8bfd9350e4ea52782"
+   }
+  },
+  "gabor-noise": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/gabor-noise.mp4",
+    "bytes": 67098,
+    "sha256": "4db667280c097a9e4b0412305c04adc1d059ed7993a34680e0710b0528318f5b"
+   }
+  },
+  "glass-shard-title": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/glass-shard-title.mp4",
+    "bytes": 371545,
+    "sha256": "54b7fae3442d3e222c1c76ef4e151568ed5c0925e74f0a22ef5e6301d5f47f60"
+   }
+  },
+  "glitch": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/glitch.mp4",
+    "bytes": 482548,
+    "sha256": "4a20f6333d821d87dbde3d45c0a116873dadbc5fdba4c15a7902e97c5ffef712"
+   }
+  },
+  "godrays": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/godrays.mp4",
+    "bytes": 85553,
+    "sha256": "e9e810102d983bbdc34cb152fb03a2beccdb8f24efa7f87e089652e4a752d87b"
+   }
+  },
+  "goo": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/goo.mp4",
+    "bytes": 29777,
+    "sha256": "6de0f3a542f586b3450d20d2fab5c111205d1c4d4b4fba09c8e1499dcea54174"
+   }
+  },
+  "grain-overlay": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/grain-overlay.png",
+    "bytes": 1822985,
+    "sha256": "1ded521538bb72b81b1bda5fb33b7fe63807dcd13d2dcea25230d72fd3501f1e"
+   }
+  },
+  "gravitational-lens": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/gravitational-lens.mp4",
+    "bytes": 288526,
+    "sha256": "b8338bea8f57f415795f4bebd07e0548a46e4d76d0a50bf77f3717e90f42e5ca"
+   }
+  },
+  "grid-pixelate-wipe": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/grid-pixelate-wipe.png",
+    "bytes": 45866,
+    "sha256": "de5138755c48ef8f7b913bd8a18aa03c86ee2c136014eb4017320567edac818c"
+   }
+  },
+  "heatmap": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/heatmap.mp4",
+    "bytes": 44443,
+    "sha256": "42b54399195d0c3dba73e4db244ecf55582dd7c4bf0cda9d7cf95bce2e1ee6e2"
+   }
+  },
+  "heygen-avatar-promo-card": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/heygen-avatar-promo-card.mp4",
+    "bytes": 1338011,
+    "sha256": "e2b67ae74978e5b427f701cb8f39b2b62444a30da3eccf21c561fb885a33ef0a"
+   }
+  },
+  "hologram": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/hologram.mp4",
+    "bytes": 144525,
+    "sha256": "36c44fd018e412a95ae4cd6a344dc74a06c83b83f6f177d2ccf1cecc83fabc42"
+   }
+  },
+  "holographic": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/holographic.mp4",
+    "bytes": 60573,
+    "sha256": "41c293c905c9a48f74f568ef595985ce8a4d2cb4be1ce2dd65b5943bf1680c72"
+   }
+  },
+  "instagram-follow": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/instagram-follow.mp4",
+    "bytes": 133503,
+    "sha256": "3470db7eb770e3941b95c6742991c2ea3cf5ca20b59eaa10a933cb0c6713bae2"
+   }
+  },
+  "ios26-liquid-glass": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/ios26-liquid-glass.png",
+    "bytes": 690421,
+    "sha256": "634f101b01b3aac9fb47ab44f82211d3a2aa5f542e31124935c73f3d4adbdb7f"
+   }
+  },
+  "lens-flare": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/lens-flare.mp4",
+    "bytes": 30304,
+    "sha256": "42c97b6ecd9d3018c4512bc13886ef2a81eac547450694a0348407a38f662497"
+   }
+  },
+  "light-edge": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/light-edge.mp4",
+    "bytes": 31516,
+    "sha256": "e10ec41369be83633212cb7c63258366438d75751a8b6cc6b6bfad08aec47f70"
+   }
+  },
+  "light-leak": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/light-leak.mp4",
+    "bytes": 556391,
+    "sha256": "23b6442cd310d203a0b8c6db56ebd2a7fd0aeb5ba645f28df87ae8a06b055723"
+   }
+  },
+  "liquid-glass-notification": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/liquid-glass-notification.mp4",
+    "bytes": 3614427,
+    "sha256": "46e101b9f7d5992e0ccf9b523b03a87f6e8efca2952d4419b37369d56e29bdf8"
+   }
+  },
+  "liquid-glass-widgets": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/liquid-glass-widgets.png",
+    "bytes": 1327407,
+    "sha256": "072a50024fae74eeeb8de48b6b3f758dc60b611a01734aac2664e194d36a8ce2"
+   }
+  },
+  "liquid-metal": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/liquid-metal.mp4",
+    "bytes": 24771,
+    "sha256": "46d2f4f472c99db2a890c2200cc3582c9db1ab7c94f24eee2fa38c113cc72de8"
+   }
+  },
+  "logo-outro": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/logo-outro.mp4",
+    "bytes": 157906,
+    "sha256": "54f4f589f124fafa72d2fa246926abc660730a2c075f5860f338e9ef0a33eda1"
+   }
+  },
+  "macos-notification": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/macos-notification.mp4",
+    "bytes": 85663,
+    "sha256": "33adc4cf5bd45c9cd278d4184c7afe96ccab9b8b0161135ddbf12aa73e3eb632"
+   }
+  },
+  "macos-tahoe-liquid-glass": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/macos-tahoe-liquid-glass.png",
+    "bytes": 913892,
+    "sha256": "7fc5e9ca3e067af4e730f5b3955eecb53bd0b4dcce52ac10bb44fa0d21cd8692"
+   }
+  },
+  "marble": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/marble.mp4",
+    "bytes": 105927,
+    "sha256": "da050b57a076eb400a48dab0a1da9ebd0c6ed0e85b2aeacface0d7089859c78c"
+   }
+  },
+  "mesh-gradient": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/mesh-gradient.mp4",
+    "bytes": 36651,
+    "sha256": "aa9ad102ba6dda0b87415eda92c1b1c8742e9a20f1cc185954f9319ebdc84f68"
+   }
+  },
+  "message-thread-reveal": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes/templates/promoted/254fe4bd8a3f00c1e70ac5e38a1bce25060f7590/message-thread-reveal/preview.mp4",
+    "bytes": 2014545,
+    "sha256": "97c9ab7815c45e7e9aecf1626ec04d9ba6ed2ed352833c56e32e5966602ab53b"
+   }
+  },
+  "morph-text": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/morph-text.mp4",
+    "bytes": 2354209,
+    "sha256": "52587da1c13d5d2f438e957dea8088a0ad4d2b400cf434859f2288f4862bfc5f"
+   }
+  },
+  "motion-blur": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/motion-blur.png",
+    "bytes": 290845,
+    "sha256": "7fefc60b329ea77660e8b595314a761972b3856e0cc5987a82a1df1d8b8120e2"
+   }
+  },
+  "nebula": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/nebula.mp4",
+    "bytes": 37490,
+    "sha256": "d53e83bcfc7c0d5edea75a79c04caf011901743d624cd84ab4cf61ae73179a0f"
+   }
+  },
+  "north-korea-locked-down": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/north-korea-locked-down.mp4",
+    "bytes": 3386263,
+    "sha256": "c7e10f01b3895c5106760999f21a1f82c78f5c8b5f26dc06ed643dfef00cb4a3"
+   }
+  },
+  "notes-reveal": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes/templates/promoted/254fe4bd8a3f00c1e70ac5e38a1bce25060f7590/notes-reveal/preview.mp4",
+    "bytes": 782305,
+    "sha256": "f8487a715b9b549fcc211d5d376fe1f1303b49d8332d64eb362da32ff2fd4338"
+   }
+  },
+  "notification-cascade": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes/templates/promoted/254fe4bd8a3f00c1e70ac5e38a1bce25060f7590/notification-cascade/preview.mp4",
+    "bytes": 3966056,
+    "sha256": "aa49745f20c5eba159994b9245b6340f399727c75db09ac41cba886287e998af"
+   }
+  },
+  "nyc-paris-flight": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/nyc-paris-flight.mp4",
+    "bytes": 1914654,
+    "sha256": "99da404b830fc934cf810f602711293a979e403e5e62939677e331c4c4fc6226"
+   }
+  },
+  "obsidian": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/obsidian.mp4",
+    "bytes": 34005,
+    "sha256": "fcca4e19308a2968a073cffec35ee39651998841d41f803cc15ca0137354972b"
+   }
+  },
+  "orbit-card": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/orbit-card.mp4",
+    "bytes": 484487,
+    "sha256": "fc6410d8e089d6c877f877417d6e9901bebe4b7b10b4285548cd3d77e409b2bb"
+   }
+  },
+  "organic-light-leak-overlay": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/organic-light-leak-overlay.mp4",
+    "bytes": 760513,
+    "sha256": "03386f058e45cd743f2f2cb52ac5b4abb6a6582fbb154d45a0bea733ec4a0ffd"
+   }
+  },
+  "oscilloscope-trace": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/oscilloscope-trace.mp4",
+    "bytes": 218322,
+    "sha256": "eebecbf568244d38a73496e82ffe469c9cff8a2bb5326fecbbee99b07d0d1d55"
+   }
+  },
+  "parallax-unzoom": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/parallax-unzoom.png",
+    "bytes": 709014,
+    "sha256": "9d144329bce04b8f6f38421913615767ee66319df6b159fd37ce5841fc60ff59"
+   }
+  },
+  "parallax-zoom": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/parallax-zoom.png",
+    "bytes": 493782,
+    "sha256": "c04023d8a1284689afb6b3136eb00c150848be7232d6496ecd192906af92da6f"
+   }
+  },
+  "plasma": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/plasma.mp4",
+    "bytes": 60703,
+    "sha256": "4bda0a5c6b04e97fc2bee69f6ce8ba0a87fbf998cc3091074bb7855ae0cd0b75"
+   }
+  },
+  "plastic": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/plastic.mp4",
+    "bytes": 18961,
+    "sha256": "bafb4b8643bf408575b4f8d7ee2d55bfd3590c9225b9a17ad81fecc8d0e449d0"
+   }
+  },
+  "prism": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/prism.mp4",
+    "bytes": 27557,
+    "sha256": "3e0b5f270e209ddd77295af38a6ae13a6b59548434e6f3d1605a309d590a497d"
+   }
+  },
+  "reddit-post": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/reddit-post.mp4",
+    "bytes": 238452,
+    "sha256": "60516d1b9b5fe23298f252aa53e009153aafc13c5d81cd59e1ab124ebd441fb8"
+   }
+  },
+  "ridged-burn": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/ridged-burn.mp4",
+    "bytes": 959623,
+    "sha256": "3b218db426b848dc15ec4963c5de8f83d840c9ed7b896171e3b0828145d26a5b"
+   }
+  },
+  "ripple-waves": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/ripple-waves.mp4",
+    "bytes": 518053,
+    "sha256": "33f7c026154e295a2048ea0aec4460917b269b87476185dfe5d7e82c9b0eb119"
+   }
+  },
+  "ripples": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/ripples.mp4",
+    "bytes": 92040,
+    "sha256": "4d171cb1f3f13a723b996e038c4fe9e04cb3ea29be8ed5b3d5d51d14f927311c"
+   }
+  },
+  "sdf-iris": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/sdf-iris.mp4",
+    "bytes": 262819,
+    "sha256": "bc3d24066d0ab99e4512128ecd66dd49b79b8b5e178ace30109c43f05faed664"
+   }
+  },
+  "share-sheet-carousel": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes/templates/promoted/254fe4bd8a3f00c1e70ac5e38a1bce25060f7590/share-sheet-carousel/preview.mp4",
+    "bytes": 1299660,
+    "sha256": "c10cde2b3f540590455da2eebf49cbc239fef2113342707fe2f7361754a325e3"
+   }
+  },
+  "shimmer-sweep": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/shimmer-sweep.png",
+    "bytes": 39322,
+    "sha256": "56e69df743ffc7569b05042d634201af5853f5f6f290e187d1caeaa4e360f653"
+   }
+  },
+  "sine-wave": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/sine-wave.mp4",
+    "bytes": 20903,
+    "sha256": "7fb7550b6af25cb0426a9c554c9057bf1db93946da5c77264f1f242b6ea44005"
+   }
+  },
+  "slack-notification-ad": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes/templates/promoted/254fe4bd8a3f00c1e70ac5e38a1bce25060f7590/slack-notification-ad/preview.mp4",
+    "bytes": 3424377,
+    "sha256": "2ffaec82a36ea705a9fa6f95a857a3231eeced059b251a7823ac46df2b6df1fe"
+   }
+  },
+  "snow": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/snow.mp4",
+    "bytes": 412537,
+    "sha256": "d3c099b5fbb9b309577273c07a0fde6395c809a85306ef38397b635cddb1623a"
+   }
+  },
+  "spain-map": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/spain-map.mp4",
+    "bytes": 431975,
+    "sha256": "8edaa9f546135309b46eae85ea5c1d507577b7ed3b7ad82c18537b55c8fd62c4"
+   }
+  },
+  "spiral": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/spiral.mp4",
+    "bytes": 33424,
+    "sha256": "a756138f989948a69fa41d46a747a7cdf4a3ee677bbc93c56d8679c09132a5f7"
+   }
+  },
+  "spotify-card": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/spotify-card.mp4",
+    "bytes": 193593,
+    "sha256": "f13e2d7a5c6a84a832d8fc50b2b3c8c071fde13aedca0efa5ec0ba1040aa6a41"
+   }
+  },
+  "starfield": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/starfield.mp4",
+    "bytes": 72044,
+    "sha256": "69b56b8029f909c1c5090aa7ba0515f2d44502187918149183f96361ea6f5eb4"
+   }
+  },
+  "strands": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/strands.mp4",
+    "bytes": 112271,
+    "sha256": "dcc94951a8e36e6b26ffe468ac73d93577b07fb8ac6a17e271245da593c31a6a"
+   }
+  },
+  "stripes": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/stripes.mp4",
+    "bytes": 88339,
+    "sha256": "04889b58d0d8034c2323efe63f65815ffbe83e6ddec4cc02271676aa336c5e45"
+   }
+  },
+  "sun-burst": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/sun-burst.mp4",
+    "bytes": 43472,
+    "sha256": "d4f1f042b9bbdc4f5db04b28a2bd8ba7e6542407b6385021943432fb7161f7e8"
+   }
+  },
+  "swirl": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/swirl.mp4",
+    "bytes": 116483,
+    "sha256": "dd2a811f0b80e24d17700979a65fdfa933d90139837c21444f5e7feae7b0ee65"
+   }
+  },
+  "swirl-vortex": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/swirl-vortex.mp4",
+    "bytes": 401304,
+    "sha256": "a540bcc8089fd0fc753539c20ef520666d9e071bab3d626684cd1b2012a1d9e4"
+   }
+  },
+  "texture-mask-text": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/texture-mask-text.png",
+    "bytes": 297407,
+    "sha256": "0e44aacf5a2f56b53123e714e0be2868cfd8143aa2dcee9d706d8799164dc1ba"
+   }
+  },
+  "thermal-distortion": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/thermal-distortion.mp4",
+    "bytes": 360568,
+    "sha256": "d9c52e1f88aab8cec24655ee6c1e5973d8f9f930c032799e1749a01b5d3e7977"
+   }
+  },
+  "thin-film": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/thin-film.mp4",
+    "bytes": 36843,
+    "sha256": "968eff680f8f05fe16e105a0dfc13d8caba27c85c4e1628904527d977b515e34"
+   }
+  },
+  "tiktok-follow": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/tiktok-follow.mp4",
+    "bytes": 124348,
+    "sha256": "f0b22e8d0b3907a8b3358be91c27af9d7fbf0e2cb6f5703817ecf3eeb7ad5156"
+   }
+  },
+  "transitions-3d": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-3d.mp4",
+    "bytes": 466309,
+    "sha256": "0e0cbb3fdff60707ffa7de7ab5c7902c983d598a8f9e435a43a05f1a478bcd3a"
+   }
+  },
+  "transitions-blur": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-blur.mp4",
+    "bytes": 936889,
+    "sha256": "786d90e0e9fe8370bfeed9e2e1bdf868e1eef06bb80bcf84705f816bd6a87a6c"
+   }
+  },
+  "transitions-cover": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-cover.mp4",
+    "bytes": 604427,
+    "sha256": "aba2d0336630fd0ec4fdf72f498e69401ce86be3048cc3f40238e57fdbd930d2"
+   }
+  },
+  "transitions-destruction": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-destruction.mp4",
+    "bytes": 1154985,
+    "sha256": "56ca9edfb656698fc56816fef8d11b0bf6338d338d6ca030c6d2fc6c0dd9fc13"
+   }
+  },
+  "transitions-dissolve": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-dissolve.mp4",
+    "bytes": 959320,
+    "sha256": "694ddaed75ea565e723668d0a91aa3e16f3a8ca0e4a9a8eac73d7f9ece406762"
+   }
+  },
+  "transitions-distortion": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-distortion.mp4",
+    "bytes": 696529,
+    "sha256": "0a92d553557519e9741dfd1c20660c86f85838ad841c3e0d39b1d3572ae8d3db"
+   }
+  },
+  "transitions-grid": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-grid.mp4",
+    "bytes": 421254,
+    "sha256": "9cb21d4024a903585b67da2fcf48885aa507e5ec243c3750db14cf669b854e51"
+   }
+  },
+  "transitions-light": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-light.mp4",
+    "bytes": 1267486,
+    "sha256": "68f7817b80e50e8660ecfeb3056f700c30df91e8649473a6137d4aa036c76102"
+   }
+  },
+  "transitions-mechanical": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-mechanical.mp4",
+    "bytes": 553705,
+    "sha256": "da2bc0ddb4d1f62597772f610677a1e7960f9c587b68b88b048a6ec57c1b9c31"
+   }
+  },
+  "transitions-other": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-other.mp4",
+    "bytes": 623355,
+    "sha256": "d3a51356920dabd72922d36b300d60e8c611d914333a2cd22b0c827d1ef2c22f"
+   }
+  },
+  "transitions-push": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-push.mp4",
+    "bytes": 801819,
+    "sha256": "5a938959ad7c7b9d9285a1ef8a483b029fdfde90c920c72031cc05dc2f594bf8"
+   }
+  },
+  "transitions-radial": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-radial.mp4",
+    "bytes": 737599,
+    "sha256": "e05215934f33c3c72d547cb75db4164881a9a458aa97e524736cac886d3ad8a0"
+   }
+  },
+  "transitions-scale": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/transitions-scale.mp4",
+    "bytes": 623924,
+    "sha256": "98f36b1d6f6679e3fccf1b37b8ced32ec914acae9fd326a15ded5698af9d3fbf"
+   }
+  },
+  "ui-3d-reveal": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/ui-3d-reveal.mp4",
+    "bytes": 2113289,
+    "sha256": "8e89ce026bd2ecfc6632c8ca646be33201e898dc2177ac564fc5d99864fe9a20"
+   }
+  },
+  "us-map": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/us-map.mp4",
+    "bytes": 933802,
+    "sha256": "aa78c471118f45b0b4616fd97a45201a08bbd859ac004fe4b523dae55bebb845"
+   }
+  },
+  "us-map-bubble": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/us-map-bubble.mp4",
+    "bytes": 483546,
+    "sha256": "fe789f730348b046a3ffb03499f995f0d53758d66ebf039a0af86207eb8f8b2b"
+   }
+  },
+  "us-map-flow": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/us-map-flow.mp4",
+    "bytes": 574466,
+    "sha256": "9b3ead2d53a9fbb4a0109a3cad5dba69bca6d88b546a249acd13091fa734e594"
+   }
+  },
+  "us-map-hex": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/us-map-hex.mp4",
+    "bytes": 765243,
+    "sha256": "d6057531efbe9368f83c1d1db8e029d2e77e8a6a096da5107d813dda9bfd134c"
+   }
+  },
+  "vfx-iphone-device": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/vfx-iphone-device.png",
+    "bytes": 224211,
+    "sha256": "a25895aaf2df7e97bab0cebc7a0e05ff6399315ff3f7663a8d7ddf362b72d449"
+   }
+  },
+  "vfx-liquid-background": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/vfx-liquid-background.png",
+    "bytes": 319528,
+    "sha256": "72539a2f53e03c704adbfa8ad3d11703a2f7f94bd03c5200de2ff3127f798e20"
+   }
+  },
+  "vfx-liquid-glass": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/vfx-liquid-glass.png",
+    "bytes": 2209369,
+    "sha256": "db604cc806895ce6f9b5f1908b31134e5c336fcec84bd3d06fd498a8f3fcda6a"
+   }
+  },
+  "vfx-magnetic": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/vfx-magnetic.png",
+    "bytes": 378429,
+    "sha256": "5331d02863bce296933fb4ebe2fb92d5f1d68f367bdc5178541e489eab49d309"
+   }
+  },
+  "vfx-portal": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/vfx-portal.mp4",
+    "bytes": 1223265,
+    "sha256": "2ce392a25cc3e2ee64bcb008d7d0253b1a1d705f5a5ece14c67c7945347c6c99"
+   }
+  },
+  "vfx-shatter": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/vfx-shatter.mp4",
+    "bytes": 1970422,
+    "sha256": "45052b5b0b616c18a6ebb7c5c98752f35b28c1a76df067ae2f7211cb097e9dfc"
+   }
+  },
+  "vfx-text-cursor": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/vfx-text-cursor.png",
+    "bytes": 4921645,
+    "sha256": "cfd712b6a16a9373a4c19b6dd1947f3e6fd43988a633b3ec92ac060925e34f94"
+   }
+  },
+  "vignette": {
+   "still": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/components/vignette.png",
+    "bytes": 1104601,
+    "sha256": "9fd84b129c95383acfef220fe444797e9887bf0e3f033d0e6ac8f1e5119a1f12"
+   }
+  },
+  "voronoi": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/voronoi.mp4",
+    "bytes": 131008,
+    "sha256": "e00f99f13dc4b71530c983c83f13de392d584bb43445f99e950f0b052fc36e9f"
+   }
+  },
+  "vpn-youtube-spot": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/vpn-youtube-spot.mp4",
+    "bytes": 884165,
+    "sha256": "e7e7e99794d76dcf7f5ab0f8512a13b152efd5a9b2c6306c96fa11b1c716d040"
+   }
+  },
+  "water": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/water.mp4",
+    "bytes": 40083,
+    "sha256": "efbb3170d9ac9e3dc3e745af42b41a4d748c01e4849bffb981f17445477469de"
+   }
+  },
+  "waveform": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/waveform.mp4",
+    "bytes": 30338,
+    "sha256": "2338e813ebbe298ba8baf3d4a799955f411ed3cc1e924efdf74724efa44019ad"
+   }
+  },
+  "whip-pan": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/whip-pan.mp4",
+    "bytes": 334262,
+    "sha256": "43e153337572e66de09f0d409c0dd9bbb2c81c89c23276c9bfd7bca9575a2319"
+   }
+  },
+  "wireframe-portal-title": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/wireframe-portal-title.mp4",
+    "bytes": 1330116,
+    "sha256": "01471804ea0c71d67b400181910031890e9a4bbf3cfd3119b3f125aeb62fa477"
+   }
+  },
+  "world-map": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/world-map.mp4",
+    "bytes": 667078,
+    "sha256": "3b916fe67d105f4d955d868aa5ec42864caf6925e018c558c374e9516a9f5799"
+   }
+  },
+  "worley-noise": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/worley-noise.mp4",
+    "bytes": 58580,
+    "sha256": "081bd63fe8e04eabb531c2c7f71a82eeb2b97d8cdbaabdea0d5899f81bb65068"
+   }
+  },
+  "x-post": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/x-post.mp4",
+    "bytes": 295379,
+    "sha256": "d20c79f2e7ee00920be60f1497eabd326c37536aeba53c60011043a918aaa50c"
+   }
+  },
+  "yt-lower-third": {
+   "video": {
+    "url": "https://static.heygen.ai/hyperframes-oss/docs/images/catalog/blocks/yt-lower-third.mp4",
+    "bytes": 100972,
+    "sha256": "a80fed6a2ff75b7ee9da06eb4e6a51314d839d56477dff09fd6219ef3edd400f"
+   }
+  }
+ },
+ "brandkits": {
+  "agentic": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/agentic-marketing.png",
+    "bytes": 309792,
+    "sha256": "7ef9a5d020af466c5d02961ebd6283da7e20e7758f6c84b34489eab17d87e7ac"
+   }
+  },
+  "artistic": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/artistic-marketing.png",
+    "bytes": 72647,
+    "sha256": "7c8160ecf0b5d5d16ec45d324368a208d2bc700fcd3fd9505d05e591f5172c18"
+   }
+  },
+  "bento": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/bento-marketing.png",
+    "bytes": 244525,
+    "sha256": "a84becc572d88215e9760c9da49fa564685fc6ef41e6ac6bbf4a723a3432f4aa"
+   }
+  },
+  "bold": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/bold-marketing.png",
+    "bytes": 78869,
+    "sha256": "15156dd4a80e950a22aa8a5675346e84e374b4500adaf61cf0e6b0ea65e8b491"
+   }
+  },
+  "brutalism": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/brutalism-marketing.png",
+    "bytes": 108986,
+    "sha256": "d364a1c4cf26898e64f27049c8ca4b808f799bf161d67146bf5838bb0224bb5c"
+   }
+  },
+  "cafe": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/cafe-marketing.png",
+    "bytes": 79057,
+    "sha256": "e0cf4229f5e242836753e85fb719b007d12de0571f50479e4da25e70b991bf02"
+   }
+  },
+  "claymorphism": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/claymorphism-marketing.png",
+    "bytes": 116952,
+    "sha256": "548b7976e4ea3533db823d9ae27b2d2af619a4cb34f839490a710466302f78f5"
+   }
+  },
+  "clean": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/clean-marketing.png",
+    "bytes": 66638,
+    "sha256": "ab7d5165f94656c8f978b078608e30446fbdeecacf065aa2622834cc602a0c0f"
+   }
+  },
+  "colorful": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/colorful-marketing.png",
+    "bytes": 62156,
+    "sha256": "7115362324a916a14d6be5d1915cbdb857fd027be7cdd81ad498d7dd33c25411"
+   }
+  },
+  "contemporary": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/contemporary-marketing.png",
+    "bytes": 98901,
+    "sha256": "bad38d425bb17fda847efdee87bcf8929af8b6f14d3a7d9591a8e39afff7173b"
+   }
+  },
+  "corporate": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/corporate-marketing.png",
+    "bytes": 29790,
+    "sha256": "30bbaf13bee636063397f87f94367e62c580baa42e686e85259110db1cfe94a1"
+   }
+  },
+  "cosmic": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/cosmic-marketing.png",
+    "bytes": 107151,
+    "sha256": "b89d0390ecde8b1cf299603f0dd053a8581e43c2faf19f8706f630381641baee"
+   }
+  },
+  "creative": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/creative-marketing.png",
+    "bytes": 82240,
+    "sha256": "362362e23773ba455f1e2ee2d628caebe3766b2e098b82741ffb2abd8ceafe8d"
+   }
+  },
+  "dithered": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/dithered-marketing.png",
+    "bytes": 151791,
+    "sha256": "ccb190ab59978a55aa8b10c7bbd82652f6d64927fad7fa679f537cee88d341d0"
+   }
+  },
+  "doodle": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/doodle-marketing.png",
+    "bytes": 104464,
+    "sha256": "4d002b284934899d438c254a866313ce8da70b9fea8a824de49e9152cf6a29d3"
+   }
+  },
+  "dramatic": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/dramatic-marketing.png",
+    "bytes": 517562,
+    "sha256": "a02d4720c78fa130b81e0102e30592712cb40b73b0b49a1bae5d619ae7b87dcc"
+   }
+  },
+  "editorial": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/editorial-marketing.png",
+    "bytes": 207158,
+    "sha256": "72d9f0b14652e44b7350ef6d4cc05fd9c50a59045b9e31556e7dee8e6bc90bde"
+   }
+  },
+  "enterprise": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/enterprise-marketing.png",
+    "bytes": 84976,
+    "sha256": "236467c412b704603e61c1762d10ec358f2163c1dab1aa5a5e5e31f6470f97da"
+   }
+  },
+  "expressive": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/expressive-marketing.png",
+    "bytes": 117037,
+    "sha256": "195bb2216cc862d2f3c7bd42da7e51898fa649da2ac6153b55eff3029ccb38a0"
+   }
+  },
+  "fantasy": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/fantasy-marketing.png",
+    "bytes": 80899,
+    "sha256": "27ecb7f54d309666e8b7b10fdfc86c904e10b1d07ed68a31a4d0b513558f61b9"
+   }
+  },
+  "flat": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/flat-marketing.png",
+    "bytes": 105747,
+    "sha256": "dd82161b12c79e88138c14bc1fb4bf26e9911cb94636ed02ba7800ee1369e77d"
+   }
+  },
+  "friendly": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/friendly-marketing.png",
+    "bytes": 127634,
+    "sha256": "eacbe4fffe8f610f39fb5c5013fbafd4d8a5d44af564ee4efbae474bf4e4beca"
+   }
+  },
+  "futuristic": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/futuristic-marketing.png",
+    "bytes": 234178,
+    "sha256": "73162f22d98ba6d836c100b827b69f7a7ed01cb650942a6237b8e7eb45ab7cd1"
+   }
+  },
+  "glassmorphism": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/glassmorphism-marketing.png",
+    "bytes": 127024,
+    "sha256": "d81337cf051737472f911b5b839dd4be27c325734486847563ecd3d558736857"
+   }
+  },
+  "gradient": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/gradient-marketing.png",
+    "bytes": 149101,
+    "sha256": "e15f2072bd958bc80af3fddba3194381383be07e17af69170169728ae17eb288"
+   }
+  },
+  "levels": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/levels-marketing.png",
+    "bytes": 55962,
+    "sha256": "d986c119d42936dd9e9737233d9f214f338c268efef06cb2c68453c012248f8d"
+   }
+  },
+  "minimal": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/minimal-marketing.png",
+    "bytes": 102406,
+    "sha256": "9163692094fd55ba025197d5db002f065302fb218bd970e8aa85ef0be87812ff"
+   }
+  },
+  "modern": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/modern-marketing.png",
+    "bytes": 84172,
+    "sha256": "582c60c49eacd752bc6ddbe4b07ed63e3df6d05e15aba1ff098b67ca2c41d0b5"
+   }
+  },
+  "mono": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/mono-marketing.png",
+    "bytes": 79264,
+    "sha256": "1a8d59964d08b21e92703d2be7270f70919c6eadf0bf9fea5d780295ea80c2dd"
+   }
+  },
+  "neobrutalism": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/neobrutalism-marketing.png",
+    "bytes": 55348,
+    "sha256": "2ea15eee7c214894e34c5dc752ac806a4ede9bfe672ce4363f4aee42d98660ca"
+   }
+  },
+  "neon": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/neon-marketing.png",
+    "bytes": 69905,
+    "sha256": "0b7da8751be4fd07c3dc864eaed375a792d71d97241b5722d6e136ca304686c7"
+   }
+  },
+  "neumorphism": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/neumorphism-marketing.png",
+    "bytes": 57259,
+    "sha256": "3588eb6a7c7145ec9034f2892019a11123f497b6eab723cd026842ffbe75639f"
+   }
+  },
+  "pacman": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/pacman-marketing.png",
+    "bytes": 130021,
+    "sha256": "884b840466590b0aa3d2487dbd6097715635f66aa8d51eae72b3d6ed243580ca"
+   }
+  },
+  "paper": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/paper-marketing.png",
+    "bytes": 530029,
+    "sha256": "adae8d433e3cfd655163d0217b7337a5b57eddd0b516330daba920502b09d09c"
+   }
+  },
+  "perspective": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/perspective-marketing.png",
+    "bytes": 230691,
+    "sha256": "741c39787276a1613c0506e3588593de4cb1e86d9d5fcdef192481b86ca0cda1"
+   }
+  },
+  "premium": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/premium-marketing.png",
+    "bytes": 48594,
+    "sha256": "18de9abe3516c8710ce0e558aa337a60e4ac5c2ba05c7e816639880504757d41"
+   }
+  },
+  "professional": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/professional-marketing.png",
+    "bytes": 60343,
+    "sha256": "767c67b3999fbe8ab3201ad66a78b8e721ffdf667e45629fcbbdd3363b342d28"
+   }
+  },
+  "refined": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/refined-marketing.png",
+    "bytes": 275338,
+    "sha256": "6cbe52613b484f4e6030efeaf87368a9e4a77b065e5d0e6aee5563c03353651e"
+   }
+  },
+  "retro": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/retro-marketing.png",
+    "bytes": 66237,
+    "sha256": "2dc2cde6381635d974987cf88ca79fa0502a2bd912120ac5c6ea4a5a1c4ddfcd"
+   }
+  },
+  "simple": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/geometric-marketing.png",
+    "bytes": 588388,
+    "sha256": "c52839ddbc6f69522d95bcab2ef8117981ada56ace53fa47a0064e753dca8bcf"
+   }
+  },
+  "skeumorphism": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/skeumorphism-marketing.png",
+    "bytes": 86639,
+    "sha256": "71a5f00c02ffdaecf96f030582cc3765e3817b9b256cea07e911d35893433d11"
+   }
+  },
+  "sleek": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/sleek-marketing.png",
+    "bytes": 58338,
+    "sha256": "bc35e60f4267f919d0da8887ca32deecde5ff26a23a557fc466e86d77094ef4f"
+   }
+  },
+  "spacious": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/spacious-marketing.png",
+    "bytes": 121652,
+    "sha256": "5d5da1e1aef565fef0b4a9ab7c603c8c79ab707c1ddce7d5d120e07e22324594"
+   }
+  },
+  "storytelling": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/storytelling-marketing.png",
+    "bytes": 241066,
+    "sha256": "934ff40f5318efbd4c0f23f4f252ea67bb718e953eb12917f9034a9ba22b1053"
+   }
+  },
+  "tetris": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/tetris-marketing.png",
+    "bytes": 96489,
+    "sha256": "934d452f449e2ff59184b738292f1812af862a06c2a3b5f4bcc9c645b246de63"
+   }
+  },
+  "vibrant": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/vibrant-marketing.png",
+    "bytes": 376514,
+    "sha256": "0ced4fee9fffd1eb6f3bae7ea4fc18abd5101f6b973a3029eae5bee21eebc5ab"
+   }
+  },
+  "vintage": {
+   "still": {
+    "url": "https://raw.githubusercontent.com/bergside/awesome-design-skills/f631a09b4fcc0166f2e2c1a8c81906ef680c57e8/registry-examples/vintage-marketing.png",
+    "bytes": 30756,
+    "sha256": "93c1df0e3fcabf593c785308fcec200b0f192ba207a9100334b0bb7b05976104"
+   }
+  }
+ }
+}

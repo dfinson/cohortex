@@ -17,7 +17,7 @@ When a change alters how parts fit together, draw it in up to three views, each 
 
 ## Specification sites
 
-The shared spec-site template the host's environment memory records provides the Mermaid blocks, chart shortcodes, states toggle and disclosures that [visual specifications](../../design-writing/references/html-specifications.md) lists, documented in the template's README under Figures. Fix a site figure or component in that shared template first, then rebuild each site from it.
+The shared spec-site template the Cohortex installer places at `~/.cohortex/spec-site` provides the Mermaid blocks, chart shortcodes, states toggle and disclosures that [visual specifications](../../design-writing/references/html-specifications.md) lists, documented in the template's README under Figures. Fix a site figure or component in that template's source (`templates/spec-site` in the Cohortex repository) first, reinstall, then rebuild each site from it.
 
 Follow the caller's presentation contract: map figure colors to the site's contrast-checked tokens so they stay legible in light and dark, and split or step-reveal a dense mechanism rather than adding nodes. Keep one screen and its explanation together, with consequential questions beside it. Present screen sequences through the caller's screen journey component.
 

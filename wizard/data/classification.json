@@ -1,0 +1,75 @@
+{
+  "version": "1.1.0",
+  "uncardedSkills": {
+    "openmotion-brandkit": { "license": "Apache-2.0", "category": "Brand & covers" },
+    "openmotion-design-remix": { "license": "Apache-2.0", "category": "Motion techniques" },
+    "openmotion-presenter-story": { "license": "Apache-2.0", "category": "Explainers" }
+  },
+  "templateTags": {
+    "evidence": ["interface animation", "product demo"],
+    "visual": ["text animation", "3d animation", "graphic animation"]
+  },
+  "skillCategories": {
+    "Explainers": ["evidence"],
+    "Product promos": ["visual", "motion"],
+    "Product ads": ["visual", "motion"],
+    "Brand & covers": ["visual"],
+    "Motion techniques": ["motion"],
+    "Talking-head & editing": ["evidence", "audio"]
+  },
+  "componentTags": {
+    "motion": ["transition", "motion-primitive", "camera", "reveal", "transition-primitive", "motion-blur", "wipe", "parallax"],
+    "visual": ["typography", "background", "shader", "title-card", "texture", "kinetic-text", "lower-third"],
+    "evidence": ["product-demo", "mock-ui", "code", "data", "cursor", "captions", "chart", "code-animation", "annotation", "typing"]
+  },
+  "fields": {
+    "audio": [
+      { "name": "voice", "label": "Voice" },
+      { "name": "narration", "label": "Narration style" },
+      { "name": "music", "label": "Music" },
+      { "name": "sound", "label": "Sound design", "production": "Use subtle sounds only where they clarify a visible action." },
+      { "name": "mix", "label": "Mix", "production": "Keep speech clear and lower background sounds under the voice." }
+    ],
+    "delivery": [
+      { "name": "duration", "label": "Duration" },
+      { "name": "format", "label": "Format" },
+      { "name": "viewing", "label": "Viewing" }
+    ]
+  },
+  "cohortex": [
+    { "id": "cohortex:technique/result-first", "kind": "technique", "name": "Result first", "description": "State the answer or outcome as the frame, then give the reasons or the causal chain. Only for shapes that lead with the answer.", "category": "Opening", "tags": ["opening", "outcome", "answer-first"], "stages": ["outline"], "shapes": ["argument", "incident"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#result-first" } },
+    { "id": "cohortex:technique/failure-first", "kind": "technique", "name": "Problem first", "description": "Frame the film with the problem the subject removes, in the viewer's terms, before naming any part.", "category": "Opening", "tags": ["opening", "problem", "contrast"], "stages": ["outline"], "shapes": ["process", "concept", "proposal"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#failure-first" } },
+    { "id": "cohortex:technique/question-first", "kind": "technique", "name": "Question first", "description": "Frame the film with the question the viewer already has, then answer it in the outline's order.", "category": "Opening", "tags": ["opening", "question"], "stages": ["outline"], "shapes": ["process", "system", "concept", "finding"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration", "example": { "type": "demo", "path": "examples/technique.html#question-first" } },
+    { "id": "cohortex:technique/app-capture", "kind": "technique", "name": "Real application capture", "description": "Record the running application at native size, cued to the narration.", "category": "Evidence", "tags": ["capture", "browser", "ui", "proof"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/cue-synced-demo", "example": { "type": "demo", "path": "examples/technique.html#app-capture" } },
+    { "id": "cohortex:technique/terminal-capture", "kind": "technique", "name": "Real terminal capture", "description": "Show a real command and its exact output.", "category": "Evidence", "tags": ["capture", "terminal", "cli", "proof"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/cue-synced-demo", "example": { "type": "demo", "path": "examples/technique.html#terminal-capture" } },
+    { "id": "cohortex:technique/code-walkthrough", "kind": "technique", "name": "Code walk-through", "description": "Accurate source with the decisive line highlighted as it is discussed.", "category": "Evidence", "tags": ["code", "source", "highlight"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production", "example": { "type": "demo", "path": "examples/technique.html#code-walkthrough" } },
+    { "id": "cohortex:technique/side-by-side", "kind": "technique", "name": "Side-by-side comparison", "description": "Before and after, or two approaches, on matched axes.", "category": "Evidence", "tags": ["comparison", "before-after", "measured"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-illustration", "example": { "type": "demo", "path": "examples/technique.html#side-by-side" } },
+    { "id": "cohortex:technique/traced-diagram", "kind": "technique", "name": "Traced diagram", "description": "A source-backed diagram traced progressively along the path that matters.", "category": "Evidence", "tags": ["diagram", "architecture", "flow"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-illustration", "example": { "type": "demo", "path": "examples/technique.html#traced-diagram" } },
+    { "id": "cohortex:technique/illustration", "kind": "technique", "name": "Explanatory illustration", "description": "A drawn concept for an idea with no screen of its own.", "category": "Evidence", "tags": ["illustration", "concept"], "stages": ["evidence"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-illustration", "example": { "type": "demo", "path": "examples/technique.html#illustration" } },
+
+    { "id": "cohortex:option/voice-named", "kind": "option", "field": "voice", "name": "A named voice", "description": "A specific voice or provider you name in your own words.", "category": "Voice", "tags": ["voice"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/tts-setup", "needsText": true },
+    { "id": "cohortex:option/narration-steady", "kind": "option", "field": "narration", "name": "Steady explainer", "description": "Even pace, short sentences, one idea per line.", "category": "Narration style", "tags": ["narration"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration" },
+    { "id": "cohortex:option/narration-conversational", "kind": "option", "field": "narration", "name": "Conversational", "description": "A colleague talking you through it, with natural asides.", "category": "Narration style", "tags": ["narration"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration" },
+    { "id": "cohortex:option/narration-energetic", "kind": "option", "field": "narration", "name": "Energetic launch", "description": "Punchy lines with emphasis on the payoff.", "category": "Narration style", "tags": ["narration"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/reasoning-first-narration" },
+    { "id": "cohortex:option/music-none", "kind": "option", "field": "music", "name": "No music", "description": "Voice and sound only.", "category": "Music", "tags": ["music", "no-music"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
+    { "id": "cohortex:option/music-eleven", "kind": "option", "field": "music", "name": "Eleven Music", "description": "The agent creates a soundtrack to fit the video. You approve the cost first.", "category": "Music", "tags": ["music", "elevenlabs"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
+    { "id": "cohortex:option/music-suno", "kind": "option", "field": "music", "name": "Suno", "description": "The agent writes the prompt. You generate the track in Suno and send back the file.", "category": "Music", "tags": ["music", "suno"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
+    { "id": "cohortex:option/music-supplied", "kind": "option", "field": "music", "name": "A track you supply", "description": "Your own file; its length and loudness are measured before the script is written.", "category": "Music", "tags": ["music", "supplied"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production", "needsTrack": true },
+    { "id": "cohortex:option/sound-none", "kind": "option", "field": "sound", "name": "No sound effects", "description": "Voice and music only.", "category": "Sound design", "tags": ["sound"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
+    { "id": "cohortex:option/sound-subtle-ui", "kind": "option", "field": "sound", "name": "Subtle interface sounds", "description": "Quiet clicks, keys and whooshes under real actions.", "category": "Sound design", "tags": ["sound"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
+    { "id": "cohortex:option/sound-custom", "kind": "option", "field": "sound", "name": "Describe the effects", "description": "For example: \"A soft chime when the export finishes.\"", "category": "Sound design", "tags": ["sound"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production", "needsText": true },
+    { "id": "cohortex:option/mix-narration-forward", "kind": "option", "field": "mix", "name": "Narration forward", "description": "Voice clear on top; music ducked beneath it and faded in and out.", "category": "Mix", "tags": ["mix"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
+    { "id": "cohortex:option/mix-level", "kind": "option", "field": "mix", "name": "Narration and sounds level", "description": "Voice and interface sounds sit together; any music stays beneath both.", "category": "Mix", "tags": ["mix"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production" },
+    { "id": "cohortex:option/mix-custom", "kind": "option", "field": "mix", "name": "Describe the balance", "description": "For example: \"Bring the music up when the narrator pauses.\"", "category": "Mix", "tags": ["mix"], "stages": ["audio"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "skills/technical-demo-production", "needsText": true },
+
+    { "id": "cohortex:option/format-landscape", "format": "landscape", "kind": "option", "field": "format", "name": "Landscape 16:9", "description": "One of HyperFrames' preset frames, for laptops, presentations and video sites.", "category": "Format", "tags": ["format", "landscape"], "stages": ["delivery"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "agents/media/technical-demo.agent.md", "example": { "type": "demo", "path": "examples/fields.html#format-landscape" } },
+    { "id": "cohortex:option/format-portrait", "format": "portrait", "kind": "option", "field": "format", "name": "Portrait 9:16", "description": "One of HyperFrames' preset frames, for phones and short-form feeds.", "category": "Format", "tags": ["format", "portrait"], "stages": ["delivery"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "agents/media/technical-demo.agent.md", "example": { "type": "demo", "path": "examples/fields.html#format-portrait" } },
+    { "id": "cohortex:option/format-square", "format": "square", "kind": "option", "field": "format", "name": "Square 1:1", "description": "One of HyperFrames' preset frames, for social feeds that crop both ways.", "category": "Format", "tags": ["format", "square"], "stages": ["delivery"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "agents/media/technical-demo.agent.md", "example": { "type": "demo", "path": "examples/fields.html#format-square" } },
+    { "id": "cohortex:option/viewing-sound-on", "kind": "option", "field": "viewing", "name": "Watched with sound", "description": "A talk, a demo page or a review where viewers listen.", "category": "Viewing", "tags": ["viewing"], "stages": ["delivery"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "agents/media/technical-demo.agent.md" },
+    { "id": "cohortex:option/viewing-muted", "kind": "option", "field": "viewing", "name": "Often watched muted", "description": "Feeds and pull requests; the picture and captions must carry it alone.", "category": "Viewing", "tags": ["viewing", "muted"], "stages": ["delivery"], "license": "Apache-2.0", "use": "follow-design-document", "reference": "agents/media/technical-demo.agent.md" }
+  ],
+  "conflicts": [
+    { "name": "orientation", "reason": "Its frame shape differs from the chosen format.", "sides": [{ "formats": ["landscape"] }, { "formats": ["portrait"] }] },
+    { "name": "orientation-square", "reason": "Its frame shape differs from the chosen format.", "sides": [{ "formats": ["square"] }, { "formats": ["landscape", "portrait"] }] }
+  ]
+}

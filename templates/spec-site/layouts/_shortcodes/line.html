@@ -1,0 +1,40 @@
+{{- /* Static line chart for a trend. Inner: JSON {"x": [labels], "series": [{"label","values"[,"c"]}]}.
+  Params: title, unit, caption. Each series ends with its last value as text, and
+  a visually hidden list carries every point.
+  Optional: ceiling (a number drawn as a dashed limit line, named by ceilingLabel,
+  default "Ceiling"); slider="true" turns the x axis into a what-if input, named by
+  sliderLabel, starting at index at (default the last point). The readout is
+  rendered for that default point, so print and pages without JavaScript show it. */ -}}
+{{- $d := transform.Unmarshal .Inner -}}
+{{- $unit := .Get "unit" | default "" -}}
+{{- $n := len $d.x -}}
+{{- $ceil := .Get "ceiling" -}}
+{{- $ceilLabel := .Get "ceilingLabel" | default "Ceiling" -}}
+{{- $slider := eq (printf "%v" (.Get "slider")) "true" -}}
+{{- $at := int (.Get "at" | default (sub $n 1)) -}}
+{{- $max := 0.0 -}}{{- range $d.series }}{{ range .values }}{{ if gt (float .) $max }}{{ $max = float . }}{{ end }}{{ end }}{{ end -}}
+{{- with $ceil }}{{ if gt (float .) $max }}{{ $max = float . }}{{ end }}{{ end -}}
+<figure class="chart chart-line not-content{{ if $slider }} has-whatif{{ end }}"{{ with .Get "id" }} id="{{ . }}"{{ end }}{{ if $slider }} data-whatif="{{ dict "x" $d.x "series" $d.series "unit" $unit "ceiling" $ceil "ceilingLabel" $ceilLabel "at" $at | jsonify }}"{{ end }}>
+{{- with .Get "title" }}<p class="chart-title">{{ . }}</p>{{ end }}
+<div class="line-body"><span class="line-max">{{ $max }}{{ with $unit }} {{ . }}{{ end }}</span>
+<svg viewBox="0 0 100 50" preserveAspectRatio="none" class="line-svg" aria-hidden="true"><line class="line-axis" x1="0" y1="49" x2="100" y2="49"/>
+{{- with $ceil }}{{ $cy := sub 48.0 (mul 44.0 (div (float .) $max)) }}<line class="line-ceiling" x1="0" y1="{{ printf "%.2f" $cy }}" x2="100" y2="{{ printf "%.2f" $cy }}"/>{{ end -}}
+{{- if $slider }}{{ $mx := mul 100.0 (div (float $at) (float (sub $n 1))) }}<line class="line-marker" x1="{{ printf "%.2f" $mx }}" y1="0" x2="{{ printf "%.2f" $mx }}" y2="49"/>{{ end -}}
+{{- range $i, $s := $d.series -}}
+{{- $pts := slice -}}
+{{- range $k, $v := $s.values }}{{ $pts = $pts | append (printf "%.2f,%.2f" (mul 100.0 (div (float $k) (float (sub $n 1)))) (sub 48.0 (mul 44.0 (div (float $v) $max)))) }}{{ end -}}
+<polyline class="line-path c{{ $s.c | default $i }}" points="{{ delimit $pts " " }}"/>
+{{- end -}}
+</svg>
+<div class="line-x">{{ range $d.x }}<span>{{ . }}</span>{{ end }}</div></div>
+{{- with $ceil }}<p class="line-ceiling-label"><span class="sw sw-ceiling" aria-hidden="true"></span>{{ $ceilLabel }}: {{ . }}{{ with $unit }} {{ . }}{{ end }}</p>{{ end -}}
+{{- if $slider -}}
+{{- $over := false -}}{{- range $d.series }}{{ if and $ceil (gt (float (index .values $at)) (float $ceil)) }}{{ $over = true }}{{ end }}{{ end -}}
+<div class="whatif"><label class="whatif-input" hidden>{{ .Get "sliderLabel" | default "What if" }} <input type="range" min="0" max="{{ sub $n 1 }}" step="1" value="{{ $at }}"></label>
+<output class="whatif-readout" aria-live="polite"><strong>{{ index $d.x $at }}</strong>: {{ range $i, $s := $d.series }}{{ if $i }}, {{ end }}{{ $s.label }} {{ index $s.values $at }}{{ with $unit }} {{ . }}{{ end }}{{ end }}{{ with $ceil }}, {{ if $over }}over{{ else }}within{{ end }} the {{ lower $ceilLabel }}{{ end }}</output></div>
+{{- end -}}
+<ul class="chart-legend chart-legend-row">{{ range $i, $s := $d.series }}<li><span class="sw c{{ $s.c | default $i }}" aria-hidden="true"></span><span class="lg-label">{{ $s.label }}</span><span class="lg-val">{{ if $slider }}at {{ index $d.x (sub $n 1) }}{{ else }}now{{ end }} {{ index $s.values (sub (len $s.values) 1) }}{{ with $unit }} {{ . }}{{ end }}</span></li>{{ end }}</ul>
+<ul class="sr-only">{{ range $d.series }}{{ $s := . }}<li>{{ $s.label }}: {{ range $k, $x := $d.x }}{{ if $k }}, {{ end }}{{ $x }} {{ index $s.values $k }}{{ with $unit }} {{ . }}{{ end }}{{ end }}</li>{{ end }}</ul>
+{{- with .Get "caption" }}<figcaption>{{ . | markdownify }}</figcaption>{{ end -}}
+{{- if and $slider (not (.Page.Store.Get "whatifLoaded")) }}{{ .Page.Store.Set "whatifLoaded" true }}{{ partial "component-script.html" "whatif" }}{{ end -}}
+</figure>

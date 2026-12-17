@@ -1,0 +1,6 @@
+{{- $li := `<li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#%s" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>%s</span></a></li>` -}}
+{{- $out := printf $li "_top" "Overview" -}}
+{{- range partial "sl/h2s.html" .Fragments.Headings -}}
+  {{- $out = printf "%s%s" $out (printf $li .ID (.Title | plainify | htmlEscape)) -}}
+{{- end -}}
+{{- return ($out | safeHTML) -}}

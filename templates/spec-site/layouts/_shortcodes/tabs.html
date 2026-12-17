@@ -1,0 +1,17 @@
+{{- .Inner -}}
+{{- $tabs := ($.Store.Get "tabs") | default slice -}}
+{{- $n := .Page.Store.Get "slTabsCount" | default 0 -}}
+{{- .Page.Store.Set "slTabsCount" (add $n 1) -}}
+{{- if eq (len $tabs) 0 }}{{ errorf "tabs must have at least one tab" }}{{ end -}}
+{{- $sel := 0 -}}
+{{- range $i, $t := $tabs }}{{ if $t.selected }}{{ $sel = $i }}{{ end }}{{ end -}}
+<starlight-tabs data-astro-cid-scn3uvmv="true"><div class="tablist-wrapper not-content" data-astro-cid-scn3uvmv><ul role="tablist" data-astro-cid-scn3uvmv>
+{{- range $i, $t := $tabs -}}
+<li role="presentation" class="tab" data-astro-cid-scn3uvmv><a role="tab" href="#tab-panel-{{ $n }}-{{ $i }}" id="tab-{{ $n }}-{{ $i }}" aria-selected="{{ if eq $i $sel }}true{{ else }}false{{ end }}" tabindex="{{ if eq $i $sel }}0{{ else }}-1{{ end }}" data-astro-cid-scn3uvmv>{{ $t.name }}</a></li>
+{{- end -}}
+</ul></div>
+{{- range $i, $t := $tabs -}}
+<div id="tab-panel-{{ $n }}-{{ $i }}" aria-labelledby="tab-{{ $n }}-{{ $i }}" role="tabpanel" tabindex="0" data-tab-name="{{ $t.name }}"{{ if ne $i $sel }} hidden{{ end }}>{{ $t.content | safeHTML }}</div>
+{{- end -}}
+</starlight-tabs>
+{{- if eq $n 0 }}{{ (resources.Get "sl/tabs-script.html").Content | safeHTML }}{{ end -}}

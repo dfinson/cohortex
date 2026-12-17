@@ -5,7 +5,7 @@ description: 'Turn a pull request or diff into a short narrated video that expla
 
 # PR Video
 
-A PR video explains a change to someone who has not read it. Review findings and verdicts belong to review tools such as The Nitcracker; this video builds understanding. The `technical-demo` agent owns audience, story, approval and acceptance when installed. The pinned `hyperframes` skill's `references/film.md` ("From a pull request") owns author credit, versions, length, hunk sizing, the code registry blocks and diff paging; do not restate them here.
+A PR video explains a change to someone who has not read it. Review findings and verdicts belong to review tools such as The Nitcracker; this video builds understanding. The `technical-demo` agent owns audience, story and acceptance when installed. The pinned `hyperframes` skill's `references/film.md` ("From a pull request") owns author credit, versions, length, hunk sizing, the code registry blocks and diff paging; do not restate them here.
 
 ## Read the change
 
@@ -17,7 +17,7 @@ A PR video explains a change to someone who has not read it. Review findings and
 
 ## Shape the story
 
-Open on the real product, code or result, with the hook (from `reasoning-first-narration`) narrated over it, never on a title slide.
+A change has `reasoning-first-writing`'s Comparison shape: what is different now, what it differs from, and what follows. Open on the real product, code or result, with the opening (from `reasoning-first-narration`) naming that difference over it, never on a title slide.
 
 1. **Why:** the problem and why it matters now, in one or two sentences.
 2. **Behavior:** when visible to a user or API caller, show base and head from real builds. Run the base commit from its own worktree on a separate port against the same data snapshot, and record both halves with the same capture script, viewport, pointer seed and pace. Label each half and show an elapsed timer when speed is the claim. Remove the worktree afterward. Skip this beat rather than staging a screen.

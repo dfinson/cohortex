@@ -1,7 +1,7 @@
 # Adaptive review authoring
 
 Use these procedures when building an authorized external Hugo/Starlight review
-site from the stored template. This directory supplies authoring guidance and
+site from the installed template at `~/.cohortex/spec-site`. This directory supplies authoring guidance and
 the authentic tutorial GIF and still, not an executable overlay. Copying these
 resources alone does not implement resizing, on-demand help or comment
 placement. Adapt the existing template clients in the authorized site workspace,

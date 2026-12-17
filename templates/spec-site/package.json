@@ -1,0 +1,16 @@
+{
+  "name": "hugo-starlight-spec-template",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "hugo --minify --gc",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "mermaid": "11.17.2",
+    "starlight-annotations": "0.5.1"
+  },
+  "devDependencies": {
+    "hugo-extended": "0.170.0"
+  }
+}

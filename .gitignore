@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 node_modules/
+templates/spec-site/public/
+templates/spec-site/resources/
+.hugo_build.lock

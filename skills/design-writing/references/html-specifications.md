@@ -20,10 +20,12 @@ Specifications default to a Markdown source set with Hugo shortcodes, built as
 a static site by Hugo and served locally. Hugo is pinned per site through the
 npm `hugo-extended` package. Starlight's look (header, sidebar, tabs, asides,
 code frames, fonts and widths) is carried over as Hugo templates, CSS and fonts
-under Starlight's MIT license, with no Hugo theme underneath. Reuse the stored
-Hugo spec-site template at the durable location the host's environment memory
-records. It provides Mermaid code blocks, chart shortcodes, a states toggle,
-disclosures and a verified-by link, each documented in its README under Figures.
+under Starlight's MIT license, with no Hugo theme underneath. Reuse the shared
+Hugo spec-site template that the Cohortex installer places at
+`~/.cohortex/spec-site` (source: `templates/spec-site` in the Cohortex
+repository), with its dependencies installed. It provides Mermaid code blocks,
+chart shortcodes, a states toggle, disclosures and a verified-by link, each
+documented in its README under Figures.
 Use the [adaptive review authoring guidance](../assets/adaptive-review/README.md)
 for the reading scale, local comment placement, section widths and on-demand
 tutorial. It supplies procedures and static tutorial resources, not a copy-only
@@ -31,12 +33,12 @@ runtime correction. Make necessary production changes through the existing
 template clients in the authorized external site workspace, and record its
 working source, build and acceptance evidence. Keep reusable procedures here,
 not executable payloads. Rebuild older sites deliberately; never change another
-running site or reinstall the external template silently.
-When none exists, derive one once: take the plain CSS from the pinned
-`@astrojs/starlight` package's `dist/style`, take the compiled component CSS
-and markup fragments from a one-time build of a minimal Starlight page, keep
-Starlight's license notice, then record the template's location in environment
-memory. Interactive components are Hugo shortcodes plus plain JavaScript
+running site or edit the installed template in place. Change the template in
+the Cohortex repository and reinstall. When the installed folder is missing,
+the installer has not run or was told not to install it: report that and
+rerun the installer rather than deriving a private copy. Keep the template's
+`THIRD_PARTY_NOTICES.md` in every site copied from it. Interactive components
+are Hugo shortcodes plus plain JavaScript
 bundled with Hugo's `js.Build`. Use bundled assets and installed,
 version-pinned libraries, not runtime CDNs. Static HTTP serving is not a
 feedback backend and root-relative site paths do not imply that the output
@@ -158,7 +160,7 @@ A spec is a product people use, not a word-processor document rendered to
 HTML. Decide how the reader will absorb each part, then choose the element
 that serves it.
 
-Start from the stored Hugo spec-site template, its carried-over Starlight
+Start from the installed Hugo spec-site template, its carried-over Starlight
 components (asides through Markdown alerts, tabs, code frames) and its design
 tokens. Write asides as alerts such as `> [!NOTE]`, `> [!TIP]`,
 `> [!WARNING]` (Starlight's caution) or `> [!CAUTION]` (Starlight's danger);

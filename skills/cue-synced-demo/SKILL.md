@@ -5,7 +5,7 @@ description: 'Record real browser or editor events and assemble approved per-lin
 
 # Cue-Synced Demo
 
-Use approved story and evidence from the director and narration from `reasoning-first-narration`. Synthetic speech setup and voice acceptance belong to `tts-setup`. This skill owns event-bound footage and narration timing. It supplies practice, not a recorder or assembler: build on the capture specialists below, and write glue code only for a step they cannot express, never in this skill or the cohortex repository.
+Use the settled story and evidence from the director and narration from `reasoning-first-narration`. Synthetic speech setup and voice acceptance belong to `tts-setup`. This skill owns event-bound footage and narration timing. It supplies practice, not a recorder or assembler: build on the capture specialists below, and write glue code only for a step they cannot express, never in this skill or the cohortex repository.
 
 ## Capture specialists
 
@@ -41,6 +41,8 @@ Keep automation in the background. Do not open dashboards, inspectors, reports o
 Check privacy, the intended viewport and recording readiness before executing the workflow. The first authorized run, recorded with event timestamps, is both rehearsal and candidate take. Inspect an early native-resolution segment as soon as the recorder supports it. Keep footage that satisfies the approved evidence, framing and timing rather than repeating a successful run solely for capture. Rehearse separately only an action that is irreversible, hard to restore or one-shot, using a safe substitute or resettable state, and record the reason in the production notes.
 
 Preserve originals in a new take directory. Stop and retain failure evidence when a required action fails. Snapshot the data each section starts from, so a retake and both halves of a before/now comparison start from the same state. Retake only affected sections when their starting state and continuity can be reproduced faithfully, otherwise repeat the dependent sequence.
+
+With each shot, record its dependencies in the production notes: the subject's build or commit, the data snapshot, the fixtures and the approved journey steps it shows. When the subject or data moves, recapture only the shots whose recorded dependencies changed. To make a retake reproduce the original, control time-dependent rendering with Playwright's clock (`page.clock`) and replay recorded network responses with `routeFromHAR` where the shot's evidence does not depend on a live backend.
 
 Prepare slow state a later section needs (reports, long jobs, imports) in a separate headless context seeded from saved authentication state while the visible flow records. Keep that state file outside the repository and logs, and never print it. Use a separate demo identity, discard rather than save shared settings, and keep the user's browser free. Record browser flows headless at a fixed viewport and device scale. Start unavoidable long waits first and record only their start and end. Encode each section as soon as it is recorded. Never run a full render or another recording during a take; the recorder drops frames.
 

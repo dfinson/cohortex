@@ -1,0 +1,6 @@
+{{- /* Says when GitHub has a newer head than the one reviewed; prints nothing otherwise. */ -}}
+{{- with site.Data.record -}}
+{{- if .newerHead }}
+<p class="review-banner" role="status">{{ partial "review/head-text.html" . }}</p>
+{{- end -}}
+{{- end -}}

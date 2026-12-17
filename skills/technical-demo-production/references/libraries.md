@@ -6,8 +6,12 @@ on, so a film rests on tested code rather than motion the agent invents.
 
 ## Look up in this order
 
-1. A HyperFrames registry block (`npx hyperframes catalog`) or a runtime
-   adapter from the installed `hyperframes-animation` skill.
+1. A HyperFrames registry block (`npx hyperframes catalog`), a runtime from
+   the installed `hyperframes` skill's `references/runtimes.md`, or an OpenMotion
+   component the creative brief chose (`catalog.mjs reference <id>`, use
+   `adapt-code`, under its own license). Chosen OpenMotion design documents, templates
+   and creative skills are reading guidance, like the sources under Reading
+   only.
 2. A library listed below, loaded in the film workspace at its pinned revision.
 3. A new block written for the demonstrated gap, only when neither fits.
 
@@ -19,9 +23,8 @@ own production workspace outside the Cohortex repository.
 
 ## Runtime adapters
 
-HyperFrames' adapters drive these runtimes from the composition clock. They
-are documented in the installed `hyperframes-animation` skill's
-`adapters/*.md`.
+HyperFrames drives these runtimes from the composition clock. They are
+documented in the installed `hyperframes` skill's `references/runtimes.md`.
 
 - GSAP: the default runtime. It is existing toolchain under GSAP's own
   no-charge license, not an SPDX open source license.

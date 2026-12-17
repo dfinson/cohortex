@@ -1,13 +1,13 @@
 ---
 name: presenter-script
-description: 'Write the suggested script a human uses to drive a live interactive experience: a scripted hook and close, say-act-wait-read cues for every mini-app stop, predict-then-run sequences, capture facilitation, video audio cues, timeboxes, priorities, fallbacks and rehearsal. Use when preparing a live talk, workshop, demo or review that a person presents from working models.'
+description: 'Write the suggested script a human uses to drive a live interactive experience: a scripted opening and close, say-act-wait-read cues for every mini-app stop, predict-then-run sequences, capture facilitation, video audio cues, timeboxes, priorities, fallbacks and rehearsal. Use when preparing a live talk, workshop, demo or review that a person presents from working models.'
 ---
 
 # Presenter Script
 
 This skill writes what the presenter says and does while driving an interactive experience live. The experience belongs to `interactive-experience`; the story and approval belong to `interactive-presentation`; narration for recorded video belongs to `reasoning-first-narration` and the video workflows.
 
-Word in full only what must land exactly and cue the rest: reading verbatim breaks eye contact and improvising every line overruns. Apply `reasoning-first-narration` to the complete spoken path. Short cues must still let the presenter give context, point to a visible object, explain what changed and land its consequence; fully word an essential causal bridge when a cue would make the presenter reconstruct it.
+Word in full only what must land exactly and cue the rest: reading verbatim breaks eye contact and improvising every line overruns. Order the script by the outline from `reasoning-first-writing`'s Structure section, and apply `reasoning-first-narration` to the complete spoken path. Short cues must still let the presenter give context, point to a visible object, explain what changed and land its consequence; fully word an essential causal bridge when a cue would make the presenter reconstruct it.
 
 ## The driving loop
 
@@ -22,14 +22,14 @@ A beat that moves the model with no Read line is unfinished. Before handoff, wal
 
 ## Structure
 
-1. **Hook, fully scripted (30 to 60 seconds):** the question the first model will answer, written with `reasoning-first-narration` in live human mode, applying its hook check.
+1. **Opening, fully scripted (30 to 60 seconds):** the whole session in the room's terms, from something they already know, and the question the first model will answer. Write it with `reasoning-first-narration` in live human mode and apply its opening check.
 2. **Stop entries:** the stop's question, driving-loop cues per beat, the answer and the reset. Fully word definitions, numbers and claims with limits; cue the rest in three to eight words.
 3. **Predict sequences** where the outcome is guessable.
 4. **Exploration segments:** the question, two or three moves with their preset keys, a hard timebox, the answer and the reset.
 5. **Capture prompts** where a later stop uses the room's answer.
 6. **Video cues** with their audio mode.
 7. **Transitions** between sections, following [Transitions](#transitions).
-8. **Close, fully scripted (about 30 seconds):** call back to the hook's question, state the answer and the next action.
+8. **Close, fully scripted (about 30 seconds):** return to the opening's frame, state the answer and the next action.
 9. **Fallbacks:** one line for every live run and capture.
 
 Bind each entry to its stop and beat identifier, so the presenter-view notes (the stop list's beat notes) and the script are the same text.
@@ -66,7 +66,7 @@ For every clip, script the setup (why recorded, what it answers), the chapter ke
 
 ## Transitions
 
-The presenter carries every turn, so each boundary needs a spoken bridge; if a listener would be lost without the stop title, the bridge is missing. Open each section from what the room already holds and move to what is new: bridge from the question the last stop answered or left open to the next stop's question, before touching its controls. Link by reason ("therefore", or "but" where the sources establish the tension), not sequence ("and then"). A recap is not a link, and a transition never adds a claim the sources do not support. Avoid read-out titles, slogans, agenda lines ("Next, I will talk about") and callbacks the audience must decode; a plain signpost is fine.
+The presenter carries every turn, so each boundary needs the spoken link the outline names for it; if a listener would be lost without the stop title, the bridge is missing. Open each section from what the room already holds and move to what is new: bridge from the question the last stop answered or left open to the next stop's question, before touching its controls. Link by reason ("therefore", or "but" where the sources establish the tension), not sequence ("and then"). A recap is not a link, and a transition never adds a claim the sources do not support. Avoid read-out titles, slogans, agenda lines ("Next, I will talk about") and callbacks the audience must decode; a plain signpost is fine.
 
 Crossing into code, start from the behavior just shown and name where it lives ("That rejection happens in the installer's name check"), establishing file and function before detail. Inside code, narrate one highlighted block at a time and name each new file or function as the view changes. Crossing out, carry the mechanism back to its consequence or the next question.
 

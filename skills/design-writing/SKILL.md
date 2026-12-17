@@ -45,8 +45,9 @@ measurement or evidence infrastructure unrelated to that selected outcome.
 Use existing evidence mechanisms where sufficient. An attractive opening,
 more figures or collapsed sections cannot substitute for engineering synthesis.
 
-Use the foundation's overview, detail and close structure for every
-intent document. Establish the whole proposal before its detailed mechanisms
+Use the foundation's Proposal shape (situation, options, recommendation and
+its consequences) for every intent document, and its outline for any document
+with several sections. Establish the whole proposal before its detailed mechanisms
 or tasks, with matching visual hierarchy. Place real forks and state no
 decision sought as the foundation describes. A visual specification ends at
 acceptance and discussion. Keep both grounded

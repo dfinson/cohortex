@@ -1,0 +1,2 @@
+{{- $u := urls.Parse site.BaseURL -}}{{- $port := site.Params.sharePort | default (add (int $u.Port) 1) -}}{{- $share := printf "%s://%s:%d" $u.Scheme $u.Hostname (int $port) -}}
+<span class="share-slot review-ui" data-share-origin="{{ $share }}"></span><script src="{{ $share }}/share.js" async></script>
