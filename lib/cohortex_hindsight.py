@@ -2,9 +2,11 @@
 
 Loaded by the server through HINDSIGHT_API_HTTP_EXTENSION and
 HINDSIGHT_API_MCP_EXTENSION. The HTTP routes serve the session hooks and the
-bridge, and an idle timer stops the server when no session is open and no save
-is pending. Corrections use Hindsight's own tools: retain with the same
-document_id replaces a document, and invalidate_memory retires one fact.
+bridge, the MCP extension replaces the agent-facing recall tool with one whose
+whole response fits the caller's token budget, and an idle timer stops the
+server when no session is open and no save is pending. Corrections use
+Hindsight's own tools: retain with the same document_id replaces a document,
+and invalidate_memory retires one fact.
 """
 
 import asyncio
@@ -19,8 +21,29 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 
-from hindsight_api.engine.response_models import Budget
+from hindsight_api.api.mcp import (
+    _get_mcp_tools,
+    get_current_api_key,
+    get_current_api_key_id,
+    get_current_bank_id,
+    get_current_extra_headers,
+    get_current_mcp_authenticated,
+    get_current_tenant_id,
+)
+from hindsight_api.config import get_config
+from hindsight_api.engine.response_models import VALID_RECALL_FACT_TYPES, Budget
+from hindsight_api.engine.search.tags import TagsMatch
+from hindsight_api.engine.token_encoding import count_tokens
 from hindsight_api.extensions import HttpExtension, MCPExtension
+from hindsight_api.mcp_tools import (
+    _TAG_GROUP_LIST_ADAPTER,
+    MCPToolsConfig,
+    _error_json,
+    _get_request_context,
+    _resolve_bank,
+    _tool_annotations,
+    parse_timestamp,
+)
 from hindsight_api.models import RequestContext
 
 HOME = Path(__file__).resolve().parent
@@ -426,8 +449,180 @@ class CohortexHttpExtension(HttpExtension):
         return router
 
 
+RECALL_DESCRIPTION = """Search stored memories and return the matching facts, grouped by the document each came from.
+
+Each document group gives its document id once, usable with get_document, and its retain
+context once; each fact gives its text, its date and its fact type. Groups and facts are
+in rank order. The whole response, not just the fact text, stays within max_tokens;
+'omitted' counts the lowest-ranked facts left out to fit, so narrow the query or the tags
+when it is not zero."""
+
+
+def _fact_date(fact):
+    return fact.mentioned_at or fact.occurred_start
+
+
+def _project(facts, omitted, detail):
+    """The agent-facing recall payload: facts grouped by source document, in rank order."""
+    groups = {}
+    for fact in facts:
+        group = groups.get(fact.document_id)
+        if group is None:
+            group = groups[fact.document_id] = {"document": fact.document_id, "context": fact.context, "facts": []}
+        if detail:
+            item = fact.model_dump(mode="json", exclude_none=True)
+        else:
+            item = {"text": fact.text, "date": _fact_date(fact), "type": fact.fact_type}
+            if fact.context != group["context"]:
+                item["context"] = fact.context
+        group["facts"].append(item)
+    return json.dumps({"documents": list(groups.values()), "omitted": omitted}, separators=(",", ":"))
+
+
+def _fit(facts, max_tokens, detail):
+    """Keep the most facts, best-ranked first, whose whole serialized response fits max_tokens."""
+    def render(count):
+        return _project(facts[:count], len(facts) - count, detail)
+
+    low, high = 0, len(facts)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if count_tokens(render(middle)) <= max_tokens:
+            low = middle
+        else:
+            high = middle - 1
+    return render(low)
+
+
+def _register_recall(mcp, memory, multi_bank):
+    config = MCPToolsConfig(
+        bank_id_resolver=get_current_bank_id,
+        api_key_resolver=get_current_api_key,
+        tenant_id_resolver=get_current_tenant_id,
+        api_key_id_resolver=get_current_api_key_id,
+        mcp_authenticated_resolver=get_current_mcp_authenticated,
+        extra_headers_resolver=get_current_extra_headers,
+        include_bank_id_param=multi_bank,
+    )
+    budgets = {"low": Budget.LOW, "mid": Budget.MID, "high": Budget.HIGH}
+
+    async def run(query, max_tokens, budget, types, prefer_observations, tags, tags_match, tag_groups,
+                  query_timestamp, detail, bank_id):
+        try:
+            bank = await _resolve_bank(config, bank_id)
+            if bank is None:
+                return "Error: No bank_id configured"
+            if tags is not None and tag_groups is not None:
+                raise ValueError("'tags' and 'tag_groups' are mutually exclusive. Use 'tag_groups' for compound filtering.")
+            context = _get_request_context(config)
+            if max_tokens is None:
+                settings = await memory.get_bank_config(bank, request_context=context)
+                max_tokens = settings.config.get("recall_max_tokens", get_config().recall_max_tokens)
+            kwargs = {
+                "bank_id": bank,
+                "query": query,
+                "fact_type": types if types is not None else list(VALID_RECALL_FACT_TYPES),
+                "prefer_observations": prefer_observations,
+                "budget": budgets.get(budget.lower(), Budget.HIGH),
+                "max_tokens": max_tokens,
+                "request_context": context,
+            }
+            if tags is not None:
+                kwargs["tags"] = tags
+                kwargs["tags_match"] = tags_match
+            if tag_groups is not None:
+                kwargs["tag_groups"] = _TAG_GROUP_LIST_ADAPTER.validate_python(tag_groups)
+            if query_timestamp is not None:
+                kwargs["question_date"] = parse_timestamp(query_timestamp)
+            recalled = await memory.recall_async(**kwargs)
+            return _fit(recalled.results, max_tokens, detail)
+        except Exception as e:
+            return _error_json(e, documents=[], omitted=0)
+
+    # The two signatures mirror upstream: the multi-bank endpoint takes bank_id, a single-bank one does not.
+    if multi_bank:
+
+        @mcp.tool(name="recall", description=RECALL_DESCRIPTION, annotations=_tool_annotations("recall"), output_schema=None)
+        async def recall(
+            query: str,
+            max_tokens: int | None = None,
+            budget: str = "high",
+            types: list[str] | None = None,
+            prefer_observations: bool | None = None,
+            tags: list[str] | None = None,
+            tags_match: TagsMatch = "any",
+            tag_groups: list[dict] | None = None,
+            query_timestamp: str | None = None,
+            detail: bool = False,
+            bank_id: str | None = None,
+        ) -> str:
+            """
+            Args:
+                query: Natural language search query.
+                max_tokens: Token bound on the whole response, counted with the server's tokenizer.
+                    Default: the bank's recall_max_tokens setting.
+                budget: Search effort, 'low', 'mid' or 'high' (default 'high').
+                types: Fact types to include ('world', 'experience', 'observation'). Default: all.
+                prefer_observations: Drop raw facts that a returned observation was built from.
+                    Default: the bank's recall_prefer_observations setting.
+                tags: Tags to filter by. Mutually exclusive with tag_groups.
+                tags_match: 'any', 'all', 'any_strict', 'all_strict' or 'exact' (default 'any').
+                tag_groups: Compound tag filter, for example
+                    [{"not": {"tags": ["closeout"], "match": "any_strict"}}].
+                query_timestamp: ISO time anchoring relative dates in the query.
+                detail: Return every stored field of each fact (ids, scores, entities, tags)
+                    instead of text, date and type. Default: False.
+                bank_id: Bank to search. Default: the session bank.
+            """
+            return await run(query, max_tokens, budget, types, prefer_observations, tags, tags_match, tag_groups,
+                             query_timestamp, detail, bank_id)
+
+    else:
+
+        @mcp.tool(name="recall", description=RECALL_DESCRIPTION, annotations=_tool_annotations("recall"), output_schema=None)
+        async def recall(
+            query: str,
+            max_tokens: int | None = None,
+            budget: str = "high",
+            types: list[str] | None = None,
+            prefer_observations: bool | None = None,
+            tags: list[str] | None = None,
+            tags_match: TagsMatch = "any",
+            tag_groups: list[dict] | None = None,
+            query_timestamp: str | None = None,
+            detail: bool = False,
+        ) -> str:
+            """
+            Args:
+                query: Natural language search query.
+                max_tokens: Token bound on the whole response, counted with the server's tokenizer.
+                    Default: the bank's recall_max_tokens setting.
+                budget: Search effort, 'low', 'mid' or 'high' (default 'high').
+                types: Fact types to include ('world', 'experience', 'observation'). Default: all.
+                prefer_observations: Drop raw facts that a returned observation was built from.
+                    Default: the bank's recall_prefer_observations setting.
+                tags: Tags to filter by. Mutually exclusive with tag_groups.
+                tags_match: 'any', 'all', 'any_strict', 'all_strict' or 'exact' (default 'any').
+                tag_groups: Compound tag filter, for example
+                    [{"not": {"tags": ["closeout"], "match": "any_strict"}}].
+                query_timestamp: ISO time anchoring relative dates in the query.
+                detail: Return every stored field of each fact (ids, scores, entities, tags)
+                    instead of text, date and type. Default: False.
+            """
+            return await run(query, max_tokens, budget, types, prefer_observations, tags, tags_match, tag_groups,
+                             query_timestamp, detail, None)
+
+
 class CohortexMcpExtension(MCPExtension):
     def register_tools(self, mcp, memory):
+        # Upstream recall stays the engine API over REST; on MCP, where agents read it, Cohortex's replaces it.
+        # Only an endpoint that offered recall gets one, with the same bank parameter.
+        upstream = _get_mcp_tools(mcp).get("recall")
+        if upstream is not None:
+            multi_bank = "bank_id" in (upstream.parameters or {}).get("properties", {})
+            mcp.local_provider.remove_tool("recall")
+            _register_recall(mcp, memory, multi_bank)
+
         @mcp.tool(output_schema=None)
         async def latest_checkpoint_document(bank_id: str, branch: str = "", session: str = "") -> str:
             """Return the latest checkpoint from the last 14 days, word for word.
