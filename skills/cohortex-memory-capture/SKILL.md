@@ -30,7 +30,7 @@ Call `retain` once per document with:
 - `bank_id`: the repository bank named by the start hook, or `global` for user preferences, host or environment guidance and work outside a repository.
 - `content`: the document, readable on its own. Keep each claim's scope, conditions, exceptions, dates, attribution and evidence status together. Say whether a result was executed or reported.
 - `document_id`: a stable, descriptive identifier such as `decision:hindsight-default-model`. Saving again under the same identifier replaces that document, so a retry never duplicates.
-- `timestamp`: when the decision, outcome or failure happened, in ISO 8601.
+- `timestamp`: when the decision, outcome or failure happened, as a full ISO 8601 timestamp with time and zone (for example `2026-11-23T10:17:03Z`), never a bare date.
 - `tags`: one `kind:` tag (`kind:decision`, `kind:outcome`, `kind:failed-approach`, `kind:preference`, `kind:environment` or `kind:checkpoint`), plus `repo:<bank>`, and `session:<id>` and `branch:<name>` where they apply.
 - `context`: a short phrase naming the subject.
 

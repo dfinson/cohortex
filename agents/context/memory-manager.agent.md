@@ -58,7 +58,7 @@ Process notes oldest first. For each selected note call `retain` with:
 - `bank_id`: the destination bank.
 - `document_id`: `bm:<project>:<permalink>`, so a rerun replaces the document instead of duplicating it.
 - `content`: the note's title and body (its latest section or revision), with its links kept as written.
-- `timestamp`: the note's own date (frontmatter date, the date in its title or permalink, or the file's modified time, in that order).
+- `timestamp`: the note's own time as a full timestamp with its zone, never a bare date. Use, in this order, a frontmatter capture time with a zone, a time in the file name (for example `20261123T101703Z` or `-1017`), then the file's modified time when it falls on the date the note records. When only a date is known, place the note after the earlier revisions of its series and before the later ones, so revision order survives.
 - `tags`: the note's own tags, `kind:` from its type or folder (`kind:checkpoint` for checkpoints, tagged also with `repo:<bank>`, `session:<id>` and `branch:<name>` when the note records them), and `source:basic-memory`.
 - `metadata`: `source_path` (the file's path relative to the project root) and `sha256` (of the file's bytes).
 
