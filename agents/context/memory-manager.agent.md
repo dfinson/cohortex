@@ -58,7 +58,7 @@ Process notes oldest first. For each selected note call `retain` with:
 - `bank_id`: the destination bank.
 - `document_id`: `bm:<project>:<permalink>`, so a rerun replaces the document instead of duplicating it.
 - `content`: the note's title and body (its latest section or revision), with its links kept as written.
-- `timestamp`: the note's own time as a full timestamp with its zone, never a bare date. Use, in this order, a frontmatter capture time with a zone, a time in the file name (for example `20261123T101703Z` or `-1017`), then the file's modified time when it falls on the date the note records. When only a date is known, place the note after the earlier revisions of its series and before the later ones, so revision order survives.
+- `timestamp`: the note's own time as a full ISO 8601 timestamp with its zone, never a bare date. The note's recorded date is its frontmatter date, or else the date in its title, permalink or file name. Take the time, in this order, from a frontmatter field recording when the note was written (`captured_at`, `capture_time` or `created`, not a source cutoff or merge time), a time in the file name (`20261123T101703Z` as written, `2026-11-04 2156` in the machine's local zone), then the file's modified time when it falls on the recorded date in UTC or in local time. When only the date is known, use 12:00 local time on that date plus the note's revision number in minutes. A note with no recorded date takes its file's modified time. Report both of these last two cases as approximate.
 - `tags`: the note's own tags, `kind:` from its type or folder (`kind:checkpoint` for checkpoints, tagged also with `repo:<bank>`, `session:<id>` and `branch:<name>` when the note records them), and `source:basic-memory`.
 - `metadata`: `source_path` (the file's path relative to the project root) and `sha256` (of the file's bytes).
 
@@ -68,7 +68,7 @@ Process notes oldest first. For each selected note call `retain` with:
 
 Write `migration-manifest.md` at the root of each source project's folder. It lists every note that stayed on disk with its reason, and every moved note with its document ID. This is the one file migration writes there.
 
-Report per project: notes moved, notes left with their reasons, failed operations and their errors, and any note whose operation completed but yielded no facts (`get_document` shows no memory units). A note that yielded nothing or lacked a date is a loss to report, not to hide.
+Report per project: notes moved, notes left with their reasons, failed operations and their errors, and any note whose operation completed but yielded no facts (`get_document` shows no memory units). A note that yielded nothing is a loss to report, not to hide. List the notes whose time is approximate.
 
 ## Bank administration
 
