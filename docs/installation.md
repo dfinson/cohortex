@@ -50,7 +50,18 @@ npx cohortex --agents sparring-partner,the-nitcracker
 
 Agent selection controls which agent instructions are refreshed. Every selection includes the complete supporting tools, bundled skills and Hindsight memory. Existing unrelated agent definitions and rule registrations are preserved.
 
-Foreman's selection includes its dashboard and CodeBurn. Interactive Presentation's selection includes the prerequisites for its complete experience.
+Interactive Presentation's selection includes the prerequisites for its complete experience. Factory's selection includes its turn-end check: a Factory run that reports done while a relevant check is failing or pending is refused once.
+
+## Foreman's dashboard
+
+Factory and Foreman run without a dashboard. Foreman coordinates lanes through session tools and the code host, and records them in a lane ledger under `~/.cohortex/foreman`. The dashboard is an add-on that shows lanes, decisions and spend in a browser.
+
+- A first install with Foreman has no dashboard. Add it with `--dashboard`, which also installs CodeBurn for its Spend view.
+- A reinstall without either option keeps an existing dashboard and updates it.
+- `--no-dashboard`, or a reinstall that leaves Foreman out, removes the dashboard program, its lane tools MCP server and its stop hook. Foreman's settings and lane history in `~/.cohortex/foreman` and CodeBurn stay.
+- Both options apply only with Foreman, and only one at a time. Anything else is refused before your system changes.
+
+The plan says whether the dashboard will be installed, kept or removed.
 
 ## Command reference
 
@@ -61,6 +72,8 @@ Install agents, supporting tools, skills and Hindsight memory.
 
 Options:
   --agents NAME,NAME   Select agents (default: all)
+  --dashboard         Install Foreman's dashboard and CodeBurn (needs foreman)
+  --no-dashboard      Remove Foreman's dashboard (needs foreman)
   --list              List available agents
   --yes, -y           Approve the printed plan
   --dry-run           Print the plan and exit before downloads or writes

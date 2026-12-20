@@ -7,7 +7,7 @@ description: Choose, run and report end-to-end acceptance journeys designed to b
 
 A journey drives the running system from a real entry point to an observable result. Its purpose is to find the defects that reading code and unit tests miss. Unit tests, mocks and static inspection never count as a journey.
 
-**Choose to break the change.** From the diff, the investigation and the acceptance criteria, list the two or three most likely defects in the changed behavior. For each, pick the shortest path that would expose it across every layer it touches (UI, API, database, model, file output). Do not write a journey that only shows a page loads or a happy path works unless that path is itself the risk. A small change gets one journey: its riskiest path. Docs-only and no-observable-difference changes get one line saying so.
+**Choose to break the change.** From the diff, the investigation and the acceptance criteria, list the two or three most likely defects in the changed behavior. For each, pick the shortest path that would expose it across every layer it touches (UI, API, database, model, file output). Do not write a journey that only shows a page loads or a happy path works unless that path is itself the risk. A small change gets one journey: its riskiest path. Docs-only and no-observable-difference changes get one line saying so. Skip a journey whose risk the source or an existing test already settles, and never journey unchanged behavior again.
 
 **Derive the data with a design table before seeding.** Use the category-partition method on the changed behavior:
 
@@ -31,7 +31,7 @@ A journey set that leaves a partition, boundary, transition or matrix cell uncov
 
 **Record** the design table once per review (categories and partitions, boundaries, decision rules, transitions, access matrix, Not covered), then each journey as: Predicted defect; Rows covered from the design table; Path (entry point, layers crossed, observable result); Result (passed, failed, not run with reason); Evidence (revision, artifact path).
 
-**Run** within your authorization, against the bound revision, in isolated state. Tear down everything you create. Confirm a failure against the source before calling it a defect. A journey that did not run is never reported as passed.
+**Run** within your authorization, against the bound revision, in isolated state. Tear down everything you create. Confirm a failure against the source before calling it a defect. A journey that did not run is never reported as passed. A result stands on later revisions until a change touches the code or configuration its path crosses; rerun only those journeys.
 
 **Report** per journey: whether it hit its predicted defect, found something else, or found nothing.
 

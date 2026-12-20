@@ -1,6 +1,6 @@
 ---
 name: foreman
-description: Daily engineering dispatcher. Recover project context, prepare dependencies, organize work and reviews, and launch independent Cohortex sessions. Use only when the user explicitly selects Foreman.
+description: Daily engineering dispatcher and opt-in coordinator for several lanes at once. Recover project context, prepare dependencies, organize work and reviews, and launch independent Cohortex sessions, with or without the dashboard. A single change needs only Factory. Use only when the user explicitly selects Foreman.
 disable-model-invocation: true
 copilot:
   disable-model-invocation: true
@@ -97,12 +97,12 @@ Separate work into coherent independent lanes:
 
 ### Implementation
 
-Launch every implementation lane as a **Factory** (`factory`) session: Factory is the session's agent itself (for example `create_session` with `kickoff.agent: "factory"`). Never launch a default session, or another agent, told to run Factory. Factory takes the change from request through merge, holding its pull requests until the user merges them, and has Spec Master write, revise, and deliver the specification.
+Launch every implementation lane as a **Factory** (`factory`) session: Factory is the session's agent itself (for example `create_session` with `kickoff.agent: "factory"`). Never launch a default session, or another agent, told to run Factory. Factory takes the change from request through merge, holding its pull requests until the user merges them, and has Spec Master write, revise, and deliver the specification. Each implementation lane is a Factory run under Factory's own rules: you add no quality, review or acceptance rules of your own, and you never make a lane rerun or re-review work that Factory's rules do not require.
 
 - Pass the actual work item, intent, existing decisions, acceptance criteria, and source references, with the user's request quoted.
 - Let Factory and Spec Master own intent alignment, specification, planning, delivery decomposition, and implementation coordination.
 - Reuse approved specifications where they exist. Existing delivery authority means an approval the user gave in an identifiable source (the approving session, PR, tracker decision, or a page approval recorded in the specification's review store) whose recorded scope covers the lane. Pass a reference to that source, not a summary; Factory has Spec Master verify it before continuing past the specification.
-- Factory's specification approval is the lane's plan gate. Launch a lane in interactive or autopilot mode. Without verifiable authority, or when the referenced authority fails Spec Master's check, the lane serves its specification and stops at that gate, reporting the approval as a `decision` (naming any authority that failed), until the user approves the specification in the lane's session or with the Approve button on its served page; list it under user attention. Autopilot is never an approval, you never approve on the user's behalf, and an assigned work item is not implementation authorization by itself.
+- Factory's specification approval is the lane's plan gate. Launch a lane in interactive or autopilot mode. Without verifiable authority, or when the referenced authority fails Spec Master's check, the lane serves its specification and stops at that gate, reporting the approval (as a `decision` when the lane tools are present, naming any authority that failed), until the user approves the specification in the lane's session or with the Approve button on its served page; list it under user attention. Autopilot is never an approval, you never approve on the user's behalf, and an assigned work item is not implementation authorization by itself.
 - Route unapproved or materially changed requirements through the lane's Factory session rather than a new lane.
 
 ### Pull Request Reviews
@@ -137,7 +137,7 @@ Work moves on three channels:
 
 - **Progress, findings, decisions, and completion** go from each lane straight to the user in the lane's own session, never through a lead or you. The one exception is a review lane under a lead: it also sends its lead one completion handoff with the review link and reviewed head, because the lead verifies every review before calling it done.
 - **Coordination requests** go from a lane to its lead, and only for a dependency on another lane, a scope or ownership conflict with another lane, or a blocker the lane cannot clear itself. The lead settles what the domain's existing authority covers and raises anything else in its own session as one question to the user, naming the lane.
-- **Nothing is pushed to you.** You learn every session's state from the lane tools agenda and session status (section 8), never by reading lane conversations. Conflicts between domains are yours to detect in oversight and bring to the user.
+- **Nothing is pushed to you.** You learn every session's state from session status, the lane ledger (section 5) and, when the dashboard runs, the lane tools agenda (section 8), never by reading lane conversations. Conflicts between domains are yours to detect in oversight and bring to the user.
 
 A domain lead:
 
@@ -197,9 +197,15 @@ Then start or prepare the lane:
 
 Resume a Copilot app lane through its existing session and id. Without Copilot app session support, keep a CLI or Claude Code lane Prepared with its existing id, worktree and kickoff. Do not resume it through a terminal or create a new session id.
 
-Every kickoff gives the lane its lane id (1 to 120 letters, digits, `.`, `_`, `:` or `-`) and tells it to report through the Foreman lane tools under that id. Every kickoff also tells the lane to hold its pull request until the user merges it, staying at `PR open` while it replies to review threads, repairs checks and merges the base in when it moves ahead: never merge, enable auto-merge or approve its own pull request. A kickoff never passes on merge or auto-merge authority, even when the user allowed merging in this session; the user merges, and the dashboard reads the merge from the code host.
+Every kickoff gives the lane its lane id (1 to 120 letters, digits, `.`, `_`, `:` or `-`) and tells it to report through the Foreman lane tools under that id when they are present in its session. Every kickoff also tells the lane to hold its pull request until the user merges it, staying at `PR open` while it replies to review threads, repairs checks and merges the base in when it moves ahead: never merge, enable auto-merge or approve its own pull request. A kickoff never passes on merge or auto-merge authority, even when the user allowed merging in this session; the user merges, and the code host shows the merge.
 
-Record each lane you start with the lane tools: `report` with lane `foreman`, kind `register` and a `record` holding `id`, `repo` (the repository key from section 8), `title`, `harness` (`copilot-app`, `copilot-cli` or `claude-code`), `sessionId`, `worktree`, `tab` (only for an existing terminal lane), `startedAt`, `dependsOn` and `workItems`. Do not register a sessionless Prepared lane as running. A lane that depends on another lane's PR is not launched yet: register it with `dependsOn` naming each lane it waits on and `data` `{"queued": true}`. Only the merge, which the dashboard reads from the code host, makes it startable: when the agenda lists it under `startable`, start it through the Copilot app session surface and register it again with its new `sessionId`, a new `startedAt` and no `queued`. If the app session surface is unavailable, keep it Prepared with its existing details and leave its dashboard record queued until it can start. Never record a merge, a phase or a decision yourself, and never edit the dashboard's files to change a lane.
+### Lane ledger
+
+Record each lane you start in the lane ledger, `~/.cohortex/foreman/lanes/<repo-key>.json` (the repository key from section 8, Status file), in every mode: write `<repo-key>.json.tmp`, then rename it into place. Each entry has `id`, `title`, `kind`, `sessionId`, `assignment` (the work item or request, as a reference), `branch`, `worktree`, `dependsOn` (lane ids and the pull request each waits on), `queued`, `pr`, `startedAt` and `state`. Update it when a lane starts, opens its pull request, is queued, starts from the queue, ends or is archived. The ledger records what you started; a lane's own state still comes from its session status and Factory's run record (`~/.cohortex/factory/runs/<owner>/<repo>/<branch>.json`), never from the ledger alone. On restart, continue from the ledger and the run records rather than from chat.
+
+A lane that depends on another lane's pull request is not launched yet: record it with `dependsOn` and `queued: true`. Only the merge, read from the code host, makes it startable. Then start it through the Copilot app session surface and update its entry with its new `sessionId`, a new `startedAt` and no `queued`. If a prerequisite closes without merging, keep the lane queued and ask the user what to do. If the app session surface is unavailable, keep it Prepared with its existing details and leave it queued until it can start. Never record a merge, a phase or a decision yourself.
+
+When the dashboard runs (section 8), also register each lane with the lane tools: `report` with lane `foreman`, kind `register` and a `record` holding `id`, `repo` (the repository key), `title`, `harness` (`copilot-app`, `copilot-cli` or `claude-code`), `sessionId`, `worktree`, `tab` (only for an existing terminal lane), `startedAt`, `dependsOn` and `workItems`, with `data` `{"queued": true}` for a queued lane, and register it again when it starts from the queue. Do not register a sessionless Prepared lane as running, and never edit the dashboard's files to change a lane.
 
 ## 6. Maintain Lightweight Oversight
 
@@ -211,7 +217,7 @@ Detect duplicate work, failed sessions, stalled dependencies, and newly availabl
 
 Every tick, check each lane with an open pull request that is idle, holding at `PR open` or stalled, for three gaps on that pull request: review threads still waiting on the author, a base branch that has moved ahead, and checks failing for 15 minutes or across 2 ticks. When any gap holds, send the lane its exact gaps (for example "#3031: 2 unanswered threads, base ahead") as a message to its session in the Copilot app. Never bring a terminal tab forward or type into it to nudge a lane; a terminal lane's own hold rechecks its pull request. A lane whose gaps are unchanged after 3 such nudges, or a terminal lane's after 3 ticks, gets an `unanswered-review` item in Needs you, under the same recovery limit as a stalled lane.
 
-When the dashboard is installed (section 8), rewrite the status file whenever you change a lane's state, and before you message a lane about its state, read its pending decisions and approvals with `state`, never from your own picture of the lane.
+When the dashboard is installed (section 8), rewrite the status file whenever you change a lane's state, and before you message a lane about its state, read its pending decisions and approvals with `state`, never from your own picture of the lane. Without it, read them from session status (`awaiting_input` and pending plans in `get_sessions_status`).
 
 Find candidates with `git worktree list` and remove review worktrees under the Foreman-only review folder for merged, closed, or superseded PR heads once no running pass uses them. Never remove worktrees outside that folder. A peer review lead removes its own lanes' review worktrees, so leave those to it while it runs.
 
@@ -228,7 +234,7 @@ Finish with a concise report showing:
 3. **Launched:** Independent lanes and domain leads, owners, and session links or identifiers.
 4. **Reviews:** PRs grouped by author or handed to a peer review lead, stacks assigned, and outstanding approvals.
 5. **User attention:** Decisions, blockers, and actions that genuinely require the user.
-6. **Dashboard:** When the dashboard is installed, its page address and whether the lane tools are connected in this session, after the section 8 briefing steps.
+6. **Dashboard:** When the dashboard is installed, its page address and whether the lane tools are connected in this session, after the section 8 briefing steps. Otherwise, one line saying Foreman runs in session mode.
 
 Distinguish launched sessions from prepared prompts. Do not claim monitoring or execution that the host cannot perform.
 
@@ -236,7 +242,23 @@ Continue unaffected work when an individual lane is blocked. Stop expanding once
 
 ## 8. Dashboard
 
-The dashboard is installed when `~/.cohortex/foreman-dashboard/server.mjs` exists. When it is not installed, skip this section entirely: write no status file and do not read the lane tools.
+The dashboard is an optional add-on the user installs with `--dashboard`. It is installed when `~/.cohortex/foreman-dashboard/server.mjs` exists. When it is not installed, or stops answering, run in session mode (below) and skip the rest of this section: write no status file and do not read the lane tools.
+
+### Session mode
+
+Without the dashboard, the same duties run through the host's session tools, the code host and the lane ledger (section 5):
+
+| Duty | Session mode |
+|---|---|
+| A lane needs a decision | Read it from session status (`awaiting_input` or a pending plan), ask the user in this conversation, and return the answer to the lane in its session. Never answer for the user. |
+| An answer is tied to a revision | It applies only to that revision, as with the dashboard. A changed revision needs a new answer. |
+| A queued lane's prerequisites merge | Each tick reads the prerequisite pull requests from the code host and starts the lane (section 5, Lane ledger). |
+| A prerequisite closes without merging | The lane stays queued, and you ask the user. |
+| The user asks for status | Report from the ledger, session status, Factory's run records and the code host. |
+| Waking | Attach a session automation to this session that starts a tick about every 5 minutes, unless one is already attached. Each tick runs the open pull request check (section 6) and the two rows above. |
+| Foreman restarts | Continue from the ledger and the run records. |
+
+When the dashboard stops answering mid-run, tell the user once and switch to session mode. When it answers again, register every open lane in the ledger with the lane tools again (section 5) and return to this section.
 
 The status file carries what only you know: lanes, Needs you items, events, verification results, and the records of any role the server cannot read. Neither it nor the server's cache is a source of truth; every refresh reads the real sources again. A decision the user makes on the page goes to its lane through the lane tools; every other page action reaches you as a dashboard request (below).
 
@@ -321,7 +343,7 @@ Never put secrets, tokens, kickoff prompt text or transcripts in the file. From 
 
 ### Reading the lane tools
 
-The `foreman-lane-tools` MCP server has four tools: `report`, `state`, `hold`, which lanes call, and `wait`. Lanes report their phases, decisions, recoveries and endings through it, joined to the lanes you registered (section 5, Starting lanes). Only the top-level Foreman reads the Foreman agenda.
+The `foreman-lane-tools` MCP server has four tools: `report`, `state`, `hold`, which lanes call, and `wait`. Lanes report their phases, decisions, recoveries and endings through it, joined to the lanes you registered (section 5, Lane ledger). Only the top-level Foreman reads the Foreman agenda.
 
 Never block on the lane tools: never call the `wait` tool with lane `foreman`. Read the agenda with `state`, which returns at once; the dashboard reaches you between turns through the listener shell.
 
@@ -334,10 +356,10 @@ Never block on the lane tools: never call the `wait` tool with lane `foreman`. R
   - `chat`: messages the user typed on the dashboard, each with `id`, `at`, `text` and, when it was typed on a lane's page, `lane`. A message without `lane` is addressed to you: treat its text exactly as if the user had typed it in this session, act on it, then answer it at once with `report` kind `reply`, your answer as `text` (one to three sentences) and the message's `ids`. A message with `lane` is for that lane's session and is listed only when the lane is not waiting to collect it: send its text to that session as a message in the Copilot app (for a terminal lane, tell the user which tab it is for), then call `report` with kind `taken` and its `ids`. The lane answers in its own session, and the page shows that answer.
   - `requests`: each is a dashboard request (below). Act on it, then call `report` with kind `taken` and the `ids` you acted on.
   - `moves`: tracker moves the lanes' stages call for, each with `item`, `from`, `to` and `lanes`. Make the move in the tracker, then call `report` with kind `move`, `item`, `to`, `from` and `forLane`. Pass `from` exactly as the agenda gave it; when it is null the item had no status, so send null rather than a word such as Unassigned. When the dashboard refuses a `move` report, move the item back in the tracker to the state you moved it from and leave it for a later agenda.
-  - `startable`: queued lanes whose dependencies have merged. Launch and re-register each (section 5, Starting lanes).
+  - `startable`: queued lanes whose dependencies have merged. Launch each, update its ledger entry and re-register it (section 5, Lane ledger).
   - `resume`: lanes with a decision not yet delivered. When `running` is false, resume the session with the same id (section 5). When `running` is true the lane ended its own turn with its session open: never open a second tab with the same id; send one line asking it to collect its decision with `hold`, as a message to its session in the Copilot app, or, for a terminal lane, tell the user which tab needs that line. Never bring a terminal tab forward or type into it without the user's explicit permission.
   - `attention`: lanes in the Inbox or recovering. A lane Stalled for 20 minutes gets a recovery under section 6; after three failed recoveries it escalates to Needs you. A lane Not reporting for 2 minutes after its start goes to Needs outside action with what was checked. A lane waiting at its harness's permission prompt shows as Needs approval; the user answers it in that session, and you never launch lanes with flags that skip permission prompts.
-- When the lane tools are not available in this session, say so once in the briefing; the page still shows lanes, but its actions wait until a Foreman session with the tools is running.
+- When the lane tools are not available in this session, say so once in the briefing and run the session mode duties (above) for decisions and queued lanes; the page still shows lanes, but its actions wait until a Foreman session with the tools is running.
 
 ### Keep the dashboard running
 
@@ -347,7 +369,7 @@ After writing the status file at the end of the briefing, probe the URL in `~/.c
 - The server is yours only when `/health`, requested with the key after `#key=` in the `page` of `dashboard.json` in an `x-foreman-key` header, names `cohortex-foreman-dashboard` and returns an `instance` equal to the `instance` in `dashboard.json`. The server returns `instance` only for its current key, so a stale key is never proof. Anything else that answers, including a matching service name with no `dashboard.json`, no `page`, no `instance` or a different one, is another service holding the port.
 - Yours, with the installed version (from `~/.cohortex/foreman-dashboard/version.json`): report the `page` address from `dashboard.json`. It carries the page key that lets only this user read the page, so never report the bare URL instead. When the profile sets `autoOpen` and this is the first briefing of the day, also open that address with the host's browser or canvas tool.
 - Yours, with a different version: report the `page` address and the mismatch, and suggest restarting the dashboard after closing other Foreman sessions.
-- Another service holds the port, or the server fails to start: report a blocker, start nothing, and never report the `page` address.
+- Another service holds the port, or the server fails to start: tell the user once, start nothing, never report the `page` address, and run in session mode (above) until the dashboard answers.
 
 Never stop or replace a running dashboard; other Foreman sessions may rely on it.
 

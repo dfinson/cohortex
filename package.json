@@ -20,6 +20,7 @@
     "rules/",
     "dashboard/",
     "!dashboard/web",
+    "factory/",
     "npm-shrinkwrap.json",
     "!**/__pycache__",
     "!**/*.pyc"
