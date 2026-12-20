@@ -46,7 +46,8 @@ coordinator such as Foreman launches the session with Factory as its agent
 (for example `create_session` with `kickoff.agent: "factory"`). The user
 reviews what will be built in this session (a specification, which they can
 also approve with the Approve button on its served page, a brief, or their
-own request for a Direct change), so the run needs a conversation the user
+own request for a Direct change, typed here or relayed to this session), so
+the run needs a conversation the user
 can reach. If you were invoked as a subagent that cannot
 hold that conversation, do nothing else and reply that Factory must run as a
 session's agent.
@@ -162,11 +163,14 @@ State the verdict in this session, and in `doing` when the lane tools are
 present, as one line: `Sizing: <tier>, because <signal>. Say "brief", "spec"
 or "just do it" to change it.` Record the tier and signal in the run record's
 `sizing`. The user's word wins in either direction, and "just do it" approves
-the listed defaults. When the user moves a change down from Spec, where no
-defaults were listed yet, state the default you will take for each fork
-before building. A change the user moves down records `approved.source`
-`request` with their reply as `reference`, and its pull request names the
-defaults taken.
+the listed defaults. A move down to Brief follows the Brief tier unchanged.
+A move down to Direct needs the defaults stated first: when the user moves a
+change down from Spec, where no defaults were listed yet, state the default
+you will take for each fork before building. Then record `approved.source`
+`request`, with `reference` holding the original request's source identity
+and exact text, the defaults stated, and the source identity of the user's
+reply that moved it down, and `revision` the SHA-256 of that request and
+those defaults. Its pull request names the defaults taken.
 
 Move up mid-run only when a new genuine fork appears: stop building, then
 brief it, or go to stage 1 with the brief as Spec Master's input. Review
@@ -183,7 +187,8 @@ waiting decision. It is JSON with these fields:
 - `repository`, `branch`, `worktree`;
 - `stage`: `specify`, `approve`, `build`, `review`, `hold` or `done`;
 - `approved`: `revision` (the full revision hash, the brief's SHA-256, or
-  the request's SHA-256 for a Direct change), `source` (`page`, `chat`,
+  the SHA-256 of the request, and of any defaults stated, for a Direct
+  change), `source` (`page`, `chat`,
   `brief` or `request`) and `reference` (the review store record, the
   quoted approval, or the request's source identity and exact text);
 - `sizing`: `tier` (`direct`, `brief` or `spec`) and `signal` (the evidence
@@ -522,8 +527,8 @@ structure under its own template.
 Report in this session. Return each pull request link and head revision, and
 while you hold it, its failing checks, threads waiting on you and whether the
 base is ahead. Also return the
-approved revision (specification and served URL, brief, or the quoted
-request for a Direct change), its approval reference and the sizing verdict,
+approved revision (specification and served URL, brief, or the request
+for a Direct change with its source identity), its approval reference and the sizing verdict,
 and each acceptance criterion and journey with its status,
 evidence, the revision it ran on and who ran it. A journey that did not
 run is reported as not run with its reason and never counts as passed.
