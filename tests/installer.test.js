@@ -248,6 +248,7 @@ test("root-level pinned skills participate in installer reuse", () => {
 
 test("memory installs, starts, waits, then registers clients", async (t) => {
   const log = [];
+  let expectedReadside = true;
   const saved = { ...deps };
   t.after(() => Object.assign(deps, saved));
   Object.assign(deps, {
@@ -262,7 +263,10 @@ test("memory installs, starts, waits, then registers clients", async (t) => {
     waitUntilReady: async () => log.push("ready"),
     removeUpstreamSkills: () => log.push("skills"),
     register: async () => log.push("register"),
-    registerMemoryHooks: () => log.push("hooks"),
+    registerMemoryHooks: (_launcher, _port, options) => {
+      assert.equal(options.readside, expectedReadside);
+      log.push("hooks");
+    },
     refreshMemoryReadSide: () => log.push("readside"),
     retargetMemoryAliases: () => log.push("aliases"),
   });
@@ -271,6 +275,7 @@ test("memory installs, starts, waits, then registers clients", async (t) => {
   assert.deepEqual(log, [...order, "skills", "register", "hooks", "readside", "aliases"]);
 
   log.length = 0;
+  expectedReadside = false;
   await installMemory({ skills: false, readside: false, memoryPort: 8123 }, {});
   assert.deepEqual(log, [...order, "register", "hooks", "aliases"]);
 

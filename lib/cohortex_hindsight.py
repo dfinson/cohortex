@@ -325,8 +325,11 @@ async def stop_server(memory):
         os._exit(0)
 
 
-async def session_context(memory, bank, branch, session):
+async def session_context(memory, bank, branch, session, readside=True):
+    if not readside:
+        return ""
     parts = [f"Memory bank for this repository: `{bank}`. Name it as bank_id on every memory tool call."]
+    failures = []
     try:
         query = f"Recent decisions, outcomes, failed approaches and open work for {bank}" + (f" on branch {branch}" if branch else "")
         recalled = await memory.recall_async(
@@ -336,15 +339,23 @@ async def session_context(memory, bank, branch, session):
         facts = [f"- {fact.text}" + (f" (source: {fact.document_id})" if fact.document_id else "") for fact in recalled.results]
         if facts:
             parts.append("Recalled from earlier sessions:\n" + "\n".join(facts))
-    except Exception:
-        pass
-    checkpoint = await latest_checkpoint(memory, bank, branch, session)
+    except Exception as error:
+        logger.exception("Cohortex session-start recall failed")
+        failures.append(error)
+    checkpoint = await latest_checkpoint(memory, bank, branch, session, failures)
     if checkpoint:
         parts.append("Latest checkpoint, word for word:\n" + checkpoint)
+    if failures:
+        details = "; ".join(str(error) for error in failures)
+        parts.append(
+            "Hindsight session-start retrieval failed, so this is not an empty result. "
+            "Retry the relevant query with the Hindsight `recall` tool; if it also fails, report the retrieval failure. "
+            f"Error: {details}"
+        )
     return "<cohortex-memory>\n" + "\n\n".join(parts) + "\n</cohortex-memory>"
 
 
-async def latest_checkpoint(memory, bank, branch, session):
+async def latest_checkpoint(memory, bank, branch, session, failures=None):
     since = datetime.now(timezone.utc) - timedelta(days=CHECKPOINT_DAYS)
     base = ["kind:checkpoint", f"repo:{bank}"] + ([f"branch:{branch}"] if branch else [])
     candidates = ([base + [f"session:{session}"]] if session else []) + [base]
@@ -359,7 +370,10 @@ async def latest_checkpoint(memory, bank, branch, session):
                 doc = await memory.get_document(items[0]["id"], bank, request_context=_ctx())
                 if doc and doc.get("original_text"):
                     return doc["original_text"]
-        except Exception:
+        except Exception as error:
+            if failures is not None:
+                logger.exception("Cohortex session-start checkpoint lookup failed")
+                failures.append(error)
             continue
     return ""
 
@@ -605,12 +619,12 @@ class CohortexHttpExtension(HttpExtension):
             return {"ok": True, "sessions": len(state.sessions)}
 
         @hooks.post("/session-start")
-        async def session_start(request: Request, host: str = "copilot", pid: int = 0):
+        async def session_start(request: Request, host: str = "copilot", pid: int = 0, readside: bool = True):
             body = await body_of(request)
             session = _session_of(host, body)
             bank, branch = await asyncio.to_thread(resolve_bank, body.get("cwd"))
             state.touch(f"{host}:{session}", {"bank": bank, "pid": pid if _process_alive(pid) else 0})
-            text = await session_context(memory, bank, branch, session)
+            text = await session_context(memory, bank, branch, session, readside)
             return host_reply(host, "SessionStart", text)
 
         @hooks.post("/heartbeat")
