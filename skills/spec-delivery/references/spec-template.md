@@ -6,28 +6,32 @@ path only with explicit authorization. Content approval is separate from
 permission to commit the artifact. Preserve an approved snapshot with its
 immutable version or exact-byte SHA-256 and approval reference.
 
-The ideal specification is top-down, self-contained and short enough to read
-without instruction. It starts with the outcome, explains only the behavior and
-reasoning needed to judge that outcome, and ends with observable acceptance.
-It does not need to prove that every template section was filled.
+The ideal specification is top-down, self-contained and scannable. It starts
+with the outcome, shows what changes against today, organizes the rest around
+the questions the approver will ask, and ends with observable acceptance. It
+stays complete; density comes from shape, not from dropping content. It does
+not need to prove that every template section was filled.
 
 ## Canonical structure
 
 ```markdown
 # <Meaningful outcome>
 
-<Compact opening. State what the product does, who uses it, the problem or
-limitation today, the proposed change, why it matters and why this change is
-sufficient. State a material scope exclusion only when the reader could
-reasonably mistake it for included work. Do not repeat this opening later or
-state the decision sought.>
+<One sentence: the outcome, for whom. Then one short paragraph on what stays
+fixed and any material exclusion the reader could mistake for included work.
+Define a product term where it first appears instead of opening with
+background. Do not repeat this opening later or state the decision sought.>
 
-## Behavior
+<For a change to existing behavior: a today and proposed table, one row per
+thing that changes. Then the essence of the mechanism in one or two sentences:
+what moves, and why that is enough.>
 
-<Describe the externally observable behavior in meaningful groups. Give each
-independently assessable rule a trigger and outcome. Preserve important existing
-behavior, material error paths, permissions, state changes and public contracts
-when they affect this change.>
+## <A reader question, such as "What a repair gets checked with">
+
+<One section per question the approver will ask, named for that question, not
+for a component, a stage or a template slot. Carry rules as described under
+Rules below. Preserve existing behavior a reviewer could fear this change
+breaks, material error paths, permissions and state changes.>
 
 ## Decisions
 
@@ -37,13 +41,6 @@ authority.
 Show each option and consequence beside the behavior it affects. Record the
 recommended default separately and settle every other choice as a rule. Omit
 this section when no genuine fork remains.>
-
-## How
-
-<Explain at guide level why the selected mechanism is sufficient and how the
-meaningful parts fit together. Add reference-level detail only for a public
-contract consumers outside the change rely on. Omit this section if the
-opening and behavior already carry the reasoning.>
 
 ## Public contract
 
@@ -67,45 +64,60 @@ obligations. Omit this section otherwise.>
 The page is complete when the reader can answer five questions:
 
 1. What changes for whom?
-2. What existing or newly reachable behavior changes?
-3. Why is the selected mechanism sufficient?
+2. What changes against today, and what stays fixed?
+3. Why is the selected mechanism enough?
 4. Which, if any, genuine choices remain open?
 5. What observable evidence establishes success?
 
 ## Length and density
 
 Use the canonical structure, but not every heading or example. A bounded change
-can be one opening paragraph, three or four behavior rules and an acceptance
-list. A large change keeps every block needed to explain meaningful behavior,
-interactions, tradeoffs and acceptance. Length follows the reader's judgment
-task, never a template's slot count or a target word count.
+can be the opening, three or four rules and an acceptance list. A large change
+keeps every block needed to explain meaningful behavior, interactions,
+tradeoffs and acceptance. Length follows the reader's judgment task, never a
+template's slot count or a target word count.
 
-Prefer direct prose and short lists of independently assessable rules. Use a
-table only when no list or prose can express a necessary comparison. Use a
-diagram or screen comparison only when it carries the behavior faster than text.
-Do not use implementation detail, task IDs, file inventories or execution plans
-to create false completeness.
+Density comes from shape. When several items vary along the same attributes,
+such as today against proposed, or conditions that each lead to an outcome, use
+a table with one row per item; prose that walks through a grid is the failure.
+Do not use a table to lay out prose or a single list. Use a figure only when it
+carries the point faster than text, in the form `technical-illustration`
+chooses. Do not use implementation detail, task IDs, file inventories or
+execution plans to create false completeness.
 
 State each fact once in its canonical home. Link to that home instead of
-repeating it. Remove background that the reader already knows, edge cases nobody
-would reasonably fear, investigation history, repeated summaries and settled
-choices posed as decisions.
+repeating it. Say unchanged behavior in one line ("Unchanged:" with what it
+covers), or not at all when nobody would fear it changing; never re-describe
+it. Remove background that the reader already knows, edge cases nobody would
+reasonably fear, investigation history, repeated summaries and settled choices
+posed as decisions. A short concrete incident may motivate a rule when the
+reader would otherwise question why the rule is needed.
 
 ## Writing the parts
 
 ### Opening
 
-Start with a concrete user or system outcome. Name today's failure or limitation
-and the proposed result. Explain why the proposed mechanism is sufficient.
-Keep it compact. A material exclusion belongs in this opening, with the accepted
-consequence, so it changes the approval boundary rather than becoming a
-later inventory.
+Start with one sentence naming a concrete user or system outcome. Follow it
+with what stays fixed; a material exclusion belongs here too, with the accepted
+consequence, so it changes the approval boundary rather than becoming a later
+inventory. Today's limitation and the proposed result go in the today and
+proposed table when the change alters existing behavior, then the mechanism's
+essence: what it moves and why that suffices. A mechanism that needs more goes
+in the section for the reader question it answers, not a separate section
+about how the change works.
 
-### Behavior
+### Rules
 
-Put externally observable behavior in product terms. Each rule should state a
-trigger, outcome and material constraint or error behavior. Keep one canonical
-rule in one place.
+Put externally observable behavior in product terms, in sections named for the
+reader's questions. Carry each rule in one of two forms:
+
+- **Condition table** when several conditions share the same consequence
+  columns: one row per condition, each cell a short phrase.
+- **Named bullet** otherwise: a short bold name for the rule, then its
+  consequence and any material constraint or error behavior in a sentence or
+  two. Lead with the rule's name, not a long "when" clause.
+
+Keep one canonical rule in one place.
 
 Distinguish requirements from explanation and proposals. Preserve normative
 words such as MUST and SHOULD. Do not soften them. Preserve exact public values,
@@ -115,13 +127,13 @@ Use examples to clarify interacting rules. Do not use examples to replace the
 rule or expand the acceptance catalogue. Preserve existing scenarios and constraints
 a reviewer could reasonably fear this change breaks.
 
-### How
+### Mechanism and detail
 
-Explain at guide level mechanisms and relationships only where they affect the
-decision. Add reference-level detail only for a public contract consumers
-outside the change rely on. Include genuine prerequisites and consequential
-tradeoffs. Reuse existing capabilities before introducing services or
-abstractions.
+Explain mechanisms and relationships at guide level, and only where they affect
+the decision. Add reference-level detail only for a public contract consumers
+outside the change rely on, without a prose preamble before its code frame.
+Include genuine prerequisites and consequential tradeoffs. Reuse existing
+capabilities before introducing services or abstractions.
 
 Tuning values are implementation detail. State the selected choice and its
 reason; place exact values behind disclosure only where the active reading
@@ -208,11 +220,14 @@ Before presentation, check the rendered page:
 - Assess coverage and comprehension separately.
 - Trace each proposed change back to the accepted intent and remove obligations
   that are not needed for that intent.
-- The opening names the problem and proposed result.
-- The behavior is externally observable and independently assessable.
-- Existing behavior a reviewer could fear will change is preserved or explicitly
-  addressed.
-- The mechanism explains why the proposal is sufficient.
+- The opening is one outcome sentence and what stays fixed; no background
+  paragraph precedes the change.
+- Sections are named for the reader's questions, and each rule is a named
+  bullet or a condition table row that can be assessed on its own.
+- Comparisons and condition grids are tables, not prose.
+- Existing behavior a reviewer could fear will change is preserved in one line;
+  unchanged behavior is not re-described.
+- The mechanism's essence says why the proposal is enough.
 - Genuine forks are visible beside the behavior they affect.
 - Acceptance proves the selected change and no unrelated framework.
 - Every fact has one canonical home.
