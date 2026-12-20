@@ -60,11 +60,13 @@ For writing-only work:
    unselected opportunities in the conversation, and put a catalogue in the
    specification only when the request asks for one, as reference rather than
    an implied backlog. Then choose the shape in spec-template.md: the
-   small-change shape when its conditions hold, otherwise the full shape.
-   Size the page to what the approver needs to judge the change, never to a
-   word count or to the slots a template, site or delegating brief offers.
-   Trimming removes implementer-facing detail first and keeps reviewer-facing
-   material.
+   canonical structure, never a second page shape or template slot count.
+   Keep opening, behavior, rationale, decisions and acceptance as one
+   top-down reading path. Omit any part that carries no job for this change.
+   Size the page to what the approver must judge. A bounded change may need
+   only a compact opening, a few behavior rules and acceptance. A large change
+   keeps the interactions and tradeoffs needed for approval. Do not add
+   sections, figures or checks merely because they are available.
 3. Use a guide-level explanation to make the experience, mechanism and rationale
    understandable. Add reference-level detail only for a public contract the
    reader approves. Implementation detail (file, function and field names,
@@ -89,9 +91,9 @@ For writing-only work:
    the request or ticket specifies (attachments, Figma links, frame names
    cited in the code). Use what exists; when nothing turns up, build from the
    product's real styles without asking in chat.
-   Follow spec-template.md's opening, content roles and state comparisons in
-   either shape, preserving required context and comparisons through trims.
-   Before writing prose, sort the content by shape into the forms
+   Follow spec-template.md's opening, content roles and state comparisons,
+   preserving required context and comparisons through trims.
+   Before writing prose, sort the content into the forms
    html-specifications.md's "Use the medium" names, with tuning values and
    derivations where spec-template.md places them.
    The page ends at acceptance and discussion, with no closing line.
@@ -127,12 +129,11 @@ For writing-only work:
    introducing a general framework to verify every opportunity. More visual
    polish or navigation cannot repair an oversized commitment. Apply the
    template's removal test to every block before presenting.
-   Then read the rendered page against its shape. For a small change,
-   confirm each rule is one short sentence, the figures are exactly those the
-   small-change shape lists (a change with no screen of its own has no figure
-   but its technical view, and that only when it crosses a component
-   boundary) and acceptance is the shape's criteria, risky paths and unit
-   tests. For every page, confirm no block or sentence states the decision
+   Then read the rendered page against the canonical structure. Confirm the
+   opening carries the complete bounded proposal, behavior rules have triggers
+   and outcomes, the How section earns its place, genuine decisions sit beside
+   affected behavior and acceptance proves the selected change. For every page,
+   confirm no block or sentence states the decision
    sought, any real fork sits beside the behavior it affects,
    commenting help is hidden until opened and its panel
    shows no storage detail, the review panel and acceptance list are the

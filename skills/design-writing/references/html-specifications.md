@@ -72,14 +72,13 @@ and component by whether it shortens that path.
 - Keep only what the approver needs to judge the change, plus every
   decision they must make; a template slot, review finding or process note
   earns no place by itself. Show before telling where a figure carries the
-  point faster, in the form `technical-illustration` chooses. A small change
-  uses only the components its template shape lists; in a full
-  specification, shaped content gets the component that carries it, under
+  point faster, in the form `technical-illustration` chooses. Shaped content
+  gets the component that carries it under
   [Use the medium](#use-the-medium).
 - Show a table of contents only when it has at least two entries: then it
   is one simple, high-level list of the sections on the left, never nested,
   becoming ordinary links above the reading area on narrow screens. Otherwise, and
-  always for a small change, there is no table of contents and the left
+  for a compact page, there is no table of contents and the left
   sidebar is hidden with `sidebar: { hide: true }` in the page's front
   matter. There is never a right-hand "On this page" list: the stored
   template shows it only when a page sets `toc: true` in front matter, and a
@@ -103,12 +102,11 @@ and component by whether it shortens that path.
 
 Content, opening and order come from spec-delivery's
 [template](../../spec-delivery/references/spec-template.md): product context
-and proposal combined in one opening above the first section heading, the
-[small-change](../../spec-delivery/references/spec-template.md#small-change-shape)
-or [full](../../spec-delivery/references/spec-template.md#full-shape) shape,
-the screens today beside the proposed screens, the opportunity catalogue
-rule and an ending at acceptance and discussion. This reference governs how
-that content is presented. Avoid oversized hero banners, decorative card
+and proposal combined in one opening above the first section heading, then
+Behavior, optional Decisions and How sections, optional Public contract,
+Acceptance, and an optional opportunity catalogue section. The opportunity and visual sections
+exist only when the reader needs them. This reference governs how that content
+is presented. Avoid oversized hero banners, decorative card
 grids, marketing copy, redundant "not implemented or approved" disclaimers
 and internal investigation labels. Layout, figures and interactions never
 justify larger scope. Build substantial proposals around visual explanations
