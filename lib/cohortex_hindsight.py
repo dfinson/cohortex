@@ -1051,6 +1051,10 @@ class CohortexMcpExtension(MCPExtension):
             Matches documents tagged kind:checkpoint and repo:<bank_id>, plus
             branch:<branch> when given. A checkpoint from the given session wins
             over a newer one from another session. Returns an empty string when
-            none matches.
+            none matches, or a structured error when retrieval fails.
             """
-            return await latest_checkpoint(memory, bank_id, branch, session)
+            failures = []
+            checkpoint = await latest_checkpoint(memory, bank_id, branch, session, failures)
+            if failures:
+                return _error_json(failures[0], documents=[])
+            return checkpoint
