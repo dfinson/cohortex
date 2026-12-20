@@ -190,7 +190,9 @@ waiting decision. It is JSON with these fields:
   the SHA-256 of the request, and of any defaults stated, for a Direct
   change), `source` (`page`, `chat`,
   `brief` or `request`) and `reference` (the review store record, the
-  quoted approval, or the request's source identity and exact text);
+  quoted approval, or the request's source identity and exact text and,
+  after a move down to Direct, the defaults stated and the reply's source
+  identity);
 - `sizing`: `tier` (`direct`, `brief` or `spec`) and `signal` (the evidence
   that decided it, as stated in the verdict line);
 - `pr` (number or link), `relevantChecks` and `reportedDone` (true once you
@@ -430,7 +432,8 @@ structure under its own template.
    record, not from conversation history. Pass Spec Master the approval
    through the host's exact-message handoff or an exact source record it can
    open, never an authored quote; for a Direct change that is the request's
-   source identity, which is the user's approval in conversation that
+   source identity and, after a move down to Direct, the reply's source
+   identity, which is the user's approval in conversation that
    `spec-delivery` accepts. Then start from the prep
    pass's failing test and reading map when there is one. The builder
    runs its own checks while building; the acceptance journeys run once, in
