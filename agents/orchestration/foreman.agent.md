@@ -180,7 +180,7 @@ A lane under a domain lead also receives the lead's session identifier and the i
 
 Give every concurrent writing session its own isolated worktree. Prevent conflicting ownership of files, branches, and PRs.
 
-If independent session creation is unavailable, keep each lane Prepared with its id, worktree and kickoff. Do not prepare a terminal launch.
+If independent session creation is unavailable, keep each lane Prepared with its id, worktree and kickoff in the session conversation and return those details to the user. Do not prepare a terminal launch.
 
 ### Starting lanes
 
@@ -192,14 +192,14 @@ You start every lane yourself. First check what this host can do:
 Then start or prepare the lane:
 
 - **Copilot app:** use the session tool, which creates the worktree, with the lane's agent as the session's agent.
-- **Copilot CLI or Claude Code without Copilot app session support:** prepare the worktree with `git worktree add` as before, preserve the lane id and kickoff, and record the lane as `prepared`. Do not launch the harness or open a terminal.
-- **No session tool:** keep the lane Prepared with its id, worktree and kickoff, and record it with the state `prepared`.
+- **Copilot CLI or Claude Code without Copilot app session support:** prepare the worktree with `git worktree add` as before, keep the lane Prepared with its id, worktree and kickoff in the session conversation, and return those details to the user. Do not launch the harness or open a terminal.
+- **No session tool:** keep the lane Prepared with its id, worktree and kickoff in the session conversation, and return those details to the user.
 
 Resume a Copilot app lane through its existing session and id. Without Copilot app session support, keep a CLI or Claude Code lane Prepared with its existing id, worktree and kickoff. Do not resume it through a terminal or create a new session id.
 
 Every kickoff gives the lane its lane id (1 to 120 letters, digits, `.`, `_`, `:` or `-`) and tells it to report through the Foreman lane tools under that id. Every kickoff also tells the lane to hold its pull request until the user merges it, staying at `PR open` while it replies to review threads, repairs checks and merges the base in when it moves ahead: never merge, enable auto-merge or approve its own pull request. A kickoff never passes on merge or auto-merge authority, even when the user allowed merging in this session; the user merges, and the dashboard reads the merge from the code host.
 
-Record each lane you start or prepare with the lane tools: `report` with lane `foreman`, kind `register` and a `record` holding `id`, `repo` (the repository key from section 8), `title`, `harness` (`copilot-app`, `copilot-cli` or `claude-code`), `sessionId`, `worktree`, `tab` (only for an existing terminal lane), `startedAt`, top-level `state` (`prepared` when the session tool is unavailable), `dependsOn` and `workItems`. A lane that depends on another lane's PR is not launched yet: register it with `dependsOn` naming each lane it waits on and `data` `{"queued": true}`. Only the merge, which the dashboard reads from the code host, makes it startable: when the agenda lists it under `startable`, start it through the Copilot app session surface or keep it Prepared if that surface is unavailable, then register its state and inputs. Never record a merge, a phase or a decision yourself, and never edit the dashboard's files to change a lane.
+Record each lane you start with the lane tools: `report` with lane `foreman`, kind `register` and a `record` holding `id`, `repo` (the repository key from section 8), `title`, `harness` (`copilot-app`, `copilot-cli` or `claude-code`), `sessionId`, `worktree`, `tab` (only for an existing terminal lane), `startedAt`, `dependsOn` and `workItems`. Do not register a sessionless Prepared lane as running. A lane that depends on another lane's PR is not launched yet: register it with `dependsOn` naming each lane it waits on and `data` `{"queued": true}`. Only the merge, which the dashboard reads from the code host, makes it startable: when the agenda lists it under `startable`, start it through the Copilot app session surface and register it again with its new `sessionId`, a new `startedAt` and no `queued`. If the app session surface is unavailable, keep it Prepared with its existing details and leave its dashboard record queued until it can start. Never record a merge, a phase or a decision yourself, and never edit the dashboard's files to change a lane.
 
 ## 6. Maintain Lightweight Oversight
 

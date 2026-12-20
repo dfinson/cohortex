@@ -159,7 +159,7 @@ export function classify(lane, now = Date.now()) {
   // A subagent's prompt holds the lane even while the lane's own wait call is open, so the prompt wins over any earlier attention.
   if (lane.data?.permission) return { category: "authorization", word: "Needs approval", inbox: true, permission: lane.data.permission, where: lane.tab || lane.sessionId || lane.id };
   // A queued lane has not been started yet, so its silence is expected.
-  if (lane.state !== "prepared" && !lane.queued && !lane.connectedAt && Number.isFinite(started) && now - started >= NOT_REPORTING_AFTER) {
+  if (!lane.queued && !lane.connectedAt && Number.isFinite(started) && now - started >= NOT_REPORTING_AFTER) {
     const cause = lane.turnSeen
       ? "the session is running but has not loaded the lane tools"
       : "a folder trust prompt, a harness that is missing or signed out, or a crash at start";
@@ -177,7 +177,6 @@ export function classify(lane, now = Date.now()) {
   }
   const waitsOn = (lane.dependsOn ?? []).filter((dep) => !dep.merged);
   if (waitsOn.length || lane.queued) return { category: "dependency", word: "Queued", inbox: false, waitsOn: waitsOn.map((dep) => dep.title || dep.id) };
-  if (lane.state === "prepared") return { category: "prepared", word: "Prepared", inbox: false };
   // A lane counts as running while its lane tools are connected: once they disconnect and the session shows no activity since, it has stopped working now, not in 20 minutes.
   const disconnected = at(lane.disconnectedAt);
   if (!lane.waiting && Number.isFinite(disconnected) && !(at(lane.connectedAt) > disconnected) && !(lastEvent > disconnected)) {
@@ -295,7 +294,7 @@ export function dailyUpdate(template, { done = [], planned = [], waiting = [], n
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS lanes (
   id TEXT PRIMARY KEY, repo TEXT, title TEXT, harness TEXT, session_id TEXT, worktree TEXT, tab TEXT,
-  started_at TEXT NOT NULL, state TEXT, ended_at TEXT, connected_at TEXT, disconnected_at TEXT, stop_reason TEXT,
+  started_at TEXT NOT NULL, ended_at TEXT, connected_at TEXT, disconnected_at TEXT, stop_reason TEXT,
   last_seq INTEGER NOT NULL DEFAULT 0, last_event_at TEXT, waiting INTEGER NOT NULL DEFAULT 0,
   turn_seen INTEGER NOT NULL DEFAULT 0, turn_ended_at TEXT, last_message TEXT,
   phase TEXT, attempt INTEGER NOT NULL DEFAULT 1, revision TEXT, completed_at TEXT,
@@ -341,7 +340,7 @@ export function openStore(file, { clock = () => Date.now(), onChange = () => {} 
   // Stores made before decisions named the paired phone gain the column.
   if (!db.prepare("PRAGMA table_info(decisions)").all().some((column) => column.name === "device")) db.exec("ALTER TABLE decisions ADD COLUMN device TEXT");
   if (!db.prepare("PRAGMA table_info(decisions)").all().some((column) => column.name === "escalation")) db.exec("ALTER TABLE decisions ADD COLUMN escalation INTEGER");
-  for (const column of ["state", "alive_at", "waited_at", "main_turn_ended_at"]) {
+  for (const column of ["alive_at", "waited_at", "main_turn_ended_at"]) {
     if (!db.prepare("PRAGMA table_info(lanes)").all().some((existing) => existing.name === column)) db.exec(`ALTER TABLE lanes ADD COLUMN ${column} TEXT`);
   }
   for (const row of db.prepare("SELECT id, started_at FROM lanes WHERE started_at NOT LIKE '%Z'").all()) {
@@ -364,7 +363,7 @@ export function openStore(file, { clock = () => Date.now(), onChange = () => {} 
 
   const laneRow = (id) => q("SELECT * FROM lanes WHERE id = ?").get(id);
   const laneOut = (row) => row && ({
-    id: row.id, repo: row.repo, title: row.title, harness: row.harness, sessionId: row.session_id, worktree: row.worktree, tab: row.tab, state: row.state ?? null,
+    id: row.id, repo: row.repo, title: row.title, harness: row.harness, sessionId: row.session_id, worktree: row.worktree, tab: row.tab,
     startedAt: row.started_at, endedAt: row.ended_at, connectedAt: row.connected_at, disconnectedAt: row.disconnected_at, stopReason: row.stop_reason,
     connected: Boolean(row.connected_at) && (!row.disconnected_at || row.disconnected_at < row.connected_at),
     lastSeq: row.last_seq, lastEventAt: row.last_event_at, aliveAt: row.alive_at ?? null, waiting: Boolean(row.waiting), turnSeen: Boolean(row.turn_seen), turnEndedAt: row.turn_ended_at,
@@ -390,22 +389,16 @@ export function openStore(file, { clock = () => Date.now(), onChange = () => {} 
   const registerLane = tx((lane) => {
     if (!lane || !LANE_ID.test(String(lane.id ?? ""))) throw new Error("A lane needs an id of letters, digits, dot, colon, dash or underscore.");
     if (lane.repo != null && (typeof lane.repo !== "string" || !REPO_KEY.test(lane.repo))) throw new Error("The repository key is not valid: use lowercase letters, digits, dot or dash.");
-    if (lane.state != null && typeof lane.state !== "string") throw new Error("The lane state must be a string.");
     const existing = laneRow(lane.id);
     // A queued lane's start time is set again when Foreman starts it, so the 2-minute rule counts from the launch.
     const starting = existing && json(existing.data, {}).queued && !lane.data?.queued;
     const startedAt = starting ? utc(lane.startedAt) ?? iso() : existing?.started_at ?? utc(lane.startedAt) ?? iso();
-    const state = lane.state === undefined ? existing?.state ?? null : lane.state;
-    const data = { ...(lane.data ?? {}) };
-    const previousKickoff = json(existing?.data, {}).kickoff;
-    if (data.kickoff === undefined && previousKickoff !== undefined) data.kickoff = previousKickoff;
-    const worktree = lane.worktree === undefined ? existing?.worktree ?? null : lane.worktree;
-    q(`INSERT INTO lanes (id, repo, title, harness, session_id, worktree, tab, started_at, state, depends_on, work_items, data)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, state = excluded.state, repo = excluded.repo, title = excluded.title, harness = excluded.harness, session_id = excluded.session_id,
+    q(`INSERT INTO lanes (id, repo, title, harness, session_id, worktree, tab, started_at, depends_on, work_items, data)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, repo = excluded.repo, title = excluded.title, harness = excluded.harness, session_id = excluded.session_id,
        worktree = excluded.worktree, tab = excluded.tab, depends_on = excluded.depends_on, work_items = excluded.work_items, data = excluded.data, ended_at = NULL`)
-      .run(lane.id, lane.repo ?? null, lane.title ?? lane.id, lane.harness ?? null, lane.sessionId ?? null, worktree, lane.tab ?? null, startedAt, state,
-        JSON.stringify(lane.dependsOn ?? []), JSON.stringify(lane.workItems ?? []), JSON.stringify(data));
+      .run(lane.id, lane.repo ?? null, lane.title ?? lane.id, lane.harness ?? null, lane.sessionId ?? null, lane.worktree ?? null, lane.tab ?? null, startedAt,
+        JSON.stringify(lane.dependsOn ?? []), JSON.stringify(lane.workItems ?? []), JSON.stringify(lane.data ?? {}));
     const out = laneOut(laneRow(lane.id));
     feed("lane", lane.id, out);
     return out;
