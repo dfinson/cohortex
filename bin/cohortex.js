@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { discoverAgents, packageRoot } from "../lib/content.js";
-import { includesDashboard, includesMemorySkill, includesReadSide, publish, registerLaneTools, registerStopHook } from "../lib/publish.js";
-import { includesCodeburn, parseArgs, usage } from "../lib/options.js";
+import { dashboardPresent, includesDashboard, includesMemorySkill, includesReadSide, installFactoryCheck, publish, registerLaneTools, registerStopHook, removeDashboard, removeFactoryCheck } from "../lib/publish.js";
+import { dashboardAction, includesCodeburn, parseArgs, usage } from "../lib/options.js";
 import { InstallError, runPackage } from "../lib/run.js";
 
 const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
@@ -13,13 +13,21 @@ const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf
 function printPlan(options) {
   const on = (value) => (value ? "yes" : "no");
   console.log(`Cohortex ${manifest.version}: install`);
-  console.log(`Tools: system packages=yes playwright=yes hyperframes=yes demo=yes codeburn=${on(includesCodeburn(options))} external skills=yes`);
+  const codeburn = includesCodeburn(options) ? "yes" : options.dashboardAction === "remove" ? "kept, not updated" : "no";
+  console.log(`Tools: system packages=yes playwright=yes hyperframes=yes demo=yes codeburn=${codeburn} external skills=yes`);
   console.log("Package installation can request elevation.");
   console.log(`Agents: ${options.agents.join(", ")}`);
   console.log(`Skills: all bundled skills${includesMemorySkill(options) ? "" : " except cohortex-memory-capture"}.`);
   console.log(`Memory read-side rule: ${on(includesReadSide(options))}.`);
   console.log("PR description rule: yes.");
-  console.log(`Foreman dashboard and lane tools MCP server: ${on(includesDashboard(options))}.`);
+  if (options.agents.includes("factory")) console.log("Factory turn-end check: yes. A run that reports done over a failing or pending relevant check is refused once.");
+  const dashboard = {
+    install: "install, with its lane tools MCP server, stop hook and CodeBurn",
+    keep: "already installed, updated in place (pass --no-dashboard to remove it)",
+    remove: "remove the program, lane tools MCP server and stop hook; keep Foreman's settings, lane history and CodeBurn",
+    none: options.agents.includes("foreman") ? "no (pass --dashboard to add it)" : "no",
+  }[options.dashboardAction];
+  console.log(`Foreman dashboard: ${dashboard}.`);
   console.log(`Hindsight memory: local server port=${options.memoryPort}, starts on demand, stops when idle. Memory hooks for Copilot CLI, Claude Code, Codex, Gemini CLI and Droid; other hosts connect over HTTP while the server runs. Basic Memory service, registration and skills are removed.`);
   if (options.experience) console.log("Interactive Presentation: pinned experience toolkit.");
   console.log("Agent, skill and memory files go to your home directory and global agent configuration. No repository files are changed.");
@@ -44,6 +52,7 @@ async function main() {
   if (options.help) return console.log(usage);
   if (options.version) return console.log(manifest.version);
   if (options.list) return console.log(allAgents.join("\n"));
+  options.dashboardAction = dashboardAction(options, dashboardPresent(homedir()));
   printPlan(options);
   if (options.dryRun) return console.log("Dry run. Nothing was downloaded or written.");
   if (!(await approved(options))) return console.log("Cancelled.");
@@ -57,7 +66,11 @@ async function main() {
     if (includesDashboard(options)) {
       await registerLaneTools(runAddMcp);
       registerStopHook();
+    } else if (options.dashboardAction === "remove") {
+      await removeDashboard();
     }
+    if (options.agents.includes("factory")) installFactoryCheck();
+    else removeFactoryCheck();
     const memory = await import("../lib/memory.js");
     if (options.readside === false) memory.refreshMemoryReadSide(undefined, false);
     await memory.installMemory(options, { runSkills, runAddMcp });

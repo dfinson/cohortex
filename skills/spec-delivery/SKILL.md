@@ -220,7 +220,7 @@ Do not reconstruct history as a substitute for that evidence.
 
 At final integration execute every automated criterion. Run acceptance
 journeys per the acceptance-journeys skill, choosing them from the
-specification's risky paths, and repeat after repairs. A journey that did
+specification's risky paths. A journey that did
 not run never counts as passed. Load intent-alignment to compare the
 integrated behavior and evidence with the approved baseline and intended
 outcome, including proportional scope and the selected mechanism. Keep unresolved intent and unverified behavior explicit without

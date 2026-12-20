@@ -90,7 +90,7 @@ test("options select agents for a complete installation", () => {
   assert.throws(() => parseArgs(["--memory-port", "70000"], all), /port/);
   for (const arg of ["install", "publish", "memory", "tools", "--all", "--review", "--no-dependencies",
     "--no-system-packages", "--no-skills", "--no-readside", "--no-memory", "--no-startup",
-    "--no-playwright", "--no-hyperframes", "--no-demo", "--no-dashboard", "--no-codeburn"]) {
+    "--no-playwright", "--no-hyperframes", "--no-demo", "--no-codeburn"]) {
     assert.throws(() => parseArgs([arg], all), /Run npx cohortex to install Cohortex/);
   }
   assert.throws(() => parseArgs(["--agents", "-x"], all), /requires a value/);
