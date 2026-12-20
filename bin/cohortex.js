@@ -58,7 +58,9 @@ async function main() {
       await registerLaneTools(runAddMcp);
       registerStopHook();
     }
-    await (await import("../lib/memory.js")).installMemory(options, { runSkills, runAddMcp });
+    const memory = await import("../lib/memory.js");
+    if (options.readside === false) memory.refreshMemoryReadSide(undefined, false);
+    await memory.installMemory(options, { runSkills, runAddMcp });
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
