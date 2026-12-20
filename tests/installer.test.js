@@ -396,7 +396,12 @@ test("publish writes staged agents, skills and the PR rule into an isolated home
     assert.deepEqual(parseJsonc(text).instructions.slice(0, references.length), references);
   }
   assert.deepEqual(readdirSync(join(home, "rulesync", "rules")).sort(),
-    ["cohortex-code-review-routing.md", "cohortex-pr-description-writing.md"]);
+    [
+      "cohortex-code-review-routing.md",
+      "cohortex-memory.md",
+      "cohortex-pr-description-writing.md",
+      "cohortex-specialist-routing.md",
+    ]);
   assert.ok(existsSync(join(home, ".claude", "agents", "sparring-partner.md")));
   assert.ok(existsSync(join(home, ".claude", "agents", "the-nitcracker.md")));
   assert.ok(!existsSync(join(home, ".claude", "agents", "pr-walkthrough.md")));
@@ -421,7 +426,9 @@ test("publish writes staged agents, skills and the PR rule into an isolated home
   assert.equal(instructionBody(claudeRule), instructionBody(join(packageRoot, "rules", "pr-description-writing.md")));
   const copilotRule = join(home, ".copilot", "instructions", "cohortex-pr-description-writing.instructions.md");
   assert.match(readFileSync(copilotRule, "utf8").replace(/\r\n/g, "\n"), /^---\napplyTo: '\*\*\/\*'\n---\n/);
-  assert.ok(!existsSync(join(home, ".claude", "rules", "cohortex-memory.md")));
+  const memoryRule = join(home, ".claude", "rules", "cohortex-memory.md");
+  assert.equal(instructionBody(memoryRule),
+    instructionBody(join(packageRoot, "agents", "context", "memory-manager-read-side.md")));
   writeFileSync(configs[0], '{ "instructions": invalid }');
   assert.throws(() => publish({ agents: reviewAgents, memory: false, dashboard: false }, home),
     /Invalid assistant configuration/);
