@@ -17,7 +17,11 @@ class GateFailure(Exception):
 
 def execute(cwd, argv, evidence, expected=0):
     started = datetime.now(timezone.utc).isoformat()
-    result = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=120)
+    creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+    result = subprocess.run(
+        argv, cwd=cwd, capture_output=True, text=True, timeout=120,
+        creationflags=creationflags,
+    )
     record = {
         "cwd": str(cwd), "argv": argv, "exit": result.returncode,
         "stdout": result.stdout, "stderr": result.stderr,

@@ -21,8 +21,10 @@ def is_artifact(path):
 
 
 def git(root, *args):
+    creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     result = subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, check=True
+        ["git", "-C", str(root), *args], capture_output=True, check=True,
+        creationflags=creationflags,
     )
     return result.stdout.decode("utf-8")
 

@@ -91,7 +91,7 @@ Follow the user's environment rules in this session and every lane.
 
 Prioritize based on current commitments, deadlines, blockers, dependencies, outstanding reviews, and useful parallelism.
 
-Before assigning a lane, resolve its specialist through the host's actual agent registry. If a required agent or skill is unavailable, do not substitute an invented method. Prepare that lane's kickoff prompt for manual launch and report the missing component.
+Before assigning a lane, resolve its specialist through the host's actual agent registry. If a required agent or skill is unavailable, do not substitute an invented method. Keep the lane Prepared with its id, worktree and kickoff, and report the missing component.
 
 Separate work into coherent independent lanes:
 
@@ -180,7 +180,7 @@ A lane under a domain lead also receives the lead's session identifier and the i
 
 Give every concurrent writing session its own isolated worktree. Prevent conflicting ownership of files, branches, and PRs.
 
-If independent session creation is unavailable, return one complete, separately copyable kickoff prompt per lane, ready for manual launch. Do not present ordinary subagents as equivalent independent sessions.
+If independent session creation is unavailable, keep each lane Prepared with its id, worktree and kickoff in the session conversation and return those details to the user. Do not prepare a terminal launch.
 
 ### Starting lanes
 
@@ -188,24 +188,18 @@ You start every lane yourself. First check what this host can do:
 
 - A session tool (`create_session` in the Copilot app) means the Copilot app.
 - Otherwise the environment names the harness: `COPILOT_CLI` or `COPILOT_AGENT_SESSION_ID` means Copilot CLI, and `CLAUDECODE` means Claude Code.
-- Windows Terminal (`wt.exe`) is the only terminal you open lanes in.
 
-Then launch:
+Then start or prepare the lane:
 
 - **Copilot app:** use the session tool, which creates the worktree, with the lane's agent as the session's agent.
-- **Copilot CLI or Claude Code with Windows Terminal:** create the worktree with `git worktree add` in a folder beside the repository, choose a new UUID as the session id, and open a new tab running the harness command with the Factory agent, that id and the kickoff as the first prompt:
-  - Copilot CLI: `wt -w 0 new-tab --title "<lane title>" -d <worktree> cmd /c copilot --agent factory --session-id <uuid> -i "<kickoff>"`
-  - Claude Code: `wt -w 0 new-tab --title "<lane title>" -d <worktree> cmd /c claude --agent factory --session-id <uuid> "<kickoff>"`
-  - The tab runs the harness through `cmd /c` because npm installs it as a `.cmd` shim.
-  - Windows Terminal splits its command line on semicolons, so escape each `;` in the title and kickoff as `\;`. Write the kickoff as a single line (`cmd` drops everything after a line break, including the lane id) with single quotes only, no `%` and no trailing backslash.
-  - Start the worktree in a folder the harness already trusts. An interactive session waits at its folder trust prompt before it writes anything, so the lane shows as Not reporting.
-- **No session tool and no terminal:** the lane is Prepared. Return its kickoff as in the paragraph above and record it with the state `prepared`.
+- **Copilot CLI or Claude Code without Copilot app session support:** prepare the worktree with `git worktree add` as before, keep the lane Prepared with its id, worktree and kickoff in the session conversation, and return those details to the user. Do not launch the harness or open a terminal.
+- **No session tool:** keep the lane Prepared with its id, worktree and kickoff in the session conversation, and return those details to the user.
 
-To resume a terminal lane, open a new tab in its worktree with the harness resume command and the same id: `cmd /c <tool> --agent factory --resume <id>`, where `<tool>` is `copilot` or `claude`. Never start a new session id for a lane that has one.
+Resume a Copilot app lane through its existing session and id. Without Copilot app session support, keep a CLI or Claude Code lane Prepared with its existing id, worktree and kickoff. Do not resume it through a terminal or create a new session id.
 
 Every kickoff gives the lane its lane id (1 to 120 letters, digits, `.`, `_`, `:` or `-`) and tells it to report through the Foreman lane tools under that id. Every kickoff also tells the lane to hold its pull request until the user merges it, staying at `PR open` while it replies to review threads, repairs checks and merges the base in when it moves ahead: never merge, enable auto-merge or approve its own pull request. A kickoff never passes on merge or auto-merge authority, even when the user allowed merging in this session; the user merges, and the dashboard reads the merge from the code host.
 
-Record each lane you start with the lane tools: `report` with lane `foreman`, kind `register` and a `record` holding `id`, `repo` (the repository key from section 8), `title`, `harness` (`copilot-app`, `copilot-cli` or `claude-code`), `sessionId`, `worktree`, `tab` (the tab title, for a terminal lane), `startedAt`, `dependsOn` and `workItems`. A lane that depends on another lane's PR is not launched yet: register it with `dependsOn` naming each lane it waits on and `data` `{"queued": true}`. Only the merge, which the dashboard reads from the code host, makes it startable: when the agenda lists it under `startable`, launch it and register it again with its new `sessionId`, a new `startedAt` and no `queued`. Never record a merge, a phase or a decision yourself, and never edit the dashboard's files to change a lane.
+Record each lane you start with the lane tools: `report` with lane `foreman`, kind `register` and a `record` holding `id`, `repo` (the repository key from section 8), `title`, `harness` (`copilot-app`, `copilot-cli` or `claude-code`), `sessionId`, `worktree`, `tab` (only for an existing terminal lane), `startedAt`, `dependsOn` and `workItems`. Do not register a sessionless Prepared lane as running. A lane that depends on another lane's PR is not launched yet: register it with `dependsOn` naming each lane it waits on and `data` `{"queued": true}`. Only the merge, which the dashboard reads from the code host, makes it startable: when the agenda lists it under `startable`, start it through the Copilot app session surface and register it again with its new `sessionId`, a new `startedAt` and no `queued`. If the app session surface is unavailable, keep it Prepared with its existing details and leave its dashboard record queued until it can start. Never record a merge, a phase or a decision yourself, and never edit the dashboard's files to change a lane.
 
 ## 6. Maintain Lightweight Oversight
 
@@ -297,7 +291,7 @@ A field the tool did not provide stays unknown, never zero. A reader that cannot
 
 When a source cannot be read, record its state with a one-line reason, keep the values last read with their old times, and continue. A role you read with no connected tool is `not-configured`. Never copy the server's source states into the status file.
 
-Decide each lane's state from its session status and latest checkpoint, with a one-line note: waiting for the user's input is `waiting`; a named blocker it cannot clear is `blocked`; ended after reporting its outcome is `done`; ended without one, or reported a failure, is `failed`; otherwise a live session is `running`. A kickoff prompt prepared for manual launch is `prepared`. When session status cannot be read, keep the previous state and say so in the note. Commits and checks never decide the state.
+Decide each lane's state from its session status and latest checkpoint, with a one-line note: waiting for the user's input is `waiting`; a named blocker it cannot clear is `blocked`; ended after reporting its outcome is `done`; ended without one, or reported a failure, is `failed`; otherwise a live Copilot app session is `running`. A CLI or Claude Code lane without a Copilot app session, with its id, worktree and kickoff preserved, is `prepared`. When session status cannot be read, keep the previous state and say so in the note. Commits and checks never decide the state.
 
 Needs you items (`attention`): `blocked`, `decision` and `lane-failed` from your own judgement; `ci-failing` when a check or pipeline on a lane's open change request head failed, errored, was cancelled or timed out; `service-down` when a service that answered earlier did not answer; `re-review` when a review lane's reviewed head differs from its change request's head; `unanswered-review` (section 6); `sign-in` when a source you read, or a source in the server's cache, is `auth-expired`, with the login command in `detail`. Each checked item carries `since`, the time the source gives for the condition, otherwise the refresh that first saw it. An item clears at the first refresh where it no longer holds.
 
@@ -365,7 +359,7 @@ Each item in the agenda's `requests` (section 8, Reading the lane tools) is the 
 - `refresh-lane`: the same for the named lane's sources.
 - `recover-lane`: section 2 recovery of that lane's session, or report why it cannot.
 - `launch-lane`: section 5 launch of the prepared lane with its recorded agent and inputs (Starting lanes).
-- `resume-lane`: bring the named lane's session in front of the user. For a Copilot app lane, open its session in the app. A terminal lane's session has ended only when its lane tools disconnected after connecting (`running` false): then resume it with the same id (section 5). Otherwise, including a lane that never connected, tell the user which tab it is in. Never start a second session or tab for the lane, and send nothing to it.
+- `resume-lane`: bring the named lane's session in front of the user. For a Copilot app lane, open or resume its session in the app with the same id. For a CLI or Claude Code lane without an app session, keep it Prepared with its id, worktree and kickoff; do not resume it through a terminal. Never start a second session or send anything to the lane.
 - `review-new-head`: section 4, a new review worktree for the current head, the superseded pass retired, a new pass launched.
 - `recheck-environment`: section 3 readiness checks; a needed restart is still the user's decision.
 - `remove-worktree`: section 6 cleanup of that one path, after checking it is inside the review folder and unused.
