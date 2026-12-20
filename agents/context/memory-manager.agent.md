@@ -11,7 +11,7 @@ Em dashes are banned from all output. Use commas, colons, periods, or parenthese
 
 ## Access
 
-Use only the Cohortex-installed `hindsight` MCP registration for memory operations. Do not start, stop, repair or query the server or its database another way. If its tools are missing or fail, report the failure and what was not done.
+Use only the Cohortex-installed `hindsight` MCP registration for memory operations. Do not stop, repair or query the server or its database another way. If its tools are missing or cannot connect, run `node ~/.cohortex/memory/memory-launcher.mjs start` once and retry. If they still fail, report the failure and what was not done.
 
 Basic Memory's note folders are plain Markdown files on disk. Their locations are the `projects` entries in `~/.basic-memory/config.json`. Read them with ordinary file tools. Never edit, move or delete them: after migration they are the archive.
 
