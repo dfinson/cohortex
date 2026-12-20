@@ -1,13 +1,14 @@
 """Cohortex extensions for a self-hosted Hindsight server.
 
-Loaded by the server through HINDSIGHT_API_HTTP_EXTENSION and
-HINDSIGHT_API_MCP_EXTENSION. The HTTP routes serve the session hooks and the
-bridge, the MCP extension replaces the agent-facing recall tool with one whose
-whole response fits the caller's token budget and wraps reflect so both leave
-session transcripts out by default, and an idle timer stops the
-server when no session is open and no save is pending. Corrections use
-Hindsight's own tools: retain with the same document_id replaces a document,
-and invalidate_memory retires one fact.
+Loaded by the server through HINDSIGHT_API_HTTP_EXTENSION,
+HINDSIGHT_API_MCP_EXTENSION and HINDSIGHT_API_OPERATION_VALIDATOR_EXTENSION.
+The HTTP routes serve the session hooks. The MCP extension replaces the
+agent-facing recall tool with one whose whole response fits the caller's token
+budget and wraps reflect so both leave session transcripts out by default. The
+operation validator refuses deleting or clearing a bank. An idle timer stops
+the server when no session is open, no request is running or recent and no save
+is pending. Corrections use Hindsight's own tools: retain with the same
+document_id replaces a document, and invalidate_memory retires one fact.
 """
 
 import asyncio
@@ -21,7 +22,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastmcp.server.middleware import Middleware
 
 from hindsight_api.api.mcp import (
     _get_mcp_tools,
@@ -36,6 +38,11 @@ from hindsight_api.engine.response_models import VALID_RECALL_FACT_TYPES, Budget
 from hindsight_api.engine.stored_dates import is_placeholder_date
 from hindsight_api.engine.search.tags import TagsMatch
 from hindsight_api.extensions import HttpExtension, MCPExtension, OperationValidationError
+from hindsight_api.extensions.operation_validator import (
+    BankWriteOperation,
+    OperationValidatorExtension,
+    ValidationResult,
+)
 from hindsight_api.mcp_tools import (
     _TAG_GROUP_LIST_ADAPTER,
     MCPToolsConfig,
@@ -51,6 +58,10 @@ HOME = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
 IDLE_SECONDS = int(os.environ.get("COHORTEX_MEMORY_IDLE_SECONDS", "600"))
 STALE_SESSION_SECONDS = 2 * 60 * 60
+# A request still marked running after this long lost its completion hook; it stops holding the server up.
+RUNNING_LIMIT_SECONDS = 60 * 60
+# Deleting or clearing a bank destroys its history; corrections use delete_document or invalidate_memory.
+REFUSED_TOOLS = frozenset({"delete_bank", "clear_memories"})
 CHECKPOINT_DAYS = 14
 RECALL_TOKENS = 1500
 GLOBAL_BANK = "global"
@@ -157,9 +168,9 @@ def _session_open(entry, now):
 
 
 def _session_of(host, body):
-    if host == "claude":
-        return body.get("session_id") or ""
-    return body.get("sessionId") or ""
+    if host == "copilot":
+        return body.get("sessionId") or ""
+    return body.get("session_id") or body.get("sessionId") or ""
 
 
 def _transcript_turns(host, path, start):
@@ -212,24 +223,68 @@ def _turn(host, event):
     return {"role": role, "text": text, "time": stamp} if text else None
 
 
+class _Activity:
+    """Agent requests that keep the server up: when the last one arrived and which are still running.
+
+    The HTTP, MCP and validator extensions are separate instances in one process and share this record.
+    """
+
+    def __init__(self):
+        self.last = time.monotonic()
+        self.running = {}
+
+    def touch(self):
+        self.last = time.monotonic()
+
+    def begin(self, key=None):
+        key = object() if key is None else key
+        now = time.monotonic()
+        count, started = self.running.get(key, (0, now))
+        self.running[key] = (count + 1, started)
+        self.last = now
+        return key
+
+    def end(self, key):
+        count, started = self.running.pop(key, (0, 0))
+        if count > 1:
+            self.running[key] = (count - 1, started)
+        self.touch()
+
+    def busy(self, now):
+        for key, (_, started) in list(self.running.items()):
+            if now - started > RUNNING_LIMIT_SECONDS:
+                self.running.pop(key, None)
+        return bool(self.running)
+
+
+ACTIVITY = _Activity()
+
+
+async def _tracked():
+    key = ACTIVITY.begin()
+    try:
+        yield
+    finally:
+        ACTIVITY.end(key)
+
+
 class _State:
     def __init__(self):
         self.sessions = {}
         self.locks = {}
-        self.last_activity = time.monotonic()
         self.offsets_dir = HOME / "state"
         self.offsets_dir.mkdir(exist_ok=True)
 
     def touch(self, key=None, info=None):
-        self.last_activity = time.monotonic()
+        ACTIVITY.touch()
         if key:
             entry = self.sessions.setdefault(key, {})
             entry.update(info or {})
-            entry["seen"] = self.last_activity
+            entry["seen"] = ACTIVITY.last
 
     def drop(self, key):
         self.sessions.pop(key, None)
-        self.last_activity = time.monotonic()
+        ACTIVITY.touch()
 
     def lock(self, key):
         return self.locks.setdefault(key, asyncio.Lock())
@@ -312,7 +367,8 @@ async def latest_checkpoint(memory, bank, branch, session):
 async def save_transcript(memory, state, host, body):
     key = f"{host}:{_session_of(host, body)}"
     path = body.get("transcript_path") or body.get("transcriptPath")
-    if not path or key.endswith(":"):
+    # Only Copilot and Claude Code transcripts are parsed; other hosts get session context and activity only.
+    if host not in ("copilot", "claude") or not path or key.endswith(":"):
         return 0
     # The file read and git calls run off the event loop, which serves every session; the lock keeps
     # two hooks for one session from appending the same turns.
@@ -349,9 +405,10 @@ async def _save_new_turns(memory, state, host, body, key, path):
 
 
 def host_reply(host, event, text):
-    if host == "claude":
-        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
-    return {"additionalContext": text}
+    # Claude Code, Codex, Gemini CLI and Factory Droid all read hookSpecificOutput; Copilot CLI reads additionalContext.
+    if host == "copilot":
+        return {"additionalContext": text}
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
 class CohortexHttpExtension(HttpExtension):
@@ -416,7 +473,7 @@ class CohortexHttpExtension(HttpExtension):
                     await self._tidy_tick()
                 except Exception:
                     logger.warning("Tidy pass failed", exc_info=True)
-            if self.state.sessions or now - self.state.last_activity < IDLE_SECONDS or self.memory is None:
+            if self._in_use(now) or self.memory is None:
                 continue
             try:
                 # A tidy pass in flight counts as a pending save, so the server stops only after it ends.
@@ -424,10 +481,13 @@ class CohortexHttpExtension(HttpExtension):
                     continue
             except Exception:
                 continue
-            # A session or save may have arrived while pending_saves ran.
-            if self.state.sessions or time.monotonic() - self.state.last_activity < IDLE_SECONDS:
+            # A session, request or save may have arrived while pending_saves ran.
+            if self._in_use(time.monotonic()):
                 continue
             await stop_server(self.memory)
+
+    def _in_use(self, now):
+        return bool(self.state.sessions) or ACTIVITY.busy(now) or now - ACTIVITY.last < IDLE_SECONDS
 
     async def _tidy_tick(self):
         """Re-extract one settled document with the LLM while no save is waiting.
@@ -523,9 +583,11 @@ class CohortexHttpExtension(HttpExtension):
         self.memory = memory
         state = self.state
         router = APIRouter()
+        # Every hook route counts as activity and stays running until it answers; /health does not.
+        hooks = APIRouter(dependencies=[Depends(_tracked)])
 
         # A browser page can post a simple form to loopback but cannot send a JSON content type without a CORS
-        # preflight, so every POST route requires one. All hooks and the bridge send application/json.
+        # preflight, so every POST route requires one. Every hook sends application/json.
         def json_only(request):
             if not request.headers.get("content-type", "").lower().startswith("application/json"):
                 raise HTTPException(status_code=415, detail="application/json required")
@@ -542,7 +604,7 @@ class CohortexHttpExtension(HttpExtension):
         async def health():
             return {"ok": True, "sessions": len(state.sessions)}
 
-        @router.post("/session-start")
+        @hooks.post("/session-start")
         async def session_start(request: Request, host: str = "copilot", pid: int = 0):
             body = await body_of(request)
             session = _session_of(host, body)
@@ -551,13 +613,20 @@ class CohortexHttpExtension(HttpExtension):
             text = await session_context(memory, bank, branch, session)
             return host_reply(host, "SessionStart", text)
 
-        @router.post("/heartbeat")
-        async def heartbeat(request: Request, host: str = "bridge"):
+        @hooks.post("/heartbeat")
+        async def heartbeat(request: Request, host: str = "copilot", pid: int = 0):
             body = await body_of(request)
-            state.touch(f"{host}:{_session_of(host, body) or body.get('session', '')}")
+            session = _session_of(host, body)
+            if not session:
+                state.touch()
+                return {}
+            key = f"{host}:{session}"
+            # A prompt after a restart reopens a session the server no longer knows, with its host process.
+            known = key in state.sessions
+            state.touch(key, {} if known or not _process_alive(pid) else {"pid": pid})
             return {}
 
-        @router.post("/stop")
+        @hooks.post("/stop")
         async def stop(request: Request, host: str = "copilot"):
             body = await body_of(request)
             if body.get("agentId"):
@@ -566,10 +635,10 @@ class CohortexHttpExtension(HttpExtension):
             await save_transcript(memory, state, host, body)
             return {}
 
-        @router.post("/end")
+        @hooks.post("/end")
         async def end(request: Request, host: str = "copilot"):
             body = await body_of(request)
-            key = f"{host}:{_session_of(host, body) or body.get('session', '')}"
+            key = f"{host}:{_session_of(host, body)}"
             try:
                 await save_transcript(memory, state, host, body)
             finally:
@@ -582,7 +651,75 @@ class CohortexHttpExtension(HttpExtension):
             asyncio.get_running_loop().call_later(0.2, lambda: asyncio.ensure_future(stop_server(memory)))
             return {"stopping": True}
 
+        router.include_router(hooks)
         return router
+
+
+def _agent(ctx):
+    request_context = getattr(ctx, "request_context", None)
+    return request_context is not None and not getattr(request_context, "internal", False)
+
+
+class CohortexValidator(OperationValidatorExtension):
+    """Counts agent calls on the REST API as activity and refuses deleting or clearing a bank.
+
+    Recall and reflect hand the same request context to their check and completion hooks, so those two stay
+    marked running until they finish. The server's own internal calls (tidy pass, session start) are not agent
+    activity and are skipped.
+    """
+
+    async def validate_retain(self, ctx):
+        if _agent(ctx):
+            ACTIVITY.touch()
+        return ValidationResult.accept()
+
+    async def validate_recall(self, ctx):
+        if _agent(ctx):
+            ACTIVITY.begin(id(ctx.request_context))
+        return ValidationResult.accept()
+
+    async def validate_reflect(self, ctx):
+        if _agent(ctx):
+            ACTIVITY.begin(id(ctx.request_context))
+        return ValidationResult.accept()
+
+    async def on_recall_complete(self, result):
+        if _agent(result):
+            ACTIVITY.end(id(result.request_context))
+
+    async def on_reflect_complete(self, result):
+        if _agent(result):
+            ACTIVITY.end(id(result.request_context))
+
+    async def validate_bank_read(self, ctx):
+        if _agent(ctx):
+            ACTIVITY.touch()
+        return ValidationResult.accept()
+
+    async def validate_bank_write(self, ctx):
+        if not _agent(ctx):
+            return ValidationResult.accept()
+        ACTIVITY.touch()
+        # MCP delete_bank and clear_memories, and REST DELETE /banks/{id} and /memories, all arrive here.
+        if ctx.operation == BankWriteOperation.DELETE_BANK:
+            return ValidationResult.reject(
+                "Deleting or clearing a memory bank is disabled. Use delete_document to replace a document "
+                "or invalidate_memory to retire one fact.", status_code=403)
+        return ValidationResult.accept()
+
+    async def filter_mcp_tools(self, bank_id, request_context, tools):
+        return tools - REFUSED_TOOLS
+
+
+class _McpActivity(Middleware):
+    """Every MCP message counts as activity, and a request stays marked running until it answers."""
+
+    async def on_message(self, context, call_next):
+        key = ACTIVITY.begin()
+        try:
+            return await call_next(context)
+        finally:
+            ACTIVITY.end(key)
 
 
 RECALL_DESCRIPTION = """Search stored memories and return the matching facts, grouped by the document each came from.
@@ -882,6 +1019,7 @@ def _register_reflect(mcp, memory, multi_bank):
 
 class CohortexMcpExtension(MCPExtension):
     def register_tools(self, mcp, memory):
+        mcp.add_middleware(_McpActivity())
         # Upstream recall and reflect stay the engine API over REST; on MCP, where agents read them,
         # Cohortex's replace them. Only an endpoint that offered a tool gets one, with the same bank parameter.
         tools = _get_mcp_tools(mcp)
