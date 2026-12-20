@@ -298,7 +298,7 @@ class ContractTests(unittest.TestCase):
 
     def test_human_template_preserves_precision_and_checks_comprehension(self):
         template = self.read("skills/spec-delivery/references/spec-template.md")
-        self.assertLess(template.index("## Decisions"), template.index("## How"))
+        self.assertLess(template.index("## <A reader question"), template.index("## Decisions"))
         for requirement in [
             "guide level",
             "reference-level",

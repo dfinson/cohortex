@@ -4,7 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { discoverAgents, packageRoot } from "../lib/content.js";
-import { dashboardPresent, includesDashboard, includesMemorySkill, includesReadSide, installFactoryCheck, publish, registerLaneTools, registerStopHook, removeDashboard } from "../lib/publish.js";
+import { dashboardPresent, includesDashboard, includesMemorySkill, includesReadSide, installFactoryCheck, publish, registerLaneTools, registerStopHook, removeDashboard, removeFactoryCheck } from "../lib/publish.js";
 import { dashboardAction, includesCodeburn, parseArgs, usage } from "../lib/options.js";
 import { InstallError, runPackage } from "../lib/run.js";
 
@@ -70,7 +70,10 @@ async function main() {
       await removeDashboard();
     }
     if (options.agents.includes("factory")) installFactoryCheck();
-    await (await import("../lib/memory.js")).installMemory(options, { runSkills, runAddMcp });
+    else removeFactoryCheck();
+    const memory = await import("../lib/memory.js");
+    if (options.readside === false) memory.refreshMemoryReadSide(undefined, false);
+    await memory.installMemory(options, { runSkills, runAddMcp });
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }

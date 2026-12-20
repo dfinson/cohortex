@@ -61,10 +61,11 @@ For writing-only work:
    specification only when the request asks for one, as reference rather than
    an implied backlog. Then choose the shape in spec-template.md: the
    canonical structure, never a second page shape or template slot count.
-   Keep opening, behavior, rationale, decisions and acceptance as one
-   top-down reading path. Omit any part that carries no job for this change.
+   Lead with the outcome and what stays fixed, show today against proposed,
+   then give each reader question its own section. Omit any part that
+   carries no job for this change.
    Size the page to what the approver must judge. A bounded change may need
-   only a compact opening, a few behavior rules and acceptance. A large change
+   only the opening, a few rules and acceptance. A large change
    keeps the interactions and tradeoffs needed for approval. Do not add
    sections, figures or checks merely because they are available.
 3. Use a guide-level explanation to make the experience, mechanism and rationale
@@ -130,8 +131,10 @@ For writing-only work:
    polish or navigation cannot repair an oversized commitment. Apply the
    template's removal test to every block before presenting.
    Then read the rendered page against the canonical structure. Confirm the
-   opening carries the complete bounded proposal, behavior rules have triggers
-   and outcomes, the How section earns its place, genuine decisions sit beside
+   opening is the outcome and what stays fixed, rules are named bullets or
+   condition table rows in sections named for reader questions, comparisons
+   are tables rather than prose, unchanged behavior takes a line at most,
+   genuine decisions sit beside
    affected behavior and acceptance proves the selected change. For every page,
    confirm no block or sentence states the decision
    sought, any real fork sits beside the behavior it affects,
@@ -142,8 +145,10 @@ For writing-only work:
    the reader approves sits in a code frame), no link points to source code,
    a commit or a line range, no sentence narrates the investigation or its
    caveats, no paragraph introduces or trails a list or section and nothing
-   follows the discussion. Figures use the template's Mermaid blocks or chart
-   shortcodes wherever those can draw them, no caption tells the reader how
+   follows the discussion. Each figure is the purpose-built form
+   technical-illustration chooses (a table, styled HTML or SVG in the site's
+   tokens, or a chart shortcode), with Mermaid only where its default layout
+   reads at delivery size, no caption tells the reader how
    to read a figure, and at 320 CSS px only a genuinely two-dimensional
    figure scrolls, inside its own frame. Run spec-template.md's Approval
    checks on the rendered page and confirm print expands every state. Cut or fix a

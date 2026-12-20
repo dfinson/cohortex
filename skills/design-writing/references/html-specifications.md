@@ -77,7 +77,8 @@ and component by whether it shortens that path.
   [Use the medium](#use-the-medium).
 - Show a table of contents only when it has at least two entries: then it
   is one simple, high-level list of the sections on the left, never nested,
-  becoming ordinary links above the reading area on narrow screens. Otherwise, and
+  collapsing into the header's menu on narrow screens rather than clipping
+  beside the content. Otherwise, and
   for a compact page, there is no table of contents and the left
   sidebar is hidden with `sidebar: { hide: true }` in the page's front
   matter. There is never a right-hand "On this page" list: the stored
@@ -101,9 +102,10 @@ and component by whether it shortens that path.
   and the approval request carry them.
 
 Content, opening and order come from spec-delivery's
-[template](../../spec-delivery/references/spec-template.md): product context
-and proposal combined in one opening above the first section heading, then
-Behavior, optional Decisions and How sections, optional Public contract,
+[template](../../spec-delivery/references/spec-template.md): an opening of
+the outcome and what stays fixed above the first section heading, a today
+against proposed comparison and the mechanism's essence, then sections named
+for the reader's questions, optional Decisions, optional Public contract,
 Acceptance, and an optional opportunity catalogue section. The opportunity and visual sections
 exist only when the reader needs them. This reference governs how that content
 is presented. Avoid oversized hero banners, decorative card
@@ -186,6 +188,9 @@ section that needs one, choose the interaction that lets the reader get the
 point in seconds, then write only the prose it cannot carry.
 Choose components by the shape of the content, not by formula:
 
+- **Table** for items compared on the same attributes: today against
+  proposed, condition against consequence, or options against criteria. Its
+  first column names the row, and its cells hold words, not paragraphs.
 - **Screen journey** for an ordered experience: one screen at a time, framed,
   with its caption and consequential questions beside it. The reader advances
   by clicking the highlighted control on the screen, with arrow keys or through
@@ -329,9 +334,10 @@ motion, never unstyled defaults.
 
 Naive Mermaid is not acceptable: the default theme, automatic layout with
 crossing edges, dozens of nodes, unlabeled arrows and low-contrast labels.
-Invoke `technical-illustration` for consequential figures. Use the template's
-Mermaid blocks and chart shortcodes whenever they can draw the figure, and
-author SVG only for one they cannot draw. If Mermaid is used, map its theme to
+Invoke `technical-illustration` for consequential figures. Prefer, in order, a
+table when the content is a grid, a purpose-built figure in HTML or SVG styled
+with the site tokens, and a chart shortcode for numbers. Use a Mermaid block
+only when its laid-out result reads at delivery size; then map its theme to
 the site tokens in both appearances, label edges with their meaning and keep
 each view readable at delivery size. Split or step-reveal a diagram rather than
 adding nodes. Inspect the rendered result, not the source. A diagram that needs
@@ -465,7 +471,9 @@ required interaction. Inspect dense sections and representative figures at
 desktop and narrow widths, including 320px, and inspect print output.
 For an example, exercise every named branch and reset against its written
 rule. Preserve usable static content when optional interaction is unavailable.
-
+Prose and table cells wrap only between words: no `overflow-wrap: anywhere`
+outside code, URLs and long identifiers, and the content keeps a gutter from
+the sidebar at every width.
 Check the built page as a reader would, against every rule above and the
 template's [Approval checks](../../spec-delivery/references/spec-template.md#approval-checks),
 which govern repeated facts, tables and form. Also check the table of
