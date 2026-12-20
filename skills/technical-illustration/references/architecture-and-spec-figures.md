@@ -6,7 +6,9 @@ Read this when a change alters how parts fit together, or when the figure is pub
 
 When a change alters how parts fit together, draw it in up to three views, each titled with what it shows: where it lands in the stack (layers), what calls what (dependency edges) and how a run proceeds (a sequence with lifelines, alternate branches as an "if / otherwise" fragment). Specifications and PR descriptions use this standard.
 
-- Draw only the views the change needs. A small change gets one view, and only when it crosses a component boundary.
+- Draw only the views the change needs. A compact change gets one view only
+  when it crosses a component boundary and the reader needs it to judge the
+  relationship.
 - Label each changed part added, changed or removed in words on the drawing, never by colour alone. Put a part's change words on its box and keep an edge label to a few words, so the drawing fits a phone frame.
 - A dependency view draws every edge the diff adds or removes, a removed edge included, marks an unchanged edge as unchanged, and its `desc` states the same delta as the drawing.
 - Labels never touch a box, line or arrowhead at delivery size.
