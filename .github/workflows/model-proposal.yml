@@ -35,10 +35,11 @@ jobs:
           branch="memory-model/$newest"
           if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then echo "Proposal branch exists."; exit 0; fi
           sed -i "s/memoryModel: \"$pinned\"/memoryModel: \"$newest\"/" lib/pins.js
+          copilot=$(node --input-type=module -e "import { copilotModel } from './lib/pins.js'; console.log(copilotModel(process.argv[1]))" "$newest")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git commit -am "chore(memory): propose $newest as the memory model"
           git push origin "$branch"
           gh pr create --base main --head "$branch" --title "Propose $newest as the memory model" \
-            --body "The pinned memory model \`$pinned\` $reason. This changes \`pins.memoryModel\`, the model installs choose on an Anthropic key. Review recall quality before merging; this workflow never merges."
+            --body "The pinned memory model \`$pinned\` $reason. This changes \`pins.memoryModel\`, the model installs choose on an Anthropic key, and its Copilot form \`$copilot\`, which installs choose on a Copilot sign-in. Before merging, confirm Copilot offers \`$copilot\` and review recall quality; this workflow never merges."

@@ -44,6 +44,11 @@ failure behavior. Acceptance must not silently require new coordination,
 measurement or evidence infrastructure unrelated to that selected outcome.
 Use existing evidence mechanisms where sufficient. An attractive opening,
 more figures or collapsed sections cannot substitute for engineering synthesis.
+For specifications, optimize for reader-oriented density. Use the smallest
+section and figure set that lets the reader judge the proposed outcome. Keep
+one compact orientation, one canonical home for each rule, and one concise
+acceptance section. Remove investigations, implementation detail, incidental
+edge cases, repeated context and settled choices presented as decisions.
 
 Use the foundation's overview, detail and close structure for every
 intent document. Establish the whole proposal before its detailed mechanisms

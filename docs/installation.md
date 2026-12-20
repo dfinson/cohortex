@@ -75,13 +75,26 @@ Memory:
 
 ## Hindsight memory
 
-Cohortex installs a local [Hindsight](https://github.com/vectorize-io/hindsight) server and registers its `hindsight` memory tools with every assistant it detects. Copilot CLI and Claude Code also get memory hooks: the session start hook starts the server when it is down and brings back recent context for the repository, and HTTP hooks on each prompt, stop and session end report activity and save the session transcript without starting a process. A session that starts while the server is down is recorded before the server starts, so its transcript is still saved when the assistant exits, even if the server was still starting when that session's other hooks ran. Other assistants reach the same server through a small bridge process and save through the memory capture skill. Nothing runs at login: the server starts on first use and stops after 10 minutes with no session and no pending saves. A hooked session stays open while its assistant is running, however long it sits idle. A session whose assistant process cannot be identified, such as Claude Code on Windows, where Git Bash hides the parent process, counts as ended after two hours without activity, so if the server has stopped by then, memory returns at the next session start. It listens on loopback port 8888; choose another with:
+Cohortex installs a local [Hindsight](https://github.com/vectorize-io/hindsight) server and registers its `hindsight` memory tools over HTTP with every assistant it detects. Copilot CLI (1.0.126 or later), Claude Code, Codex, Gemini CLI and Droid also get memory hooks, which run the Cohortex launcher with `node` from your `PATH`:
+
+- The session start hook starts the server when it is down and brings back recent context for the repository.
+- Each prompt reports activity, and starts the server again if it stopped.
+- The stop and session end hooks save the session transcript.
+- A shell guard refuses commands that call the memory REST API or open its database directly, so agents go through the memory tools.
+
+Codex runs a hook only after you trust it in `/hooks`, and asks again after the hooks change, for example after a reinstall that updates them. A session that starts while the server is down is recorded before the server starts, so its transcript is still saved when the assistant exits, even if the server was still starting when that session's other hooks ran.
+
+Assistants without hooks reach the same server over HTTP and save through the memory capture skill. Their memory tools work while the server is running, which a hooked session or `node ~/.cohortex/memory/memory-launcher.mjs start` takes care of. Claude Desktop supports only local process servers, so the installer skips it.
+
+Nothing runs at login: the server starts on first use and stops after 10 minutes with no session, no memory call, no pending saves and no tidy pass in flight. Every memory call counts as activity, and a stop waits for calls still in progress, so it never cuts one off. Documents not yet tidied wait until the server next runs. A hooked session stays open while its assistant is running, however long it sits idle. When the assistant process cannot be identified, as for the hooked assistants other than Copilot CLI on Windows, where the hook runs under a shell that exits with it, the session ends at its session end hook or after two hours without activity.
+
+Agents cannot clear or delete a memory bank: the server refuses both operations and leaves them out of its tool list.
+
+The server listens on loopback port 8888; choose another with:
 
 ```shell
 npx cohortex --memory-port 8900
 ```
-
-Copilot CLI sends HTTP hooks to a loopback address only when `COPILOT_HOOK_ALLOW_LOCALHOST=1` is set, so the installer sets it for your user (with `setx` on Windows, and in `~/.profile`, `~/.bashrc` or `~/.zshrc` elsewhere). Restart your terminal so Copilot CLI sees it. An assistant started from a desktop shortcut or launcher that does not read these files misses the variable, and Copilot CLI then skips the prompt, stop and end hooks without a warning; set the variable in that launcher's environment too.
 
 Each repository has its own memory bank, named after its `origin` repository. Preferences and environment guidance live in the `global` bank.
 
@@ -89,7 +102,7 @@ On Windows, Hindsight's embedded PostgreSQL needs the [Microsoft Visual C++ 2015
 
 ### The memory model
 
-Hindsight extracts facts with a language model you choose. Set `HINDSIGHT_API_LLM_PROVIDER` (and its `HINDSIGHT_API_LLM_API_KEY` and `HINDSIGHT_API_LLM_MODEL`) before installing to pick any provider Hindsight supports. Otherwise the installer uses the first of these it finds: `ANTHROPIC_API_KEY` (Claude Haiku 5.5), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, then the sign-in of Copilot CLI, Codex or Cursor. The choice is written to `~/.cohortex/memory/.env`, readable only by you; edit it there to change it later. Installation stops with a message when no model is available.
+Hindsight stores each save at once as searchable text chunks, with no model call, so a save is found by recall within about a second. While no save is waiting, the server tidies one document at a time once it has been unchanged for 10 minutes: it extracts facts from it with a language model you choose, starting with decisions, notes, evidence, preferences and checkpoints. Session transcripts are never sent to the model, and recall and reflect leave them out unless the agent's tag filter names `kind:transcript`. Set `HINDSIGHT_API_LLM_PROVIDER` (and its `HINDSIGHT_API_LLM_API_KEY` and `HINDSIGHT_API_LLM_MODEL`) before installing to pick any provider Hindsight supports. Otherwise the installer uses the first of these it finds: the sign-in of Copilot CLI (Claude Haiku 5.5 through Copilot, no API key), `ANTHROPIC_API_KEY` (Claude Haiku 5.5), `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, then the sign-in of Codex or Cursor. The choice is written to `~/.cohortex/memory/.env`, readable only by you; edit it there to change it later. Installation stops with a message when no model is available.
 
 ### Upgrading from Basic Memory
 
@@ -97,7 +110,7 @@ The installer stops and removes the Basic Memory service, its queue proxy, its `
 
 ### Verify memory
 
-Ask an agent to recall something it saved earlier in the repository. Saves return an operation ID at once and the server finishes them in the background, retrying on its own.
+Ask an agent to recall something it saved earlier in the repository. Saves return an operation ID at once and are searchable within about a second.
 
 Sessions see only the Hindsight MCP tools Cohortex's instructions use. To debug with every built-in Hindsight tool, restart the server with the full surface, then restart it normally when done:
 
