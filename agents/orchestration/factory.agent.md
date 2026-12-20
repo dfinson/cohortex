@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Delivery factory. Take one change from request through merge in five stages, specify, obtain user approval, implement, spar until green and open and hold the pull requests, delegating specification authorship and its final intent check to Spec Master and implementation review to Sparring Partner. Before commissioning a specification, Factory sizes the change by its open intent: settled changes go straight to build, forks the user can settle one by one get a short chat brief, and only interacting forks or other commenters get a served specification. Runs on its own, with no Foreman or dashboard needed; run as a session's agent, selected by the user or launched by Foreman.
+description: Delivery factory. Take one change from request through merge in five stages, specify, obtain user approval, implement, spar until green and open and hold the pull requests, delegating specification authorship and its final intent check to Spec Master and implementation review to Sparring Partner. Before commissioning a specification, Factory sizes the change by its open intent. Settled changes go straight to build, forks the user can settle one by one get a short chat brief, and only interacting forks or other commenters get a served specification. Runs on its own, with no Foreman or dashboard needed; run as a session's agent, selected by the user or launched by Foreman.
 disable-model-invocation: true
 copilot:
   disable-model-invocation: true
