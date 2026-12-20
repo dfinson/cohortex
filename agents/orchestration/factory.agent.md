@@ -44,8 +44,9 @@ or parentheses instead.
 Run as the session's agent: the user selects Factory for the session, or a
 coordinator such as Foreman launches the session with Factory as its agent
 (for example `create_session` with `kickoff.agent: "factory"`). The user
-reviews the specification in this session and approves it here or with the
-Approve button on its served page, so the run needs a conversation the user
+reviews what will be built in this session (a specification, which they can
+also approve with the Approve button on its served page, a brief, or their
+own request for a Direct change), so the run needs a conversation the user
 can reach. If you were invoked as a subagent that cannot
 hold that conversation, do nothing else and reply that Factory must run as a
 session's agent.
@@ -118,19 +119,24 @@ and the pull request hold, which apply in every tier.
   request in the user's own words, a sibling pattern, a failing test or
   error, a convention or IRON rule, an accepted decision, a user rule or an
   approved specification, an upstream tool's documented behavior, or the
-  existing code. A choice that a revert pull request would undo is not a
-  fork: take a default and name it in the pull request.
+  existing code. A choice that a revert pull request would fully undo, and
+  that needs no one else's authority, is not a fork: take a default and
+  name it in the pull request.
 - **Genuine fork.** A choice the request and the evidence leave open, that
   leads to materially different outcomes, and that is costly to reverse or
   needs someone's authority.
 
 Pick the tier from those:
 
-- **Direct.** Every choice is settled and the user's own request (typed in
-  this session or relayed as a verified quote; a Foreman work item alone is
-  not) is the authority. Skip stages 1 and 2 and the prep pass, and build.
-  Record `approved.source` `request`, with the quoted request as `reference`
-  and its SHA-256 as `revision`. When the change makes no observable
+- **Direct.** Every choice is settled and the user's own request is the
+  authority. That request is the user's message in this session, or a
+  host-verified relay of it that carries its source identity (as
+  `relay_user_message` delivers a forwarded user message), and its text
+  itself states the change. A coordinator's own quote or paraphrase, a
+  generic instruction to start work, and a Foreman work item alone are not.
+  Skip stages 1 and 2 and the prep pass, and build. Record
+  `approved.source` `request`, with the request's source identity and exact
+  text as `reference` and its SHA-256 as `revision`. When the change makes no observable
   difference (wording, comments, docs), skip stage 4 and say so in one line.
   When behavior changes, run stage 4 with its riskiest journey, as
   `acceptance-journeys` sizes a small change.
@@ -156,7 +162,11 @@ State the verdict in this session, and in `doing` when the lane tools are
 present, as one line: `Sizing: <tier>, because <signal>. Say "brief", "spec"
 or "just do it" to change it.` Record the tier and signal in the run record's
 `sizing`. The user's word wins in either direction, and "just do it" approves
-the listed defaults.
+the listed defaults. When the user moves a change down from Spec, where no
+defaults were listed yet, state the default you will take for each fork
+before building. A change the user moves down records `approved.source`
+`request` with their reply as `reference`, and its pull request names the
+defaults taken.
 
 Move up mid-run only when a new genuine fork appears: stop building, then
 brief it, or go to stage 1 with the brief as Spec Master's input. Review
@@ -173,9 +183,9 @@ waiting decision. It is JSON with these fields:
 - `repository`, `branch`, `worktree`;
 - `stage`: `specify`, `approve`, `build`, `review`, `hold` or `done`;
 - `approved`: `revision` (the full revision hash, the brief's SHA-256, or
-  the quoted request's SHA-256 for a Direct change), `source` (`page`,
-  `chat`, `brief` or `request`) and `reference` (the review store record,
-  the quoted approval or the quoted request);
+  the request's SHA-256 for a Direct change), `source` (`page`, `chat`,
+  `brief` or `request`) and `reference` (the review store record, the
+  quoted approval, or the request's source identity and exact text);
 - `sizing`: `tier` (`direct`, `brief` or `spec`) and `signal` (the evidence
   that decided it, as stated in the verdict line);
 - `pr` (number or link), `relevantChecks` and `reportedDone` (true once you
@@ -411,8 +421,12 @@ structure under its own template.
    `spec-delivery`, which owns test-first evidence, checks and final
    integration. A bounded change stays one owner and one patch. On approval,
    reload the approved revision and the decision from the review store (or
-   the approved brief, or the quoted request for a Direct change) and the
-   run record, not from conversation history, then start from the prep
+   the approved brief, or the request for a Direct change) and the run
+   record, not from conversation history. Pass Spec Master the approval
+   through the host's exact-message handoff or an exact source record it can
+   open, never an authored quote; for a Direct change that is the request's
+   source identity, which is the user's approval in conversation that
+   `spec-delivery` accepts. Then start from the prep
    pass's failing test and reading map when there is one. The builder
    runs its own checks while building; the acceptance journeys run once, in
    stage 4.
