@@ -20,7 +20,7 @@ function printPlan(options) {
   console.log(`Memory read-side rule: ${on(includesReadSide(options))}.`);
   console.log("PR description rule: yes.");
   console.log(`Foreman dashboard and lane tools MCP server: ${on(includesDashboard(options))}.`);
-  console.log(`Hindsight memory: local server port=${options.memoryPort}, starts on demand, stops when idle. Start hooks for Copilot CLI and Claude Code; other hosts use a stdio bridge. Basic Memory service, registration and skills are removed.`);
+  console.log(`Hindsight memory: local server port=${options.memoryPort}, starts on demand, stops when idle. Memory hooks for Copilot CLI, Claude Code, Codex, Gemini CLI and Droid; other hosts connect over HTTP while the server runs. Basic Memory service, registration and skills are removed.`);
   if (options.experience) console.log("Interactive Presentation: pinned experience toolkit.");
   console.log("Agent, skill and memory files go to your home directory and global agent configuration. No repository files are changed.");
 }
