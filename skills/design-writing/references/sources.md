@@ -27,10 +27,11 @@ brevity or an unstructured essay. The reader needs to understand the problem,
 proposed mechanisms and rationale while retaining concrete requirements,
 named lane responsibilities, dependencies and acceptance.
 
-The no-default-table rule, meaningful lane names and requirement for user
+The table policy (tables for comparisons and condition grids, never for prose
+layout or numbers), meaningful lane names and requirement for user
 authorization before creating a companion document are explicit local user
 requirements. They are not industry-wide conclusions from these sources.
-Atlassian even suggests a questions table. Its format recommendation does not
+Atlassian's suggested questions table is a format recommendation that does not
 override this repository's human-specification policy. Sources also do not
 establish a universal word count or prove that a new prompt improves outcomes.
 
@@ -89,6 +90,6 @@ The repository-source links pin the inspected revisions. Kiro and PEP links
 are live documentation, assessed on the date above. Source and upstream tests
 were inspected, not executed as part of this research. These sources establish
 precedent for the chosen boundaries, not measured superiority of this combined
-prompt. Local no-default-table, companion-authorization and delivery-gate rules
+prompt. The local table, companion-authorization and delivery-gate rules
 remain local policy. Native regression evidence must separately establish what
 the revised Cohortex instructions actually do.
