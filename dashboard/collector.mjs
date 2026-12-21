@@ -4,7 +4,7 @@
 // Foreman's lanes to that state through their Copilot sessions, and caches the result so the page opens
 // with the last good data. It only reads: no provider call here changes anything.
 //
-// Connections come from the repository profile that Foreman sets up (see foreman.agent.md section 8),
+// Connections come from the repository profile that Foreman sets up (see skills/foreman-dashboard),
 // else from an existing DOR config, else from the git remote alone. Each role keeps its own state, so
 // one failing source never hides the others. A role with no built-in reader falls back to the section
 // Foreman writes in the status file.
