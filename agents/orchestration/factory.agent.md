@@ -173,6 +173,8 @@ waiting decision. It is JSON with these fields:
   (the full revision hash, or the SHA-256 of the brief or of the request
   text and any defaults stated);
 - `sizing`: `tier` (`direct`, `brief` or `spec`);
+- `baseline`: the base revision checked and each check or test that already
+  failed on it;
 - `pr` (number or link), `relevantChecks` and `reportedDone` (true once you
   report the run's result ready or its pull request green);
 - `findings`: each with `id`, `where` (file and rule), `rounds`, the last
@@ -208,7 +210,9 @@ A lane waits on the checks that exercise its change: those that build, test,
 lint or deploy the files it changed. Name them in the run record's
 `relevantChecks` (a check name or a fragment of one) once the pull request's
 checks are listed. A failing check you did not name is still yours when its
-failure points at your change or it passes on the base branch; add it. When
+failure points at your change or it passes on the base branch (the
+baseline ran it without recording a failure, or, for a check the baseline
+did not run, its latest run on the base branch passed); add it. When
 you cannot tell which checks are relevant, name none, and every check counts.
 
 ## Environment rules
@@ -320,8 +324,11 @@ structure under its own template.
    through the host's exact-message handoff or an exact source record it can
    open, never an authored quote (for a Direct change, the user's request
    through the same handoff, which `spec-delivery` accepts as the approval).
-   The builder runs its own checks while building; the acceptance journeys
-   run once, in stage 4.
+   Before the handoff, record a baseline: on a checkout of the base revision
+   without the change, run lint and the affected suites, and record the
+   failures that already exist in the run record's `baseline`, so stage 4
+   can tell them from failures the change causes. The builder runs its own checks while building; the acceptance
+   journeys run once, in stage 4.
 4. **Spar until green.** Review each lane's change, or the single change,
    with Sparring Partner, including work the user marked risky. Launch the reviewer as the `sparring-partner` agent itself, not a
    default agent told to review. Spar lanes as they become ready rather than
@@ -381,7 +388,8 @@ structure under its own template.
      declined; leave a person's declined thread open for that person.
    - Repair failing checks.
    - When the base branch moves ahead, merge it into your branch and resolve
-     any conflicts. Never rebase or force-push.
+     any conflicts. Never rebase or force-push. Record the baseline again on
+     the new base revision before charging a new failure to the change.
    - A fix that changes behavior or design returns to stage 4 before you push
      it; other fixes follow this stage's checks.
    - Report green only when no relevant check is failing, no thread is
