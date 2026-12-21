@@ -1,0 +1,18 @@
+{
+  "pr": {
+    "repo": "vndee/memex",
+    "pr_number": 6,
+    "base": "d64f6b43067367cd7d6a7cbbc649cc45dfe8a81f",
+    "head": "e392a168b59a2ab4bf765e6391aa0ae4ce34b876"
+  },
+  "agent": "sparring-partner",
+  "findings": [
+    {
+      "producer": "sparring-partner",
+      "file": "internal/graph/graph.go",
+      "start_line": 511,
+      "end_line": 513,
+      "message": "Every supplied seed is added to the neighborhood even if it is absent from the graph. With a graph-isolated seed alongside connected seeds, the isolated ID is included in the personalization vector and takes a share of the teleport probability, lowering the connected seeds' scores; the previous implementation ignored seed IDs outside the graph. Only add seeds represented in the graph to the neighborhood."
+    }
+  ]
+}
