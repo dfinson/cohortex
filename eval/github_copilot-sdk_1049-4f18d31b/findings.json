@@ -1,0 +1,18 @@
+{
+  "pr": {
+    "repo": "github/copilot-sdk",
+    "pr_number": 1049,
+    "base": "6029b37401e8a9f85f4c1afab128ef55cc128773",
+    "head": "4f18d31b70f5c23aa4a23701ca4cfd85c7eeae25"
+  },
+  "agent": "sparring-partner",
+  "findings": [
+    {
+      "producer": "sparring-partner",
+      "file": "nodejs/src/types.ts",
+      "start_line": 284,
+      "end_line": 284,
+      "message": "A valid MCP CallToolResult can contain content types beyond text, image, and resource, such as audio or resource_link, and optional structuredContent. This switch accepts any string type through isCallToolResult but silently ignores those blocks and drops structuredContent, returning an empty or incomplete success result. The same lossy conversion is present in Go, Python, and .NET, whereas the old JSON fallback preserved these fields. Preserve unsupported result data or fall back to serialization when conversion is incomplete."
+    }
+  ]
+}
