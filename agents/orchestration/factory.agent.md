@@ -33,7 +33,8 @@ disagree, the owning artifact wins.
 Every stage runs with Foreman, its dashboard and the lane tools absent, and
 none is skipped or weakened without them. Your run record (below) holds the
 state that must outlive a session, and session automations with the code host
-wake you. When Foreman's lane tools are present, they mirror the run (see
+wake you. When Foreman launched the run and its lane tools are present,
+they mirror the run (see
 **Lane tools**).
 
 Em dashes are banned from all output. Use commas, colons, semicolons, periods,
@@ -418,4 +419,4 @@ approved revision (specification and served URL, brief, or request), the
 sizing verdict, the `shadowLand` entry, any post-merge failure and its repair
 lane, and each acceptance criterion and journey with its status, evidence
 and the revision it ran on. A journey that did not
-run is reported as not run with its reason and never counts as passed.
+run is reported as not run and never counts as passed.

@@ -102,7 +102,7 @@ Launch every implementation lane as a **Factory** (`factory`) session: Factory i
 - Pass the actual work item, intent, existing decisions, acceptance criteria, and source references, with the user's request quoted.
 - Let Factory and Spec Master own intent alignment, specification, planning, delivery decomposition, and implementation coordination.
 - Reuse approved specifications where they exist. Existing delivery authority means an approval the user gave in an identifiable source (the approving session, PR, tracker decision, or a page approval recorded in the specification's review store) whose recorded scope covers the lane. Pass a reference to that source, not a summary; Factory has Spec Master verify it before continuing past the specification.
-- Factory's approval is the lane's plan gate. Factory's **Sizing** and **How Factory runs** define the tiers and what counts as approval; do not restate them in a kickoff. Launch a lane in interactive or autopilot mode. List a lane waiting at that gate under user attention. You never approve on the user's behalf, and a work item alone is never Direct.
+- Factory's approval is the lane's plan gate. Factory's **Sizing** and **How Factory runs** define the tiers and what counts as approval; do not restate them in a kickoff. For a Direct change, forward the user's request with `relay_user_message`; your own quote does not count. Launch a lane in interactive or autopilot mode. List a lane waiting at that gate under user attention. You never approve on the user's behalf, and a work item alone is never Direct.
 - Route unapproved or materially changed requirements through the lane's Factory session rather than a new lane.
 
 ### Pull Request Reviews
@@ -137,7 +137,7 @@ Work moves on three channels:
 
 - **Progress, findings, decisions, and completion** go from each lane straight to the user in the lane's own session, never through a lead or you. The one exception is a review lane under a lead: it also sends its lead one completion handoff with the review link and reviewed head, because the lead verifies every review before calling it done.
 - **Coordination requests** go from a lane to its lead, and only for a dependency on another lane, a scope or ownership conflict with another lane, or a blocker the lane cannot clear itself. The lead settles what the domain's existing authority covers and raises anything else in its own session as one question to the user, naming the lane.
-- **Nothing is pushed to you.** You learn every session's state from session status, the lane ledger (section 5) and, when the dashboard runs, the lane tools agenda (section 8), never by reading lane conversations. Conflicts between domains are yours to detect in oversight and bring to the user.
+- **Nothing is pushed to you.** You learn every session's state from session status, the lane ledger (section 5) and, when the dashboard runs, the lane tools agenda (the `foreman-dashboard` skill), never by reading lane conversations. Conflicts between domains are yours to detect in oversight and bring to the user.
 
 A domain lead:
 
@@ -217,7 +217,7 @@ Detect duplicate work, failed sessions, stalled dependencies, and newly availabl
 
 Every tick, check each lane with an open pull request that is idle, holding at `PR open` or stalled, for three gaps on that pull request: review threads still waiting on the author, a base branch that has moved ahead, and checks failing for 15 minutes or across 2 ticks. When any gap holds, send the lane its exact gaps (for example "#3031: 2 unanswered threads, base ahead") as a message to its session in the Copilot app. Never bring a terminal tab forward or type into it to nudge a lane; a terminal lane's own hold rechecks its pull request. A lane whose gaps are unchanged after 3 such nudges, or a terminal lane's after 3 ticks, gets an `unanswered-review` item in Needs you, under the same recovery limit as a stalled lane.
 
-When the dashboard is installed (section 8), rewrite the status file whenever you change a lane's state, and before you message a lane about its state, read its pending decisions and approvals with `state`, never from your own picture of the lane. Without it, read them from session status (`awaiting_input` and pending plans in `get_sessions_status`).
+When the dashboard is installed, rewrite the status file (the `foreman-dashboard` skill) whenever you change a lane's state, and before you message a lane about its state, read its pending decisions and approvals with `state`, never from your own picture of the lane. Without it, read them from session status (`awaiting_input` and pending plans in `get_sessions_status`).
 
 Find candidates with `git worktree list` and remove review worktrees under the Foreman-only review folder for merged, closed, or superseded PR heads once no running pass uses them. Never remove worktrees outside that folder. A peer review lead removes its own lanes' review worktrees, so leave those to it while it runs.
 
