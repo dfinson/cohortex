@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 
 const MIN = 60 * 1000;
 export const LANE_ID = /^[A-Za-z0-9._:-]{1,120}$/;
-// The repository key form of section 8, the same form the server checks.
+// The repository key form of Foreman's section 5, the same form the server checks.
 export const REPO_KEY = /^(?!\.{1,2}$)[a-z0-9.-]{1,200}$/;
 export const PHASES = ["Specify", "Review spec", "Implement", "Spar", "PR open", "Done"];
 export const KINDS = ["phase", "decision", "completion", "recovery", "applied", "subagent", "ended", "repair"];
