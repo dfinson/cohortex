@@ -1,0 +1,39 @@
+{
+  "pr": {
+    "repo": "edercnj/ia-dev-environment",
+    "pr_number": 202,
+    "base": "2159a5434ce888127b578ad8b788e550fd3412ce",
+    "head": "7e51d062b3fd69794c941b43f3aa8830a7a1729f"
+  },
+  "agent": "sparring-partner",
+  "findings": [
+    {
+      "producer": "sparring-partner",
+      "file": "java/src/main/resources/targets/claude/skills/core/x-dev-epic-implement/SKILL.md",
+      "start_line": 514,
+      "end_line": 514,
+      "message": "When an epic is stored only in a supported suffix directory such as `plans/epic-0028-name`, `x-story-plan` writes its DoR file under that directory, but this check looks only in `plans/epic-0028`. It therefore treats an existing `NOT_READY` verdict as a missing file and dispatches the story. Resolve this path from the same epic directory used by planning."
+    },
+    {
+      "producer": "sparring-partner",
+      "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+      "start_line": 80,
+      "end_line": 80,
+      "message": "When only a suffix directory such as `plans/epic-0028-name` exists, this resolves it as `EPIC_DIR`, but the later story verification still checks `plans/epic-0028/story-0028-0002.md`. Planning then reports `NOT_FOUND` even when the story exists under `EPIC_DIR`. Use the resolved story path for that verification."
+    },
+    {
+      "producer": "sparring-partner",
+      "file": "java/src/main/resources/targets/claude/skills/core/x-dev-lifecycle/SKILL.md",
+      "start_line": 674,
+      "end_line": 674,
+      "message": "The task loop never records `IN_PROGRESS` before running a task, and this is the only instruction to write `DONE`, deferred until Phase 8. If the run stops mid-loop, `execution-state.json` cannot identify the interrupted task or preserve completed tasks, so Step 1b has no per-task state to reclassify. Set task statuses when each task starts and completes."
+    },
+    {
+      "producer": "sparring-partner",
+      "file": "java/src/main/resources/targets/claude/skills/core/x-dev-lifecycle/SKILL.md",
+      "start_line": 440,
+      "end_line": 440,
+      "message": "If a task fails its DoD check, this sequence still directs the agent to make an atomic commit, and Phase 8 later marks every TASK-NNN as `Concluida`. The failed task can be committed and reported complete. Add a failure branch that retries or blocks the task, and only update its completion status after its DoD passes."
+    }
+  ]
+}
