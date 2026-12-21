@@ -1,0 +1,2138 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index cbfd7121..f55387fc 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -993,3 +993,12 @@ For more details, see README.md and docs/QUICKSTART.md.
+ - If push fails, resolve and retry until it succeeds
+ 
+ <!-- END BEADS INTEGRATION -->
++
++## Notes to self
++
++- Witness patrol wisps created by `gt patrol new` / `gt patrol report` are `hooked` (not `pinned`), so `gt mol attach <wisp> mol-witness-patrol` fails with "not pinned". Run patrol steps directly and roll cycles with `gt patrol report`.
++- `gt patrol report --steps` for witness cycles expects the canonical patrol step keys (`inbox-check`, `process-cleanups`, `check-refinery`, `survey-workers`, `check-timer-gates`, `check-swarm-completion`, `patrol-cleanup`, `context-check`, `loop-or-exit`); custom labels are recorded as `SKIP`.
++- `gt hook --json` may expose the current hooked wisp under `pinned_bead`; rely on each issue `status` field (`hooked` vs `pinned`) for truth.
++- `gt polecat list` can temporarily show stale `working` state after Dolt disturbances; verify with `gt hook show <agent> --json` and `bd show <issue> --json` before taking cleanup action.
++- Witness loop step command to resolve `role_type: witness` agent bead can return zero results in this rig; if no witness agent bead exists, skip `gt mol step await-signal` and continue patrol roll with `gt patrol report` while flagging the missing bead.
++- For polecat hook inspection, use full agent paths like `gt hook show butlers/polecats/<name> --json`; shorthand `butlers/<name>` may incorrectly report `status":"empty"`.
+diff --git a/frontend/src/api/client.ts b/frontend/src/api/client.ts
+index 36f25021..09de1fc6 100644
+--- a/frontend/src/api/client.ts
++++ b/frontend/src/api/client.ts
+@@ -189,6 +189,17 @@ import type {
+   SteamConnectResponse,
+   SteamDisconnectResponse,
+   SteamPlaytimeAnalytics,
++  QaPatrolSummary,
++  QaPatrolDetail,
++  QaFindingRecord,
++  QaKnownIssue,
++  QaSummary,
++  QaDismissal,
++  QaDismissRequest,
++  QaPatrolsParams,
++  QaKnownIssuesParams,
++  HealingAttempt,
++  HealingAttemptsParams,
+ } from "./types.ts";
+ 
+ // ---------------------------------------------------------------------------
+@@ -3061,3 +3072,102 @@ export function getSteamPlaytime(params?: {
+   const qs = query.toString();
+   return apiFetch<SteamPlaytimeAnalytics>(`/steam/playtime${qs ? `?${qs}` : ""}`);
+ }
++
++// ---------------------------------------------------------------------------
++// Healing attempts API (used by QA investigation detail page)
++// ---------------------------------------------------------------------------
++
++/** GET /api/healing/attempts — paginated list */
++export function listHealingAttempts(
++  params?: HealingAttemptsParams,
++): Promise<PaginatedResponse<HealingAttempt>> {
++  const query = new URLSearchParams();
++  if (params?.offset !== undefined) query.set("offset", String(params.offset));
++  if (params?.limit !== undefined) query.set("limit", String(params.limit));
++  if (params?.status) query.set("status", params.status);
++  const qs = query.toString();
++  return apiFetch<PaginatedResponse<HealingAttempt>>(`/healing/attempts${qs ? `?${qs}` : ""}`);
++}
++
++/** GET /api/healing/attempts/:id — single attempt detail */
++export function getHealingAttempt(attemptId: string): Promise<HealingAttempt> {
++  return apiFetch<HealingAttempt>(`/healing/attempts/${encodeURIComponent(attemptId)}`);
++}
++
++// ---------------------------------------------------------------------------
++// QA Staffer API
++// ---------------------------------------------------------------------------
++
++/** GET /api/qa/summary — QA staffer status, last patrol, 24h/all-time stats */
++export function getQaSummary(): Promise<ApiResponse<QaSummary>> {
++  return apiFetch<ApiResponse<QaSummary>>("/qa/summary");
++}
++
++/** GET /api/qa/patrols — paginated patrol list */
++export function getQaPatrols(params?: QaPatrolsParams): Promise<PaginatedResponse<QaPatrolSummary>> {
++  const query = new URLSearchParams();
++  if (params?.offset !== undefined) query.set("offset", String(params.offset));
++  if (params?.limit !== undefined) query.set("limit", String(params.limit));
++  if (params?.status) query.set("status", params.status);
++  const qs = query.toString();
++  return apiFetch<PaginatedResponse<QaPatrolSummary>>(`/qa/patrols${qs ? `?${qs}` : ""}`);
++}
++
++/** GET /api/qa/patrols/:patrolId — full patrol with nested findings */
++export function getQaPatrol(patrolId: string): Promise<ApiResponse<QaPatrolDetail>> {
++  return apiFetch<ApiResponse<QaPatrolDetail>>(`/qa/patrols/${encodeURIComponent(patrolId)}`);
++}
++
++/** GET /api/qa/patrols/:patrolId/findings — paginated findings for a patrol */
++export function getQaPatrolFindings(
++  patrolId: string,
++  params?: { source_type?: string; novel_only?: boolean; offset?: number; limit?: number },
++): Promise<PaginatedResponse<QaFindingRecord>> {
++  const query = new URLSearchParams();
++  if (params?.source_type) query.set("source_type", params.source_type);
++  if (params?.novel_only !== undefined) query.set("novel_only", String(params.novel_only));
++  if (params?.offset !== undefined) query.set("offset", String(params.offset));
++  if (params?.limit !== undefined) query.set("limit", String(params.limit));
++  const qs = query.toString();
++  return apiFetch<PaginatedResponse<QaFindingRecord>>(
++    `/qa/patrols/${encodeURIComponent(patrolId)}/findings${qs ? `?${qs}` : ""}`,
++  );
++}
++
++/** GET /api/qa/known-issues — known issues grouped by fingerprint */
++export function getQaKnownIssues(
++  params?: QaKnownIssuesParams,
++): Promise<PaginatedResponse<QaKnownIssue>> {
++  const query = new URLSearchParams();
++  if (params?.source_butler) query.set("source_butler", params.source_butler);
++  if (params?.severity !== undefined) query.set("severity", String(params.severity));
++  if (params?.dismissed !== undefined) query.set("dismissed", String(params.dismissed));
++  if (params?.offset !== undefined) query.set("offset", String(params.offset));
++  if (params?.limit !== undefined) query.set("limit", String(params.limit));
++  const qs = query.toString();
++  return apiFetch<PaginatedResponse<QaKnownIssue>>(`/qa/known-issues${qs ? `?${qs}` : ""}`);
++}
++
++/** POST /api/qa/known-issues/:fingerprint/dismiss — dismiss a known issue */
++export function dismissQaKnownIssue(
++  fingerprint: string,
++  body?: QaDismissRequest,
++): Promise<ApiResponse<QaDismissal>> {
++  return apiFetch<ApiResponse<QaDismissal>>(
++    `/qa/known-issues/${encodeURIComponent(fingerprint)}/dismiss`,
++    {
++      method: "POST",
++      body: body ? JSON.stringify(body) : "{}",
++    },
++  );
++}
++
++/** DELETE /api/qa/known-issues/:fingerprint/dismiss — un-dismiss a known issue */
++export function undismissQaKnownIssue(
++  fingerprint: string,
++): Promise<ApiResponse<Record<string, unknown>>> {
++  return apiFetch<ApiResponse<Record<string, unknown>>>(
++    `/qa/known-issues/${encodeURIComponent(fingerprint)}/dismiss`,
++    { method: "DELETE" },
++  );
++}
+diff --git a/frontend/src/api/index.ts b/frontend/src/api/index.ts
+index 83f7f96d..d7a46e28 100644
+--- a/frontend/src/api/index.ts
++++ b/frontend/src/api/index.ts
+@@ -623,3 +623,31 @@ export type {
+   SteamGamePlaytime,
+   SteamPlaytimeAnalytics,
+ } from "./types.ts";
++
++export {
++  dismissQaKnownIssue,
++  getQaKnownIssues,
++  getQaPatrol,
++  getQaPatrolFindings,
++  getQaPatrols,
++  getQaSummary,
++  undismissQaKnownIssue,
++  getHealingAttempt,
++  listHealingAttempts,
++} from "./client.ts";
++
++export type {
++  QaAllTimeStats,
++  QaDismissal,
++  QaDismissRequest,
++  QaFindingRecord,
++  QaKnownIssue,
++  QaKnownIssuesParams,
++  QaPatrolDetail,
++  QaPatrolsParams,
++  QaPatrolSummary,
++  QaStats24h,
++  QaSummary,
++  HealingAttempt,
++  HealingAttemptsParams,
++} from "./types.ts";
+diff --git a/frontend/src/api/types.ts b/frontend/src/api/types.ts
+index 222969b6..9463bc37 100644
+--- a/frontend/src/api/types.ts
++++ b/frontend/src/api/types.ts
+@@ -2828,3 +2828,149 @@ export interface SteamPlaytimeAnalytics {
+   games: SteamGamePlaytime[];
+   queried_at: string;
+ }
++
++// ---------------------------------------------------------------------------
++// Healing attempts (self-healing + QA-originated investigations)
++// ---------------------------------------------------------------------------
++
++/** A single healing attempt record — GET /api/healing/attempts/:id */
++export interface HealingAttempt {
++  id: string;
++  fingerprint: string;
++  butler_name: string;
++  status: string;
++  severity: number;
++  exception_type: string;
++  call_site: string;
++  sanitized_msg: string | null;
++  branch_name: string | null;
++  worktree_path: string | null;
++  pr_url: string | null;
++  pr_number: number | null;
++  session_ids: string[];
++  healing_session_id: string | null;
++  created_at: string;
++  updated_at: string;
++  closed_at: string | null;
++  error_detail: string | null;
++}
++
++/** Params for listing healing attempts */
++export interface HealingAttemptsParams {
++  offset?: number;
++  limit?: number;
++  status?: string;
++}
++
++// ---------------------------------------------------------------------------
++// QA Staffer
++// ---------------------------------------------------------------------------
++
++/** Lightweight patrol record for list views — GET /api/qa/patrols */
++export interface QaPatrolSummary {
++  id: string;
++  started_at: string;
++  completed_at: string | null;
++  status: string;
++  findings_count: number;
++  novel_count: number;
++  dispatched_count: number;
++  log_lookback_minutes: number;
++  sources_polled: string[];
++  error_detail: string | null;
++}
++
++/** A single finding record from a patrol — GET /api/qa/patrols/:id/findings */
++export interface QaFindingRecord {
++  id: string;
++  patrol_id: string;
++  fingerprint: string;
++  source_type: string;
++  source_butler: string;
++  severity: number;
++  exception_type: string;
++  event_summary: string;
++  call_site: string;
++  occurrence_count: number;
++  first_seen: string;
++  last_seen: string;
++  dedup_reason: string | null;
++  healing_attempt_id: string | null;
++  created_at: string;
++}
++
++/** Full patrol with nested findings — GET /api/qa/patrols/:id */
++export interface QaPatrolDetail extends QaPatrolSummary {
++  findings: QaFindingRecord[];
++}
++
++/** A dismissal record — GET /api/qa/dismissals */
++export interface QaDismissal {
++  fingerprint: string;
++  dismissed_until: string;
++  dismissed_by: string;
++  created_at: string;
++}
++
++/** A known issue grouped by fingerprint — GET /api/qa/known-issues */
++export interface QaKnownIssue {
++  fingerprint: string;
++  source_butler: string;
++  source_type: string;
++  severity: number;
++  exception_type: string;
++  event_summary: string;
++  call_site: string;
++  occurrence_count: number;
++  first_seen: string;
++  last_seen: string;
++  patrol_count: number;
++  healing_attempt_id: string | null;
++  dismissal: QaDismissal | null;
++}
++
++/** 24h aggregate statistics */
++export interface QaStats24h {
++  patrols_completed: number;
++  total_findings: number;
++  novel_findings: number;
++  dispatched_investigations: number;
++}
++
++/** All-time aggregate statistics */
++export interface QaAllTimeStats {
++  total_patrols: number;
++  total_findings: number;
++  novel_findings: number;
++  dispatched_investigations: number;
++}
++
++/** QA staffer summary — GET /api/qa/summary */
++export interface QaSummary {
++  last_patrol: QaPatrolSummary | null;
++  stats_24h: QaStats24h;
++  stats_all_time: QaAllTimeStats;
++  active_sources: string[];
++}
++
++/** Request body for dismissing a known issue */
++export interface QaDismissRequest {
++  dismissed_until?: string;
++  dismissed_by?: string;
++}
++
++/** Params for listing patrols */
++export interface QaPatrolsParams {
++  offset?: number;
++  limit?: number;
++  status?: string;
++}
++
++/** Params for listing known issues */
++export interface QaKnownIssuesParams {
++  source_butler?: string;
++  severity?: number;
++  dismissed?: boolean;
++  offset?: number;
++  limit?: number;
++}
+diff --git a/frontend/src/components/layout/Sidebar.test.tsx b/frontend/src/components/layout/Sidebar.test.tsx
+index e79cedd9..5556141a 100644
+--- a/frontend/src/components/layout/Sidebar.test.tsx
++++ b/frontend/src/components/layout/Sidebar.test.tsx
+@@ -17,6 +17,10 @@ vi.mock("@/hooks/use-costs", () => ({
+   useCostSummary: vi.fn(),
+ }));
+ 
++vi.mock("@/hooks/use-qa-badge", () => ({
++  useBadgeCounts: vi.fn(() => ({})),
++}));
++
+ type UseButlersResult = ReturnType<typeof useButlers>;
+ 
+ function setButlersState(state: Partial<UseButlersResult>) {
+diff --git a/frontend/src/components/layout/Sidebar.tsx b/frontend/src/components/layout/Sidebar.tsx
+index cba58a49..c3726004 100644
+--- a/frontend/src/components/layout/Sidebar.tsx
++++ b/frontend/src/components/layout/Sidebar.tsx
+@@ -2,6 +2,7 @@ import { useState } from 'react'
+ import { NavLink, useLocation } from 'react-router'
+ import { useButlers } from '@/hooks/use-butlers'
+ import { useCostSummary } from '@/hooks/use-costs'
++import { useBadgeCounts } from '@/hooks/use-qa-badge'
+ import { navSections, type NavItem, type NavFlatItem, type NavGroupItem, type NavSection } from './nav-config'
+ 
+ // ---------------------------------------------------------------------------
+@@ -74,12 +75,16 @@ function FlatNavLink({
+   collapsed,
+   indented = false,
+   onNavClick,
++  badgeCounts,
+ }: {
+   item: NavFlatItem
+   collapsed: boolean
+   indented?: boolean
+   onNavClick?: () => void
++  badgeCounts?: Record<string, number>
+ }) {
++  const count = item.badgeKey && badgeCounts ? (badgeCounts[item.badgeKey] ?? 0) : 0
++
+   return (
+     <NavLink
+       to={item.path}
+@@ -96,7 +101,12 @@ function FlatNavLink({
+       >
+         {item.label[0]}
+       </span>
+-      {!collapsed && <span>{item.label}</span>}
++      {!collapsed && <span className="flex-1">{item.label}</span>}
++      {!collapsed && count > 0 && (
++        <span className="ml-auto flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
++          {count > 99 ? '99+' : count}
++        </span>
++      )}
+     </NavLink>
+   )
+ }
+@@ -105,10 +115,12 @@ function NavGroup({
+   item,
+   collapsed,
+   onNavClick,
++  badgeCounts,
+ }: {
+   item: NavGroupItem
+   collapsed: boolean
+   onNavClick?: () => void
++  badgeCounts?: Record<string, number>
+ }) {
+   const location = useLocation()
+ 
+@@ -187,6 +199,7 @@ function NavGroup({
+             collapsed={false}
+             indented
+             onNavClick={onNavClick}
++            badgeCounts={badgeCounts}
+           />
+         ))}
+       </div>
+@@ -218,11 +231,13 @@ function NavSectionGroup({
+   collapsed,
+   isFirst,
+   onNavClick,
++  badgeCounts,
+ }: {
+   section: NavSection
+   collapsed: boolean
+   isFirst: boolean
+   onNavClick?: () => void
++  badgeCounts?: Record<string, number>
+ }) {
+   const location = useLocation()
+ 
+@@ -282,6 +297,7 @@ function NavSectionGroup({
+               item={item}
+               collapsed={collapsed}
+               onNavClick={onNavClick}
++              badgeCounts={badgeCounts}
+             />
+           ) : (
+             <FlatNavLink
+@@ -289,6 +305,7 @@ function NavSectionGroup({
+               item={item}
+               collapsed={collapsed}
+               onNavClick={onNavClick}
++              badgeCounts={badgeCounts}
+             />
+           ),
+         )}
+@@ -331,6 +348,7 @@ interface SidebarProps {
+ 
+ export default function Sidebar({ collapsed = false, onToggleCollapse, onNavClick }: SidebarProps) {
+   const filteredSections = useFilteredNavSections(navSections)
++  const badgeCounts = useBadgeCounts()
+ 
+   return (
+     <div className="flex h-full flex-col">
+@@ -357,6 +375,7 @@ export default function Sidebar({ collapsed = false, onToggleCollapse, onNavClic
+             collapsed={collapsed}
+             isFirst={idx === 0}
+             onNavClick={onNavClick}
++            badgeCounts={badgeCounts}
+           />
+         ))}
+       </nav>
+diff --git a/frontend/src/components/layout/nav-config.ts b/frontend/src/components/layout/nav-config.ts
+index d01f452e..2aab9a9a 100644
+--- a/frontend/src/components/layout/nav-config.ts
++++ b/frontend/src/components/layout/nav-config.ts
+@@ -10,6 +10,8 @@ export interface NavFlatItem {
+   end?: boolean
+   /** If set, only show when this butler is present in the roster. */
+   butler?: string
++  /** If set, a React key used to look up a live badge count from the badge registry. */
++  badgeKey?: string
+ }
+ 
+ /** A collapsible group of navigation links. */
+@@ -74,6 +76,7 @@ export const navSections: NavSection[] = [
+       { path: '/timeline', label: 'Timeline' },
+       { path: '/notifications', label: 'Notifications' },
+       { path: '/issues', label: 'Issues' },
++      { path: '/qa', label: 'QA', butler: 'qa', badgeKey: 'qa-known-issues' },
+       { path: '/audit-log', label: 'Audit Log' },
+     ],
+   },
+diff --git a/frontend/src/hooks/use-qa-badge.ts b/frontend/src/hooks/use-qa-badge.ts
+new file mode 100644
+index 00000000..c7ae1841
+--- /dev/null
++++ b/frontend/src/hooks/use-qa-badge.ts
+@@ -0,0 +1,29 @@
++/**
++ * Provides live badge counts for QA nav items.
++ *
++ * Returns a map from badgeKey → count so the Sidebar can render
++ * badge indicators without needing to know about QA specifics.
++ *
++ * The QA badge query is only fired when the QA butler is present in the
++ * roster (i.e. the nav item will actually be visible), to avoid spurious
++ * requests on instances that have no QA staffer deployed.
++ */
++
++import { useQaKnownIssues } from './use-qa'
++import { useButlers } from './use-butlers'
++
++/** Returns the count of active (non-dismissed) QA known issues for the sidebar badge. */
++export function useQaActiveBadge(): number {
++  const { data: butlersResponse } = useButlers()
++  const hasQa = butlersResponse?.data.some((b) => b.name === 'qa') ?? false
++  const { data } = useQaKnownIssues({ dismissed: false, limit: 1 }, { enabled: hasQa })
++  return data?.meta.total ?? 0
++}
++
++/** Badge registry — maps badgeKey to a hook that returns a count (or 0). */
++export function useBadgeCounts(): Record<string, number> {
++  const qaActive = useQaActiveBadge()
++  return {
++    'qa-known-issues': qaActive,
++  }
++}
+diff --git a/frontend/src/hooks/use-qa.ts b/frontend/src/hooks/use-qa.ts
+new file mode 100644
+index 00000000..ca5ce22b
+--- /dev/null
++++ b/frontend/src/hooks/use-qa.ts
+@@ -0,0 +1,155 @@
++/**
++ * TanStack Query hooks for the QA Staffer dashboard API.
++ *
++ * All hooks use a 30s staleTime so the dashboard stays reasonably current
++ * without hammering the API on every render.
++ */
++
++import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
++
++import {
++  dismissQaKnownIssue,
++  getHealingAttempt,
++  getQaKnownIssues,
++  getQaPatrol,
++  getQaPatrolFindings,
++  getQaPatrols,
++  getQaSummary,
++  listHealingAttempts,
++  undismissQaKnownIssue,
++} from "@/api/index.ts";
++import type {
++  HealingAttemptsParams,
++  QaDismissRequest,
++  QaKnownIssuesParams,
++  QaPatrolsParams,
++} from "@/api/index.ts";
++
++const STALE_TIME = 30_000;
++
++// ---------------------------------------------------------------------------
++// Summary
++// ---------------------------------------------------------------------------
++
++/** Fetch QA staffer summary (last patrol, 24h stats, all-time stats). */
++export function useQaSummary() {
++  return useQuery({
++    queryKey: ["qa-summary"],
++    queryFn: () => getQaSummary(),
++    staleTime: STALE_TIME,
++    refetchInterval: STALE_TIME,
++  });
++}
++
++// ---------------------------------------------------------------------------
++// Patrols
++// ---------------------------------------------------------------------------
++
++/** Fetch paginated patrol list with optional status filter. */
++export function useQaPatrols(params?: QaPatrolsParams) {
++  return useQuery({
++    queryKey: ["qa-patrols", params],
++    queryFn: () => getQaPatrols(params),
++    staleTime: STALE_TIME,
++    refetchInterval: STALE_TIME,
++  });
++}
++
++/** Fetch a single patrol with nested findings. */
++export function useQaPatrol(patrolId: string | undefined) {
++  return useQuery({
++    queryKey: ["qa-patrol", patrolId],
++    queryFn: () => getQaPatrol(patrolId!),
++    enabled: !!patrolId,
++    staleTime: STALE_TIME,
++  });
++}
++
++/** Fetch paginated findings for a specific patrol. */
++export function useQaPatrolFindings(
++  patrolId: string | undefined,
++  params?: { source_type?: string; novel_only?: boolean; offset?: number; limit?: number },
++) {
++  return useQuery({
++    queryKey: ["qa-patrol-findings", patrolId, params],
++    queryFn: () => getQaPatrolFindings(patrolId!, params),
++    enabled: !!patrolId,
++    staleTime: STALE_TIME,
++  });
++}
++
++// ---------------------------------------------------------------------------
++// Known Issues
++// ---------------------------------------------------------------------------
++
++/** Fetch known issues grouped by fingerprint. */
++export function useQaKnownIssues(
++  params?: QaKnownIssuesParams,
++  options?: { enabled?: boolean },
++) {
++  return useQuery({
++    queryKey: ["qa-known-issues", params],
++    queryFn: () => getQaKnownIssues(params),
++    staleTime: STALE_TIME,
++    refetchInterval: STALE_TIME,
++    enabled: options?.enabled ?? true,
++  });
++}
++
++// ---------------------------------------------------------------------------
++// Dismiss / Undismiss mutations
++// ---------------------------------------------------------------------------
++
++/** Dismiss a known issue fingerprint. Invalidates known-issues cache on success. */
++export function useDismissQaIssue() {
++  const queryClient = useQueryClient();
++  return useMutation({
++    mutationFn: ({
++      fingerprint,
++      body,
++    }: {
++      fingerprint: string;
++      body?: QaDismissRequest;
++    }) => dismissQaKnownIssue(fingerprint, body),
++    onSuccess: () => {
++      queryClient.invalidateQueries({ queryKey: ["qa-known-issues"] });
++      queryClient.invalidateQueries({ queryKey: ["qa-summary"] });
++    },
++  });
++}
++
++/** Un-dismiss a known issue fingerprint. Invalidates known-issues cache on success. */
++export function useUndismissQaIssue() {
++  const queryClient = useQueryClient();
++  return useMutation({
++    mutationFn: (fingerprint: string) => undismissQaKnownIssue(fingerprint),
++    onSuccess: () => {
++      queryClient.invalidateQueries({ queryKey: ["qa-known-issues"] });
++      queryClient.invalidateQueries({ queryKey: ["qa-summary"] });
++    },
++  });
++}
++
++// ---------------------------------------------------------------------------
++// Healing attempts (used for QA investigation detail)
++// ---------------------------------------------------------------------------
++
++/** Fetch a single healing attempt (QA investigation or self-healing). */
++export function useHealingAttempt(attemptId: string | undefined) {
++  return useQuery({
++    queryKey: ["healing-attempt", attemptId],
++    queryFn: () => getHealingAttempt(attemptId!),
++    enabled: !!attemptId,
++    staleTime: STALE_TIME,
++  });
++}
++
++/** Fetch paginated healing attempts. */
++export function useHealingAttempts(params?: HealingAttemptsParams) {
++  return useQuery({
++    queryKey: ["healing-attempts", params],
++    queryFn: () => listHealingAttempts(params),
++    staleTime: STALE_TIME,
++    refetchInterval: STALE_TIME,
++  });
++}
+diff --git a/frontend/src/pages/DashboardPage.tsx b/frontend/src/pages/DashboardPage.tsx
+index b66f1465..8f0e6fc3 100644
+--- a/frontend/src/pages/DashboardPage.tsx
++++ b/frontend/src/pages/DashboardPage.tsx
+@@ -20,6 +20,7 @@ import { useConnectorSummaries } from "@/hooks/use-ingestion";
+ import { useIssues } from "@/hooks/use-issues";
+ import { useNotifications } from "@/hooks/use-notifications";
+ import { useSessions } from "@/hooks/use-sessions";
++import { useQaSummary } from "@/hooks/use-qa";
+ 
+ function StatsCard({
+   title,
+@@ -43,6 +44,79 @@ function StatsCard({
+   );
+ }
+ 
++// ---------------------------------------------------------------------------
++// QA widget
++// ---------------------------------------------------------------------------
++
++function QaWidget() {
++  const { data: summaryResponse, isLoading, isError } = useQaSummary();
++  const summary = summaryResponse?.data;
++
++  return (
++    <Card>
++      <CardHeader>
++        <CardTitle className="flex items-center gap-2">
++          QA Staffer
++          {!isLoading && summary && summary.stats_24h.dispatched_investigations > 0 && (
++            <Badge variant="secondary">{summary.stats_24h.dispatched_investigations} active</Badge>
++          )}
++        </CardTitle>
++        <CardDescription>System-wide quality patrol status</CardDescription>
++        <CardAction>
++          <Button variant="link" size="sm" asChild>
++            <Link to="/qa">View QA dashboard</Link>
++          </Button>
++        </CardAction>
++      </CardHeader>
++      <CardContent>
++        {isLoading ? (
++          <div className="space-y-2">
++            <div className="h-4 w-full animate-pulse rounded bg-muted" />
++            <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
++          </div>
++        ) : isError ? (
++          <p className="text-destructive text-sm">Failed to load QA status.</p>
++        ) : !summary?.last_patrol ? (
++          <p className="text-muted-foreground text-sm">QA Staffer not active.</p>
++        ) : (
++          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
++            <dt className="text-muted-foreground">Last patrol</dt>
++            <dd>{new Date(summary.last_patrol.started_at).toLocaleString()}</dd>
++
++            <dt className="text-muted-foreground">Status</dt>
++            <dd>
++              <span
++                className={
++                  summary.last_patrol.status === "clean"
++                    ? "text-emerald-600 font-medium"
++                    : summary.last_patrol.status === "error"
++                      ? "text-destructive font-medium"
++                      : "text-foreground"
++                }
++              >
++                {summary.last_patrol.status}
++              </span>
++            </dd>
++
++            <dt className="text-muted-foreground">Patrols (24h)</dt>
++            <dd>{summary.stats_24h.patrols_completed}</dd>
++
++            <dt className="text-muted-foreground">Findings (24h)</dt>
++            <dd>
++              {summary.stats_24h.total_findings}
++              {summary.stats_24h.novel_findings > 0 && (
++                <span className="text-muted-foreground ml-1 text-xs">
++                  ({summary.stats_24h.novel_findings} novel)
++                </span>
++              )}
++            </dd>
++          </dl>
++        )}
++      </CardContent>
++    </Card>
++  );
++}
++
+ function StatsBarSkeleton() {
+   return (
+     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+@@ -160,6 +234,9 @@ export default function DashboardPage() {
+ 
+         <IssuesPanel issues={issues} isLoading={issuesLoading} />
+       </div>
++
++      {/* QA Widget */}
++      <QaWidget />
+     </div>
+   );
+ }
+diff --git a/frontend/src/pages/QaInvestigationDetailPage.tsx b/frontend/src/pages/QaInvestigationDetailPage.tsx
+new file mode 100644
+index 00000000..3b5ce0f4
+--- /dev/null
++++ b/frontend/src/pages/QaInvestigationDetailPage.tsx
+@@ -0,0 +1,415 @@
++import { Link, useParams } from "react-router";
++
++import { Badge } from "@/components/ui/badge";
++import { Button } from "@/components/ui/button";
++import { Breadcrumbs } from "@/components/ui/breadcrumbs";
++import {
++  Card,
++  CardContent,
++  CardDescription,
++  CardHeader,
++  CardTitle,
++} from "@/components/ui/card";
++import { Skeleton } from "@/components/ui/skeleton";
++import { useHealingAttempt } from "@/hooks/use-qa";
++import type { HealingAttempt } from "@/api/index.ts";
++
++// ---------------------------------------------------------------------------
++// Helpers
++// ---------------------------------------------------------------------------
++
++function formatTs(iso: string | null | undefined): string {
++  if (!iso) return "--";
++  return new Date(iso).toLocaleString();
++}
++
++function formatDuration(
++  start: string | null | undefined,
++  end: string | null | undefined,
++): string {
++  if (!start || !end) return "--";
++  const ms = new Date(end).getTime() - new Date(start).getTime();
++  if (ms < 0) return "--";
++  const s = Math.round(ms / 1000);
++  if (s < 60) return `${s}s`;
++  return `${Math.floor(s / 60)}m ${s % 60}s`;
++}
++
++// ---------------------------------------------------------------------------
++// Severity badge
++// ---------------------------------------------------------------------------
++
++function SeverityBadge({ severity }: { severity: number }) {
++  const labels: Record<number, string> = { 0: "critical", 1: "high", 2: "medium", 3: "low", 4: "info" };
++  const label = labels[severity] ?? String(severity);
++  const classNames: Record<number, string> = {
++    0: "bg-red-600 text-white hover:bg-red-600/90",
++    1: "bg-orange-500 text-white hover:bg-orange-500/90",
++    2: "bg-yellow-500 text-white hover:bg-yellow-500/90",
++    3: "bg-slate-400 text-white hover:bg-slate-400/90",
++    4: "bg-sky-400 text-white hover:bg-sky-400/90",
++  };
++  return <Badge className={classNames[severity] ?? ""}>{label}</Badge>;
++}
++
++// ---------------------------------------------------------------------------
++// Status badge
++// ---------------------------------------------------------------------------
++
++function StatusBadge({ status }: { status: string }) {
++  const config: Record<string, { label: string; className: string }> = {
++    investigating: { label: "investigating", className: "border-amber-500 text-amber-600" },
++    dispatch_pending: { label: "pending", className: "border-blue-500 text-blue-600" },
++    pr_open: { label: "PR open", className: "border-blue-500 text-blue-600" },
++    pr_merged: { label: "PR merged", className: "bg-emerald-600 text-white hover:bg-emerald-600/90" },
++    failed: { label: "failed", className: "" },
++    timeout: { label: "timeout", className: "" },
++    unfixable: { label: "unfixable", className: "" },
++    anonymization_failed: { label: "anon failed", className: "" },
++  };
++
++  const c = config[status];
++  if (!c) return <Badge variant="outline">{status}</Badge>;
++
++  if (status === "pr_merged") {
++    return <Badge className={c.className}>{c.label}</Badge>;
++  }
++  if (["failed", "timeout", "unfixable", "anonymization_failed"].includes(status)) {
++    return <Badge variant="destructive">{c.label}</Badge>;
++  }
++  return (
++    <Badge variant="outline" className={c.className}>
++      {c.label}
++    </Badge>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// PR card
++// ---------------------------------------------------------------------------
++
++function PrCard({ attempt }: { attempt: HealingAttempt }) {
++  if (!attempt.pr_url && !attempt.pr_number) return null;
++
++  return (
++    <Card>
++      <CardHeader>
++        <CardTitle className="flex items-center gap-2">
++          Pull Request
++          {attempt.pr_number && (
++            <Badge variant="outline" className="font-mono">
++              #{attempt.pr_number}
++            </Badge>
++          )}
++        </CardTitle>
++        <CardDescription>
++          GitHub PR created by the investigation agent.
++        </CardDescription>
++      </CardHeader>
++      <CardContent>
++        <div className="flex items-center gap-4">
++          <StatusBadge status={attempt.status} />
++          {attempt.pr_url && (
++            <a
++              href={attempt.pr_url}
++              target="_blank"
++              rel="noopener noreferrer"
++              className="text-primary text-sm underline-offset-4 hover:underline"
++            >
++              Open on GitHub
++            </a>
++          )}
++          <span className="text-muted-foreground text-xs font-mono">
++            {attempt.branch_name ?? "—"}
++          </span>
++        </div>
++      </CardContent>
++    </Card>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// Timeline
++// ---------------------------------------------------------------------------
++
++interface TimelineStep {
++  label: string;
++  time: string | null;
++  active: boolean;
++  done: boolean;
++}
++
++function buildTimeline(attempt: HealingAttempt): TimelineStep[] {
++  const steps: TimelineStep[] = [
++    {
++      label: "Dispatched",
++      time: attempt.created_at,
++      active: false,
++      done: true,
++    },
++    {
++      label: "Investigating",
++      time: attempt.status === "investigating" ? attempt.updated_at : null,
++      active: attempt.status === "investigating",
++      done: !["dispatch_pending", "investigating"].includes(attempt.status),
++    },
++    {
++      label: "PR opened",
++      time:
++        ["pr_open", "pr_merged"].includes(attempt.status) ? attempt.updated_at : null,
++      active: attempt.status === "pr_open",
++      done: attempt.status === "pr_merged",
++    },
++    {
++      label: "PR merged",
++      time: attempt.status === "pr_merged" ? attempt.closed_at : null,
++      active: false,
++      done: attempt.status === "pr_merged",
++    },
++  ];
++
++  // If terminal failure, replace the last active step
++  if (["failed", "timeout", "unfixable", "anonymization_failed"].includes(attempt.status)) {
++    return [
++      ...steps.slice(0, 2),
++      {
++        label: attempt.status,
++        time: attempt.closed_at,
++        active: false,
++        done: true,
++      },
++    ];
++  }
++
++  return steps;
++}
++
++function Timeline({ attempt }: { attempt: HealingAttempt }) {
++  const steps = buildTimeline(attempt);
++
++  return (
++    <ol className="relative ml-3 border-l border-muted">
++      {steps.map((step, idx) => (
++        <li key={idx} className="mb-6 ml-6">
++          <span
++            className={`absolute -left-3 flex size-6 items-center justify-center rounded-full ring-4 ring-background ${
++              step.done
++                ? "bg-emerald-500"
++                : step.active
++                  ? "bg-amber-400"
++                  : "bg-muted"
++            }`}
++          />
++          <div className="flex items-center gap-2">
++            <span
++              className={`text-sm font-medium ${
++                step.done
++                  ? "text-foreground"
++                  : step.active
++                    ? "text-amber-600"
++                    : "text-muted-foreground"
++              }`}
++            >
++              {step.label}
++            </span>
++            {step.time && (
++              <span className="text-muted-foreground text-xs">{formatTs(step.time)}</span>
++            )}
++          </div>
++        </li>
++      ))}
++    </ol>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// Loading skeleton
++// ---------------------------------------------------------------------------
++
++function PageSkeleton() {
++  return (
++    <div className="space-y-6">
++      <Skeleton className="h-8 w-64" />
++      <Card>
++        <CardHeader>
++          <Skeleton className="h-5 w-32" />
++        </CardHeader>
++        <CardContent className="space-y-3">
++          <Skeleton className="h-4 w-full" />
++          <Skeleton className="h-4 w-3/4" />
++          <Skeleton className="h-4 w-1/2" />
++        </CardContent>
++      </Card>
++    </div>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// QaInvestigationDetailPage
++// ---------------------------------------------------------------------------
++
++export default function QaInvestigationDetailPage() {
++  const { attemptId = "" } = useParams<{ attemptId: string }>();
++  const { data: attempt, isLoading, isError } = useHealingAttempt(attemptId || undefined);
++
++  if (!attemptId) {
++    return (
++      <div className="space-y-6">
++        <h1 className="text-2xl font-bold tracking-tight">Investigation Detail</h1>
++        <Card>
++          <CardContent>
++            <p className="text-muted-foreground py-12 text-center text-sm">
++              No investigation ID provided.
++            </p>
++          </CardContent>
++        </Card>
++      </div>
++    );
++  }
++
++  if (isLoading) return <PageSkeleton />;
++
++  if (isError || !attempt) {
++    return (
++      <div className="space-y-6">
++        <div className="flex items-center gap-4">
++          <Button variant="outline" size="sm" asChild>
++            <Link to="/qa">Back to QA</Link>
++          </Button>
++          <h1 className="text-2xl font-bold tracking-tight">Investigation Detail</h1>
++        </div>
++        <Card>
++          <CardContent>
++            <p className="text-destructive py-12 text-center text-sm">
++              Investigation not found or failed to load.
++            </p>
++          </CardContent>
++        </Card>
++      </div>
++    );
++  }
++
++  return (
++    <div className="space-y-6">
++      {/* Breadcrumbs */}
++      <Breadcrumbs
++        items={[
++          { label: "QA", href: "/qa" },
++          { label: `Investigation ${attempt.id.slice(0, 8)}` },
++        ]}
++      />
++
++      <div className="flex items-center gap-4">
++        <h1 className="text-2xl font-bold tracking-tight">Investigation Detail</h1>
++        <StatusBadge status={attempt.status} />
++        <SeverityBadge severity={attempt.severity} />
++      </div>
++
++      {/* Metadata */}
++      <Card>
++        <CardHeader>
++          <CardTitle>Metadata</CardTitle>
++          <CardDescription>
++            <code className="text-xs">{attempt.id}</code>
++          </CardDescription>
++        </CardHeader>
++        <CardContent>
++          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
++            <dt className="text-muted-foreground font-medium">Butler</dt>
++            <dd>
++              <Badge variant="outline" className="font-mono">
++                {attempt.butler_name}
++              </Badge>
++            </dd>
++
++            <dt className="text-muted-foreground font-medium">Fingerprint</dt>
++            <dd>
++              <code className="text-xs">{attempt.fingerprint.slice(0, 16)}…</code>
++            </dd>
++
++            <dt className="text-muted-foreground font-medium">Created</dt>
++            <dd>{formatTs(attempt.created_at)}</dd>
++
++            <dt className="text-muted-foreground font-medium">Updated</dt>
++            <dd>{formatTs(attempt.updated_at)}</dd>
++
++            {attempt.closed_at && (
++              <>
++                <dt className="text-muted-foreground font-medium">Closed</dt>
++                <dd>{formatTs(attempt.closed_at)}</dd>
++              </>
++            )}
++
++            <dt className="text-muted-foreground font-medium">Duration</dt>
++            <dd>{formatDuration(attempt.created_at, attempt.closed_at)}</dd>
++          </dl>
++        </CardContent>
++      </Card>
++
++      {/* Timeline */}
++      <Card>
++        <CardHeader>
++          <CardTitle>Timeline</CardTitle>
++        </CardHeader>
++        <CardContent>
++          <Timeline attempt={attempt} />
++        </CardContent>
++      </Card>
++
++      {/* Error context */}
++      <Card>
++        <CardHeader>
++          <CardTitle>Error Context</CardTitle>
++          <CardDescription>Sanitized error details — no raw log content.</CardDescription>
++        </CardHeader>
++        <CardContent>
++          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
++            <dt className="text-muted-foreground font-medium">Exception</dt>
++            <dd>
++              <code className="text-sm">{attempt.exception_type}</code>
++            </dd>
++
++            <dt className="text-muted-foreground font-medium">Call site</dt>
++            <dd>
++              <code className="text-xs">{attempt.call_site}</code>
++            </dd>
++
++            {attempt.sanitized_msg && (
++              <>
++                <dt className="text-muted-foreground font-medium">Summary</dt>
++                <dd className="text-sm">{attempt.sanitized_msg}</dd>
++              </>
++            )}
++
++            {attempt.error_detail && (
++              <>
++                <dt className="text-muted-foreground font-medium">Error detail</dt>
++                <dd className="text-destructive text-xs">{attempt.error_detail}</dd>
++              </>
++            )}
++          </dl>
++        </CardContent>
++      </Card>
++
++      {/* PR card */}
++      <PrCard attempt={attempt} />
++
++      {/* Agent session link */}
++      {attempt.healing_session_id && (
++        <Card>
++          <CardHeader>
++            <CardTitle>Agent Session</CardTitle>
++          </CardHeader>
++          <CardContent>
++            <Link
++              to={`/sessions/${attempt.healing_session_id}`}
++              className="text-primary text-sm underline-offset-4 hover:underline"
++            >
++              View agent session {attempt.healing_session_id.slice(0, 8)}
++            </Link>
++          </CardContent>
++        </Card>
++      )}
++    </div>
++  );
++}
+diff --git a/frontend/src/pages/QaOverviewPage.tsx b/frontend/src/pages/QaOverviewPage.tsx
+new file mode 100644
+index 00000000..f1c6528e
+--- /dev/null
++++ b/frontend/src/pages/QaOverviewPage.tsx
+@@ -0,0 +1,527 @@
++import { useState } from "react";
++import { Link } from "react-router";
++
++import { Badge } from "@/components/ui/badge";
++import { Button } from "@/components/ui/button";
++import {
++  Card,
++  CardAction,
++  CardContent,
++  CardDescription,
++  CardHeader,
++  CardTitle,
++} from "@/components/ui/card";
++import { Skeleton } from "@/components/ui/skeleton";
++import {
++  Table,
++  TableBody,
++  TableCell,
++  TableHead,
++  TableHeader,
++  TableRow,
++} from "@/components/ui/table";
++import { useDismissQaIssue, useQaKnownIssues, useQaPatrols, useQaSummary, useUndismissQaIssue } from "@/hooks/use-qa";
++import type { QaKnownIssue, QaPatrolSummary } from "@/api/index.ts";
++
++// ---------------------------------------------------------------------------
++// Helpers
++// ---------------------------------------------------------------------------
++
++function formatTs(iso: string | null | undefined): string {
++  if (!iso) return "--";
++  return new Date(iso).toLocaleString();
++}
++
++function formatDuration(start: string, end: string | null | undefined): string {
++  if (!end) return "running...";
++  const ms = new Date(end).getTime() - new Date(start).getTime();
++  if (ms < 0) return "--";
++  const s = Math.round(ms / 1000);
++  if (s < 60) return `${s}s`;
++  return `${Math.floor(s / 60)}m ${s % 60}s`;
++}
++
++function formatRelative(iso: string | null | undefined): string {
++  if (!iso) return "--";
++  const diff = Date.now() - new Date(iso).getTime();
++  const minutes = Math.round(diff / 60_000);
++  if (minutes < 2) return "just now";
++  if (minutes < 60) return `${minutes}m ago`;
++  const hours = Math.round(minutes / 60);
++  if (hours < 24) return `${hours}h ago`;
++  return `${Math.floor(hours / 24)}d ago`;
++}
++
++// ---------------------------------------------------------------------------
++// Severity badge
++// ---------------------------------------------------------------------------
++
++function SeverityBadge({ severity }: { severity: number }) {
++  const labels: Record<number, string> = { 0: "critical", 1: "high", 2: "medium", 3: "low", 4: "info" };
++  const label = labels[severity] ?? String(severity);
++  const classNames: Record<number, string> = {
++    0: "bg-red-600 text-white hover:bg-red-600/90",
++    1: "bg-orange-500 text-white hover:bg-orange-500/90",
++    2: "bg-yellow-500 text-white hover:bg-yellow-500/90",
++    3: "bg-slate-400 text-white hover:bg-slate-400/90",
++    4: "bg-sky-400 text-white hover:bg-sky-400/90",
++  };
++  return <Badge className={classNames[severity] ?? ""}>{label}</Badge>;
++}
++
++// ---------------------------------------------------------------------------
++// Source type badge
++// ---------------------------------------------------------------------------
++
++function SourceTypeBadge({ sourceType }: { sourceType: string }) {
++  const labels: Record<string, string> = {
++    log_scanner: "log",
++    session_records: "session",
++    butler_reports: "butler",
++  };
++  return (
++    <Badge variant="secondary" className="font-mono text-xs">
++      {labels[sourceType] ?? sourceType}
++    </Badge>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// Patrol status badge
++// ---------------------------------------------------------------------------
++
++function PatrolStatusBadge({ status }: { status: string }) {
++  if (status === "clean") {
++    return <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90">clean</Badge>;
++  }
++  if (status === "findings_dispatched") {
++    return <Badge className="bg-blue-600 text-white hover:bg-blue-600/90">dispatched</Badge>;
++  }
++  if (status === "running") {
++    return (
++      <Badge variant="outline" className="border-amber-500 text-amber-600">
++        running
++      </Badge>
++    );
++  }
++  if (status === "error") {
++    return <Badge variant="destructive">error</Badge>;
++  }
++  if (status === "skipped_overlap") {
++    return <Badge variant="secondary">skipped</Badge>;
++  }
++  return <Badge variant="outline">{status}</Badge>;
++}
++
++// ---------------------------------------------------------------------------
++// Stats card
++// ---------------------------------------------------------------------------
++
++function StatsCard({
++  title,
++  value,
++  description,
++}: {
++  title: string;
++  value: string | number;
++  description?: string;
++}) {
++  return (
++    <Card>
++      <CardHeader className="pb-2">
++        <CardTitle className="text-muted-foreground text-sm font-medium">{title}</CardTitle>
++      </CardHeader>
++      <CardContent>
++        <div className="text-2xl font-bold">{value}</div>
++        {description && <p className="text-muted-foreground mt-1 text-xs">{description}</p>}
++      </CardContent>
++    </Card>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// Recent patrols table
++// ---------------------------------------------------------------------------
++
++function RecentPatrolsTable({ patrols }: { patrols: QaPatrolSummary[] }) {
++  if (patrols.length === 0) {
++    return (
++      <div className="text-muted-foreground py-8 text-center text-sm">
++        No patrol cycles recorded yet.
++      </div>
++    );
++  }
++
++  return (
++    <Table>
++      <TableHeader>
++        <TableRow>
++          <TableHead>Started</TableHead>
++          <TableHead>Duration</TableHead>
++          <TableHead>Status</TableHead>
++          <TableHead>Sources</TableHead>
++          <TableHead className="text-right">Findings</TableHead>
++          <TableHead className="text-right">Novel</TableHead>
++          <TableHead className="text-right">Dispatched</TableHead>
++        </TableRow>
++      </TableHeader>
++      <TableBody>
++        {patrols.map((p) => (
++          <TableRow key={p.id}>
++            <TableCell>
++              <Link
++                to={`/qa/patrols/${p.id}`}
++                className="text-primary font-mono text-xs underline-offset-4 hover:underline"
++              >
++                {formatTs(p.started_at)}
++              </Link>
++            </TableCell>
++            <TableCell className="text-muted-foreground text-xs">
++              {formatDuration(p.started_at, p.completed_at)}
++            </TableCell>
++            <TableCell>
++              <PatrolStatusBadge status={p.status} />
++            </TableCell>
++            <TableCell>
++              <div className="flex flex-wrap gap-1">
++                {p.sources_polled.map((s) => (
++                  <SourceTypeBadge key={s} sourceType={s} />
++                ))}
++              </div>
++            </TableCell>
++            <TableCell className="text-right">{p.findings_count}</TableCell>
++            <TableCell className="text-right">{p.novel_count}</TableCell>
++            <TableCell className="text-right">{p.dispatched_count}</TableCell>
++          </TableRow>
++        ))}
++      </TableBody>
++    </Table>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// Known issues panel
++// ---------------------------------------------------------------------------
++
++function KnownIssuesPanel() {
++  const [showDismissed, setShowDismissed] = useState(false);
++  const { data: response, isLoading, isError } = useQaKnownIssues({
++    dismissed: showDismissed ? undefined : false,
++    limit: 50,
++  });
++  const dismissMutation = useDismissQaIssue();
++  const undismissMutation = useUndismissQaIssue();
++  const [dismissingFp, setDismissingFp] = useState<string | null>(null);
++  const issues = response?.data ?? [];
++
++  if (isLoading) {
++    return (
++      <div className="space-y-2">
++        {[1, 2, 3].map((i) => (
++          <Skeleton key={i} className="h-16 w-full" />
++        ))}
++      </div>
++    );
++  }
++
++  if (isError) {
++    return (
++      <div className="text-destructive py-8 text-center text-sm">
++        Failed to load known issues.
++      </div>
++    );
++  }
++
++  function handleDismiss(issue: QaKnownIssue) {
++    setDismissingFp(issue.fingerprint);
++    dismissMutation.mutate(
++      { fingerprint: issue.fingerprint, body: { dismissed_by: "dashboard_user" } },
++      { onSettled: () => setDismissingFp(null) },
++    );
++  }
++
++  function handleUndismiss(issue: QaKnownIssue) {
++    setDismissingFp(issue.fingerprint);
++    undismissMutation.mutate(issue.fingerprint, { onSettled: () => setDismissingFp(null) });
++  }
++
++  const isDismissed = (issue: QaKnownIssue): boolean =>
++    issue.dismissal !== null &&
++    new Date(issue.dismissal.dismissed_until) > new Date();
++
++  return (
++    <div className="space-y-3">
++      <div className="flex items-center justify-between">
++        <Button
++          variant="ghost"
++          size="sm"
++          onClick={() => setShowDismissed((v) => !v)}
++        >
++          {showDismissed ? "Hide dismissed" : "Show dismissed"}
++        </Button>
++      </div>
++
++      {issues.length === 0 && (
++        <div className="text-muted-foreground py-8 text-center text-sm">
++          {showDismissed ? "No known issues." : "No active issues. System is clean."}
++        </div>
++      )}
++
++      {issues.map((issue) => {
++        const dismissed = isDismissed(issue);
++        return (
++          <div
++            key={issue.fingerprint}
++            className={`rounded-md border p-3 text-sm ${dismissed ? "opacity-50" : ""}`}
++          >
++            <div className="flex items-start justify-between gap-2">
++              <div className="min-w-0 flex-1 space-y-1">
++                <div className="flex flex-wrap items-center gap-2">
++                  <SeverityBadge severity={issue.severity} />
++                  <SourceTypeBadge sourceType={issue.source_type} />
++                  <Badge variant="outline" className="font-mono text-xs">
++                    {issue.source_butler}
++                  </Badge>
++                  <code className="text-muted-foreground text-xs">
++                    {issue.fingerprint.slice(0, 12)}
++                  </code>
++                </div>
++                <p className="text-muted-foreground truncate text-xs">{issue.exception_type}</p>
++                <p className="truncate text-xs">{issue.event_summary}</p>
++                <div className="text-muted-foreground text-xs">
++                  {issue.occurrence_count} occurrence{issue.occurrence_count !== 1 ? "s" : ""} across{" "}
++                  {issue.patrol_count} patrol{issue.patrol_count !== 1 ? "s" : ""} · last seen{" "}
++                  {formatRelative(issue.last_seen)}
++                </div>
++                {issue.healing_attempt_id && (
++                  <div className="text-xs">
++                    <Link
++                      to={`/qa/investigations/${issue.healing_attempt_id}`}
++                      className="text-primary underline-offset-4 hover:underline"
++                    >
++                      View investigation
++                    </Link>
++                  </div>
++                )}
++              </div>
++              <div className="flex shrink-0 gap-1">
++                {dismissed ? (
++                  <Button
++                    variant="ghost"
++                    size="sm"
++                    disabled={dismissingFp === issue.fingerprint}
++                    onClick={() => handleUndismiss(issue)}
++                  >
++                    Restore
++                  </Button>
++                ) : (
++                  <Button
++                    variant="ghost"
++                    size="sm"
++                    disabled={dismissingFp === issue.fingerprint}
++                    onClick={() => handleDismiss(issue)}
++                  >
++                    Dismiss
++                  </Button>
++                )}
++              </div>
++            </div>
++          </div>
++        );
++      })}
++    </div>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// QaOverviewPage
++// ---------------------------------------------------------------------------
++
++const PAGE_SIZE = 20;
++
++export default function QaOverviewPage() {
++  const [page, setPage] = useState(0);
++  const { data: summaryResponse, isLoading: summaryLoading, isError: summaryError } = useQaSummary();
++  const { data: patrolsResponse, isLoading: patrolsLoading, isError: patrolsError } = useQaPatrols({
++    offset: page * PAGE_SIZE,
++    limit: PAGE_SIZE,
++  });
++
++  const summary = summaryResponse?.data;
++  const patrols = patrolsResponse?.data ?? [];
++  const patrolsMeta = patrolsResponse?.meta;
++  const totalPatrols = patrolsMeta?.total ?? 0;
++  const totalPages = Math.max(1, Math.ceil(totalPatrols / PAGE_SIZE));
++
++  return (
++    <div className="space-y-6">
++      {/* Page heading */}
++      <div>
++        <h1 className="text-3xl font-bold tracking-tight">QA Staffer</h1>
++        <p className="text-muted-foreground mt-1">
++          System-wide quality patrol, investigation pipeline, and known issue tracking.
++        </p>
++      </div>
++
++      {/* Summary stats */}
++      {summaryLoading ? (
++        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
++          {[1, 2, 3, 4].map((i) => (
++            <Card key={i}>
++              <CardHeader className="pb-2">
++                <Skeleton className="h-4 w-24" />
++              </CardHeader>
++              <CardContent>
++                <Skeleton className="h-8 w-16" />
++              </CardContent>
++            </Card>
++          ))}
++        </div>
++      ) : summaryError ? (
++        <Card>
++          <CardContent className="py-8 text-center">
++            <p className="text-destructive text-sm">Failed to load QA summary.</p>
++          </CardContent>
++        </Card>
++      ) : (
++        <>
++          {/* Last patrol banner */}
++          {summary?.last_patrol && (
++            <Card>
++              <CardContent className="pt-4">
++                <div className="flex flex-wrap items-center justify-between gap-4">
++                  <div className="space-y-1">
++                    <p className="text-muted-foreground text-sm font-medium">Last patrol</p>
++                    <div className="flex items-center gap-2">
++                      <PatrolStatusBadge status={summary.last_patrol.status} />
++                      <span className="text-sm">
++                        {formatTs(summary.last_patrol.started_at)}
++                      </span>
++                      <span className="text-muted-foreground text-xs">
++                        ({formatRelative(summary.last_patrol.started_at)})
++                      </span>
++                    </div>
++                    {summary.last_patrol.sources_polled.length > 0 && (
++                      <div className="flex items-center gap-1">
++                        <span className="text-muted-foreground text-xs">Sources:</span>
++                        {summary.last_patrol.sources_polled.map((s) => (
++                          <SourceTypeBadge key={s} sourceType={s} />
++                        ))}
++                      </div>
++                    )}
++                  </div>
++                  <Button variant="outline" size="sm" asChild>
++                    <Link to={`/qa/patrols/${summary.last_patrol.id}`}>View patrol</Link>
++                  </Button>
++                </div>
++              </CardContent>
++            </Card>
++          )}
++
++          {!summary?.last_patrol && !summaryLoading && (
++            <Card>
++              <CardContent className="py-8 text-center">
++                <p className="text-muted-foreground text-sm">
++                  No patrol cycles recorded. The QA staffer may not be running yet.
++                </p>
++              </CardContent>
++            </Card>
++          )}
++
++          {/* 24h stats */}
++          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
++            <StatsCard
++              title="Patrols (24h)"
++              value={summary?.stats_24h.patrols_completed ?? 0}
++            />
++            <StatsCard
++              title="Findings (24h)"
++              value={summary?.stats_24h.total_findings ?? 0}
++              description={`${summary?.stats_24h.novel_findings ?? 0} novel`}
++            />
++            <StatsCard
++              title="Dispatched (24h)"
++              value={summary?.stats_24h.dispatched_investigations ?? 0}
++            />
++            <StatsCard
++              title="All-time patrols"
++              value={summary?.stats_all_time.total_patrols ?? 0}
++              description={`${summary?.stats_all_time.dispatched_investigations ?? 0} investigations`}
++            />
++          </div>
++        </>
++      )}
++
++      {/* Known issues panel */}
++      <Card>
++        <CardHeader>
++          <CardTitle>Known Issues</CardTitle>
++          <CardDescription>
++            Active issues tracked across patrol cycles. Dismiss to suppress future investigations.
++          </CardDescription>
++        </CardHeader>
++        <CardContent>
++          <KnownIssuesPanel />
++        </CardContent>
++      </Card>
++
++      {/* Recent patrols table */}
++      <Card>
++        <CardHeader>
++          <CardTitle>Recent Patrols</CardTitle>
++          <CardDescription>Patrol cycle history with findings and dispatch counts.</CardDescription>
++          <CardAction>
++            {summary?.active_sources && summary.active_sources.length > 0 && (
++              <div className="flex items-center gap-1 text-xs text-muted-foreground">
++                Active sources:
++                {summary.active_sources.map((s) => (
++                  <SourceTypeBadge key={s} sourceType={s} />
++                ))}
++              </div>
++            )}
++          </CardAction>
++        </CardHeader>
++        <CardContent>
++          {patrolsLoading ? (
++            <div className="space-y-2">
++              {[1, 2, 3, 4, 5].map((i) => (
++                <Skeleton key={i} className="h-10 w-full" />
++              ))}
++            </div>
++          ) : patrolsError ? (
++            <p className="text-destructive py-4 text-center text-sm">Failed to load patrols.</p>
++          ) : (
++            <RecentPatrolsTable patrols={patrols} />
++          )}
++        </CardContent>
++      </Card>
++
++      {/* Pagination */}
++      {totalPatrols > PAGE_SIZE && (
++        <div className="flex items-center justify-between">
++          <p className="text-muted-foreground text-sm">
++            Page {page + 1} of {totalPages}
++          </p>
++          <div className="flex gap-2">
++            <Button
++              variant="outline"
++              size="sm"
++              disabled={page === 0}
++              onClick={() => setPage((p) => Math.max(0, p - 1))}
++            >
++              Previous
++            </Button>
++            <Button
++              variant="outline"
++              size="sm"
++              disabled={!patrolsMeta?.has_more}
++              onClick={() => setPage((p) => p + 1)}
++            >
++              Next
++            </Button>
++          </div>
++        </div>
++      )}
++    </div>
++  );
++}
+diff --git a/frontend/src/pages/QaPatrolDetailPage.tsx b/frontend/src/pages/QaPatrolDetailPage.tsx
+new file mode 100644
+index 00000000..39e835c5
+--- /dev/null
++++ b/frontend/src/pages/QaPatrolDetailPage.tsx
+@@ -0,0 +1,377 @@
++import { Link, useParams } from "react-router";
++
++import { Badge } from "@/components/ui/badge";
++import { Button } from "@/components/ui/button";
++import { Breadcrumbs } from "@/components/ui/breadcrumbs";
++import {
++  Card,
++  CardContent,
++  CardDescription,
++  CardHeader,
++  CardTitle,
++} from "@/components/ui/card";
++import { Skeleton } from "@/components/ui/skeleton";
++import {
++  Table,
++  TableBody,
++  TableCell,
++  TableHead,
++  TableHeader,
++  TableRow,
++} from "@/components/ui/table";
++import { useQaPatrol } from "@/hooks/use-qa";
++import type { QaFindingRecord } from "@/api/index.ts";
++
++// ---------------------------------------------------------------------------
++// Helpers
++// ---------------------------------------------------------------------------
++
++function formatTs(iso: string | null | undefined): string {
++  if (!iso) return "--";
++  return new Date(iso).toLocaleString();
++}
++
++function formatDuration(start: string, end: string | null | undefined): string {
++  if (!end) return "running...";
++  const ms = new Date(end).getTime() - new Date(start).getTime();
++  if (ms < 0) return "--";
++  const s = Math.round(ms / 1000);
++  if (s < 60) return `${s}s`;
++  return `${Math.floor(s / 60)}m ${s % 60}s`;
++}
++
++// ---------------------------------------------------------------------------
++// Severity badge
++// ---------------------------------------------------------------------------
++
++function SeverityBadge({ severity }: { severity: number }) {
++  const labels: Record<number, string> = { 0: "critical", 1: "high", 2: "medium", 3: "low", 4: "info" };
++  const label = labels[severity] ?? String(severity);
++  const classNames: Record<number, string> = {
++    0: "bg-red-600 text-white hover:bg-red-600/90",
++    1: "bg-orange-500 text-white hover:bg-orange-500/90",
++    2: "bg-yellow-500 text-white hover:bg-yellow-500/90",
++    3: "bg-slate-400 text-white hover:bg-slate-400/90",
++    4: "bg-sky-400 text-white hover:bg-sky-400/90",
++  };
++  return <Badge className={classNames[severity] ?? ""}>{label}</Badge>;
++}
++
++// ---------------------------------------------------------------------------
++// Source type badge
++// ---------------------------------------------------------------------------
++
++function SourceTypeBadge({ sourceType }: { sourceType: string }) {
++  const labels: Record<string, string> = {
++    log_scanner: "log",
++    session_records: "session",
++    butler_reports: "butler",
++  };
++  return (
++    <Badge variant="secondary" className="font-mono text-xs">
++      {labels[sourceType] ?? sourceType}
++    </Badge>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// Patrol status badge
++// ---------------------------------------------------------------------------
++
++function PatrolStatusBadge({ status }: { status: string }) {
++  if (status === "clean") {
++    return <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90">clean</Badge>;
++  }
++  if (status === "findings_dispatched") {
++    return <Badge className="bg-blue-600 text-white hover:bg-blue-600/90">dispatched</Badge>;
++  }
++  if (status === "running") {
++    return (
++      <Badge variant="outline" className="border-amber-500 text-amber-600">
++        running
++      </Badge>
++    );
++  }
++  if (status === "error") {
++    return <Badge variant="destructive">error</Badge>;
++  }
++  if (status === "skipped_overlap") {
++    return <Badge variant="secondary">skipped</Badge>;
++  }
++  return <Badge variant="outline">{status}</Badge>;
++}
++
++// ---------------------------------------------------------------------------
++// Dedup reason badge
++// ---------------------------------------------------------------------------
++
++function DedupBadge({ reason }: { reason: string | null }) {
++  if (!reason) {
++    return <Badge className="bg-emerald-600 text-white hover:bg-emerald-600/90">novel</Badge>;
++  }
++  const labels: Record<string, string> = {
++    active_attempt: "active attempt",
++    open_pr: "open PR",
++    dismissed: "dismissed",
++    cooldown: "cooldown",
++  };
++  return <Badge variant="secondary">{labels[reason] ?? reason}</Badge>;
++}
++
++// ---------------------------------------------------------------------------
++// Findings table
++// ---------------------------------------------------------------------------
++
++function FindingsTable({ findings }: { findings: QaFindingRecord[] }) {
++  if (findings.length === 0) {
++    return (
++      <div className="text-muted-foreground py-8 text-center text-sm">
++        No findings in this patrol.
++      </div>
++    );
++  }
++
++  return (
++    <Table>
++      <TableHeader>
++        <TableRow>
++          <TableHead>Severity</TableHead>
++          <TableHead>Source</TableHead>
++          <TableHead>Butler</TableHead>
++          <TableHead>Exception</TableHead>
++          <TableHead className="max-w-xs">Summary</TableHead>
++          <TableHead className="text-right">Count</TableHead>
++          <TableHead>Dedup</TableHead>
++          <TableHead>Investigation</TableHead>
++        </TableRow>
++      </TableHeader>
++      <TableBody>
++        {findings.map((f) => (
++          <TableRow key={f.id}>
++            <TableCell>
++              <SeverityBadge severity={f.severity} />
++            </TableCell>
++            <TableCell>
++              <SourceTypeBadge sourceType={f.source_type} />
++            </TableCell>
++            <TableCell>
++              <Badge variant="outline" className="font-mono text-xs">
++                {f.source_butler}
++              </Badge>
++            </TableCell>
++            <TableCell>
++              <code className="text-xs">{f.exception_type}</code>
++            </TableCell>
++            <TableCell className="max-w-xs">
++              <p className="truncate text-xs" title={f.event_summary}>
++                {f.event_summary}
++              </p>
++            </TableCell>
++            <TableCell className="text-right">{f.occurrence_count}</TableCell>
++            <TableCell>
++              <DedupBadge reason={f.dedup_reason} />
++            </TableCell>
++            <TableCell>
++              {f.healing_attempt_id ? (
++                <Link
++                  to={`/qa/investigations/${f.healing_attempt_id}`}
++                  className="text-primary text-xs underline-offset-4 hover:underline"
++                >
++                  {f.healing_attempt_id.slice(0, 8)}
++                </Link>
++              ) : (
++                <span className="text-muted-foreground text-xs">—</span>
++              )}
++            </TableCell>
++          </TableRow>
++        ))}
++      </TableBody>
++    </Table>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// Loading skeleton
++// ---------------------------------------------------------------------------
++
++function PageSkeleton() {
++  return (
++    <div className="space-y-6">
++      <Skeleton className="h-8 w-64" />
++      <Card>
++        <CardHeader>
++          <Skeleton className="h-5 w-32" />
++        </CardHeader>
++        <CardContent className="space-y-3">
++          <Skeleton className="h-4 w-full" />
++          <Skeleton className="h-4 w-3/4" />
++        </CardContent>
++      </Card>
++    </div>
++  );
++}
++
++// ---------------------------------------------------------------------------
++// QaPatrolDetailPage
++// ---------------------------------------------------------------------------
++
++export default function QaPatrolDetailPage() {
++  const { patrolId = "" } = useParams<{ patrolId: string }>();
++  const { data: response, isLoading, isError } = useQaPatrol(patrolId || undefined);
++  const patrol = response?.data;
++
++  if (!patrolId) {
++    return (
++      <div className="space-y-6">
++        <h1 className="text-2xl font-bold tracking-tight">Patrol Detail</h1>
++        <Card>
++          <CardContent>
++            <p className="text-muted-foreground py-12 text-center text-sm">
++              No patrol ID provided.
++            </p>
++          </CardContent>
++        </Card>
++      </div>
++    );
++  }
++
++  if (isLoading) return <PageSkeleton />;
++
++  if (isError || !patrol) {
++    return (
++      <div className="space-y-6">
++        <div className="flex items-center gap-4">
++          <Button variant="outline" size="sm" asChild>
++            <Link to="/qa">Back to QA</Link>
++          </Button>
++          <h1 className="text-2xl font-bold tracking-tight">Patrol Detail</h1>
++        </div>
++        <Card>
++          <CardContent>
++            <p className="text-destructive py-12 text-center text-sm">
++              Patrol not found or failed to load.
++            </p>
++          </CardContent>
++        </Card>
++      </div>
++    );
++  }
++
++  const novelFindings = patrol.findings.filter((f) => !f.dedup_reason);
++  const dispatched = patrol.findings.filter((f) => f.healing_attempt_id);
++
++  return (
++    <div className="space-y-6">
++      {/* Breadcrumbs + header */}
++      <Breadcrumbs
++        items={[
++          { label: "QA", href: "/qa" },
++          { label: `Patrol ${patrol.id.slice(0, 8)}` },
++        ]}
++      />
++      <div className="flex items-center gap-4">
++        <h1 className="text-2xl font-bold tracking-tight">Patrol Detail</h1>
++        <PatrolStatusBadge status={patrol.status} />
++      </div>
++
++      {/* Metadata card */}
++      <Card>
++        <CardHeader>
++          <CardTitle>Metadata</CardTitle>
++          <CardDescription>
++            <code className="text-xs">{patrol.id}</code>
++          </CardDescription>
++        </CardHeader>
++        <CardContent>
++          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
++            <dt className="text-muted-foreground font-medium">Started</dt>
++            <dd>{formatTs(patrol.started_at)}</dd>
++
++            <dt className="text-muted-foreground font-medium">Completed</dt>
++            <dd>{formatTs(patrol.completed_at)}</dd>
++
++            <dt className="text-muted-foreground font-medium">Duration</dt>
++            <dd>{formatDuration(patrol.started_at, patrol.completed_at)}</dd>
++
++            <dt className="text-muted-foreground font-medium">Lookback</dt>
++            <dd>{patrol.log_lookback_minutes} minutes</dd>
++
++            <dt className="text-muted-foreground font-medium">Sources polled</dt>
++            <dd className="flex flex-wrap gap-1">
++              {patrol.sources_polled.map((s) => (
++                <SourceTypeBadge key={s} sourceType={s} />
++              ))}
++            </dd>
++
++            <dt className="text-muted-foreground font-medium">Total findings</dt>
++            <dd>{patrol.findings_count}</dd>
++
++            <dt className="text-muted-foreground font-medium">Novel findings</dt>
++            <dd>{patrol.novel_count}</dd>
++
++            <dt className="text-muted-foreground font-medium">Dispatched</dt>
++            <dd>{patrol.dispatched_count}</dd>
++
++            {patrol.error_detail && (
++              <>
++                <dt className="text-muted-foreground font-medium">Error</dt>
++                <dd className="text-destructive text-xs">{patrol.error_detail}</dd>
++              </>
++            )}
++          </dl>
++        </CardContent>
++      </Card>
++
++      {/* Dispatch summary */}
++      {dispatched.length > 0 && (
++        <Card>
++          <CardHeader>
++            <CardTitle>Dispatched Investigations</CardTitle>
++            <CardDescription>
++              {dispatched.length} finding{dispatched.length !== 1 ? "s" : ""} triggered an
++              investigation in this patrol.
++            </CardDescription>
++          </CardHeader>
++          <CardContent>
++            <div className="space-y-2">
++              {dispatched.map((f) => (
++                <div key={f.id} className="flex items-center justify-between rounded-md border p-2 text-sm">
++                  <div className="flex items-center gap-2">
++                    <SeverityBadge severity={f.severity} />
++                    <code className="text-xs">{f.exception_type}</code>
++                    <span className="text-muted-foreground text-xs truncate max-w-64">
++                      {f.event_summary}
++                    </span>
++                  </div>
++                  {f.healing_attempt_id && (
++                    <Link
++                      to={`/qa/investigations/${f.healing_attempt_id}`}
++                      className="text-primary text-xs underline-offset-4 hover:underline"
++                    >
++                      View investigation
++                    </Link>
++                  )}
++                </div>
++              ))}
++            </div>
++          </CardContent>
++        </Card>
++      )}
++
++      {/* All findings table */}
++      <Card>
++        <CardHeader>
++          <CardTitle>
++            All Findings ({patrol.findings_count})
++          </CardTitle>
++          <CardDescription>
++            {novelFindings.length} novel · {patrol.findings_count - novelFindings.length} deduplicated
++          </CardDescription>
++        </CardHeader>
++        <CardContent>
++          <FindingsTable findings={patrol.findings} />
++        </CardContent>
++      </Card>
++    </div>
++  );
++}
+diff --git a/frontend/src/router.tsx b/frontend/src/router.tsx
+index a5a90cdf..7fabe583 100644
+--- a/frontend/src/router.tsx
++++ b/frontend/src/router.tsx
+@@ -33,6 +33,9 @@ import EntitiesPage from './pages/EntitiesPage.tsx'
+ import EntityDetailPage from './pages/EntityDetailPage.tsx'
+ import IngestionPage from './pages/IngestionPage.tsx'
+ import ConnectorDetailPage from './pages/ConnectorDetailPage.tsx'
++import QaOverviewPage from './pages/QaOverviewPage.tsx'
++import QaPatrolDetailPage from './pages/QaPatrolDetailPage.tsx'
++import QaInvestigationDetailPage from './pages/QaInvestigationDetailPage.tsx'
+ 
+ const _baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '') || '/'
+ 
+@@ -84,6 +87,10 @@ export const router = createBrowserRouter(
+         { path: '/settings', element: <SettingsPage /> },
+         { path: '/secrets', element: <SecretsPage /> },
+         { path: '/education', element: <EducationPage /> },
++        // QA Staffer routes
++        { path: '/qa', element: <QaOverviewPage /> },
++        { path: '/qa/patrols/:patrolId', element: <QaPatrolDetailPage /> },
++        { path: '/qa/investigations/:attemptId', element: <QaInvestigationDetailPage /> },
+         // Ingestion routes (spec section 3.1, 3.2)
+         { path: '/ingestion', element: <IngestionPage /> },
+         {

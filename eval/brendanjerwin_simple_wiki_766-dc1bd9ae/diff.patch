@@ -1,0 +1,2944 @@
+diff --git a/static/css/default.css b/static/css/default.css
+index 7c04e342..fd1c8008 100644
+--- a/static/css/default.css
++++ b/static/css/default.css
+@@ -1,25 +1,119 @@
+ @import url('https://fonts.googleapis.com/css?family=Montserrat:400,700');
+ 
++/* ==========================================================================
++   Design Tokens — Light Mode (default)
++   ========================================================================== */
++
++:root {
++  color-scheme: light dark;
++
++  /* Surfaces */
++  --color-surface-primary: #ffffff;
++  --color-surface-elevated: #ffffff;
++  --color-surface-sunken: #f8f9fa;
++  --color-surface-overlay: rgba(0, 0, 0, 0.5);
++
++  /* Text */
++  --color-text-primary: #333333;
++  --color-text-secondary: #666666;
++  --color-text-muted: #999999;
++  --color-text-inverse: #ffffff;
++  --color-text-link: #4078c0;
++
++  /* Borders */
++  --color-border-default: #dddddd;
++  --color-border-subtle: #e0e0e0;
++  --color-border-strong: #cccccc;
++  --color-border-focus: #4a90d9;
++
++  /* Actions */
++  --color-action-primary: #6c757d;
++  --color-action-primary-hover: #5a6268;
++  --color-action-secondary-bg: #ffffff;
++  --color-action-secondary-hover-bg: #f8f9fa;
++  --color-action-link: #0d6efd;
++  --color-action-link-hover: #0b5ed7;
++
++  /* Semantic */
++  --color-success: #28a745;
++  --color-success-bg: #d4edda;
++  --color-success-text: #155724;
++  --color-error: #dc3545;
++  --color-warning: #ffc107;
++  --color-warning-bg: #fff3cd;
++  --color-warning-text: #856404;
++  --color-info: #6c757d;
++
++  /* Shadows */
++  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.12);
++  --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.15);
++}
++
++/* ==========================================================================
++   Design Tokens — Dark Mode
++   ========================================================================== */
++
++@media (prefers-color-scheme: dark) {
++  :root {
++    /* Surfaces */
++    --color-surface-primary: #1e1e1e;
++    --color-surface-elevated: #2d2d2d;
++    --color-surface-sunken: #141414;
++    --color-surface-overlay: rgba(0, 0, 0, 0.7);
++
++    /* Text */
++    --color-text-primary: #e9ecef;
++    --color-text-secondary: #adb5bd;
++    --color-text-muted: #6c757d;
++    --color-text-inverse: #1e1e1e;
++    --color-text-link: #6ea8fe;
++
++    /* Borders */
++    --color-border-default: #444444;
++    --color-border-subtle: #333333;
++    --color-border-strong: #555555;
++
++    /* Actions */
++    --color-action-primary: #6c757d;
++    --color-action-primary-hover: #7a858d;
++    --color-action-secondary-bg: #2d2d2d;
++    --color-action-secondary-hover-bg: #3d3d3d;
++    --color-action-link: #6ea8fe;
++    --color-action-link-hover: #9ec5fe;
++
++    /* Semantic */
++    --color-success-bg: #0d2b12;
++    --color-success-text: #75b798;
++    --color-warning-bg: #2d2000;
++    --color-warning-text: #ffda6a;
++
++    /* Shadows */
++    --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.4);
++    --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.5);
++  }
++}
++
+ body.ListPage span {
+   cursor: pointer;
+ }
+ 
+ body {
+-  background: #fff;
++  background: var(--color-surface-primary);
++  color: var(--color-text-primary);
+ }
+ 
+ .success {
+-  color: #5cb85c;
++  color: var(--color-success);
+   font-weight: bold;
+ }
+ 
+ .failure {
+-  color: #d9534f;
++  color: var(--color-error);
+   font-weight: bold;
+ }
+ 
+ .pure-menu a {
+-  color: #777;
++  color: var(--color-text-muted);
+   width: auto;
+ }
+ 
+@@ -51,19 +145,19 @@ li.tools-menu {
+ }
+ 
+ li.pure-menu-selected {
+-  background-color: #eeeeee;
++  background-color: var(--color-surface-sunken);
+ }
+ 
+ .pure-menu-selected a {
+-  border-bottom: 2px solid #6c757d;
++  border-bottom: 2px solid var(--color-action-primary);
+ }
+ 
+ .pure-menu-link {
+-  color: black !important;
++  color: var(--color-text-primary) !important;
+ }
+ 
+ div.pure-menu-horizontal {
+-  background-color: lightgrey;
++  background-color: var(--color-surface-sunken);
+   height: 2.75em;
+   padding-left: 1em;
+   font-family: 'Montserrat', sans-serif;
+@@ -87,11 +181,12 @@ div.pure-menu-horizontal ul {
+ 
+ div.pure-menu-horizontal ul.pure-menu-children {
+   width: auto;
+-  border: grey;
++  border: var(--color-border-default);
+   border-style: solid;
+   border-top-style: none;
+   border-bottom-left-radius: 8px;
+   border-bottom-right-radius: 8px;
++  background: var(--color-surface-elevated);
+ }
+ 
+ ul.pure-menu-list {
+@@ -168,11 +263,11 @@ body.EditPage div#wrap {
+   top: 0;
+   display: none;
+   min-width: 150px;
+-  background: white;
+-  border: grey;
++  background: var(--color-surface-elevated);
++  border: var(--color-border-default);
+   border-style: solid;
+   border-radius: 8px;
+-  box-shadow: 2px 2px 5px rgba(0,0,0,0.15);
++  box-shadow: var(--shadow-medium);
+   z-index: 100;
+ }
+ 
+@@ -220,11 +315,12 @@ wiki-search#site-search {
+ 
+ /*---- Directory listing error states ----*/
+ .directory-error-banner {
+-  background: #fff3cd;
+-  border: 1px solid #ffc107;
++  background: var(--color-warning-bg);
++  border: 1px solid var(--color-warning);
+   border-radius: 4px;
+   padding: 12px 16px;
+   margin-bottom: 12px;
++  color: var(--color-warning-text);
+ }
+ 
+ .directory-error-banner ul {
+@@ -233,6 +329,61 @@ wiki-search#site-search {
+ }
+ 
+ tr.directory-error-row {
+-  color: #856404;
+-  background: #fff3cd;
+-}
++  color: var(--color-warning-text);
++  background: var(--color-warning-bg);
++}
++
++
++/* ==========================================================================
++   Dark mode overrides for GitHub Markdown (vendor/css/github-markdown.css)
++   ========================================================================== */
++
++@media (prefers-color-scheme: dark) {
++  .markdown-body {
++    color-scheme: dark;
++    color: var(--color-text-primary);
++    background-color: var(--color-surface-primary);
++  }
++
++  .markdown-body a {
++    color: var(--color-text-link);
++  }
++
++  .markdown-body blockquote {
++    color: var(--color-text-muted);
++    border-left-color: var(--color-border-default);
++  }
++
++  .markdown-body hr {
++    background-color: var(--color-border-default);
++  }
++
++  .markdown-body h1,
++  .markdown-body h2 {
++    border-bottom-color: var(--color-border-default);
++  }
++
++  .markdown-body table tr {
++    background-color: var(--color-surface-primary);
++    border-top-color: var(--color-border-default);
++  }
++
++  .markdown-body table tr:nth-child(2n) {
++    background-color: var(--color-surface-elevated);
++  }
++
++  .markdown-body table th,
++  .markdown-body table td {
++    border-color: var(--color-border-default);
++  }
++
++  .markdown-body code,
++  .markdown-body pre {
++    background-color: var(--color-surface-sunken);
++    color: var(--color-text-primary);
++  }
++
++  .markdown-body pre code {
++    background-color: transparent;
++  }
++}
+diff --git a/static/js/web-components/automagic-identifier-input.ts b/static/js/web-components/automagic-identifier-input.ts
+index 01e2ad3b..0ffbfc07 100644
+--- a/static/js/web-components/automagic-identifier-input.ts
++++ b/static/js/web-components/automagic-identifier-input.ts
+@@ -1,6 +1,6 @@
+ import { html, css, LitElement, nothing } from 'lit';
+ import { property, state } from 'lit/decorators.js';
+-import { sharedStyles, dialogCSS } from './shared-styles.js';
++import { sharedStyles, colorCSS, dialogCSS } from './shared-styles.js';
+ import type { ExistingPageInfo } from '../gen/api/v1/page_management_pb.js';
+ import type { AugmentedError } from './augment-error-service.js';
+ import { AugmentErrorService } from './augment-error-service.js';
+@@ -37,6 +37,7 @@ export type IdentifierGenerator = (text: string) => Promise<GenerateIdentifierRe
+  */
+ export class AutomagicIdentifierInput extends LitElement {
+   static override readonly styles = [
++    colorCSS,
+     dialogCSS,
+     css`
+       :host {
+@@ -55,18 +56,18 @@ export class AutomagicIdentifierInput extends LitElement {
+ 
+       .automagic-button {
+         padding: 10px 12px;
+-        border: 1px solid #ddd;
++        border: 1px solid var(--color-border-default);
+         border-radius: 4px;
+-        background: #f5f5f5;
++        background: var(--color-surface-sunken);
+         cursor: pointer;
+         font-size: 14px;
+-        color: #666;
++        color: var(--color-text-secondary);
+         transition: all 0.2s;
+       }
+ 
+       .automagic-button:hover:not(:disabled) {
+-        background: #e8e8e8;
+-        border-color: #ccc;
++        background: var(--color-hover-overlay);
++        border-color: var(--color-text-muted);
+       }
+ 
+       .automagic-button:disabled {
+@@ -81,15 +82,15 @@ export class AutomagicIdentifierInput extends LitElement {
+       }
+ 
+       .automagic-button.manual {
+-        background: #fff3cd;
+-        border-color: #ffc107;
+-        color: #856404;
++        background: var(--color-warning-bg);
++        border-color: var(--color-warning);
++        color: var(--color-warning-text);
+       }
+ 
+       .conflict-warning {
+-        background: #fffbeb;
+-        border: 1px solid #fcd34d;
+-        color: #92400e;
++        background: var(--color-warning-bg);
++        border: 1px solid var(--color-warning);
++        color: var(--color-warning-text);
+         padding: 12px;
+         border-radius: 4px;
+         margin-top: 8px;
+@@ -97,7 +98,7 @@ export class AutomagicIdentifierInput extends LitElement {
+       }
+ 
+       .conflict-warning a {
+-        color: #92400e;
++        color: var(--color-warning-text);
+         font-weight: 500;
+       }
+     `,
+diff --git a/static/js/web-components/blog-new-post-dialog.ts b/static/js/web-components/blog-new-post-dialog.ts
+index 45323037..4f327b1d 100644
+--- a/static/js/web-components/blog-new-post-dialog.ts
++++ b/static/js/web-components/blog-new-post-dialog.ts
+@@ -64,7 +64,7 @@ export class BlogNewPostDialog extends LitElement {
+       justify-content: space-between;
+       align-items: center;
+       padding: 16px 20px;
+-      border-bottom: 1px solid #eee;
++      border-bottom: 1px solid var(--color-border-subtle);
+     }
+ 
+     .header h2 {
+@@ -77,7 +77,7 @@ export class BlogNewPostDialog extends LitElement {
+       border: none;
+       font-size: 1.2em;
+       cursor: pointer;
+-      color: #666;
++      color: var(--color-text-secondary);
+       padding: 4px 8px;
+     }
+ 
+@@ -125,12 +125,12 @@ export class BlogNewPostDialog extends LitElement {
+ 
+     .form-group input {
+       padding: 8px;
+-      border: 1px solid #ddd;
++      border: 1px solid var(--color-border-default);
+       border-radius: 4px;
+     }
+ 
+     .editor-container {
+-      border: 1px solid #ddd;
++      border: 1px solid var(--color-border-default);
+       border-radius: 4px;
+       height: 250px;
+       overflow: hidden;
+@@ -145,21 +145,21 @@ export class BlogNewPostDialog extends LitElement {
+       justify-content: flex-end;
+       gap: 8px;
+       padding: 16px 20px;
+-      border-top: 1px solid #eee;
++      border-top: 1px solid var(--color-border-subtle);
+     }
+ 
+     .btn {
+       padding: 8px 16px;
+       border-radius: 4px;
+-      border: 1px solid #ddd;
++      border: 1px solid var(--color-border-default);
+       cursor: pointer;
+       font-size: 0.9em;
+     }
+ 
+     .btn-primary {
+-      background: #337ab7;
++      background: var(--color-action-confirm);
+       color: white;
+-      border-color: #337ab7;
++      border-color: var(--color-action-confirm);
+     }
+ 
+     .btn-primary:disabled {
+@@ -177,7 +177,7 @@ export class BlogNewPostDialog extends LitElement {
+       cursor: pointer;
+       font-size: 0.9em;
+       font-weight: 600;
+-      color: #555;
++      color: var(--color-text-secondary);
+       padding: 0;
+       margin-bottom: 4px;
+       display: flex;
+@@ -194,7 +194,7 @@ export class BlogNewPostDialog extends LitElement {
+       width: 100%;
+       font-size: 0.9em;
+       padding: 8px;
+-      border: 1px solid #ddd;
++      border: 1px solid var(--color-border-default);
+       border-radius: 4px;
+       box-sizing: border-box;
+       resize: vertical;
+@@ -204,7 +204,7 @@ export class BlogNewPostDialog extends LitElement {
+ 
+     .identifier-preview {
+       font-size: 0.8em;
+-      color: #999;
++      color: var(--color-text-muted);
+       font-family: "Lucida Console", Monaco, monospace;
+       margin-top: 4px;
+     }
+diff --git a/static/js/web-components/chat-message-bubble.ts b/static/js/web-components/chat-message-bubble.ts
+index 84b3419f..5bf519d8 100644
+--- a/static/js/web-components/chat-message-bubble.ts
++++ b/static/js/web-components/chat-message-bubble.ts
+@@ -42,11 +42,12 @@ export class ChatMessageBubble extends LitElement {
+         background: #3a5a8c;
+         margin-left: auto;
+         border-bottom-right-radius: 2px;
++        color: #ffffff;
+       }
+ 
+       .bubble.assistant {
+-        background: var(--color-background-primary);
+-        border: 1px solid var(--color-border-primary);
++        background: var(--color-surface-elevated);
++        border: 1px solid var(--color-border-default);
+         margin-right: auto;
+         border-bottom-left-radius: 2px;
+       }
+diff --git a/static/js/web-components/collapsible-heading.ts b/static/js/web-components/collapsible-heading.ts
+index 2cf1feb5..1e937c62 100644
+--- a/static/js/web-components/collapsible-heading.ts
++++ b/static/js/web-components/collapsible-heading.ts
+@@ -1,5 +1,6 @@
+ import { html, css, LitElement } from 'lit';
+ import { property, state } from 'lit/decorators.js';
++import { colorCSS } from './shared-styles.js';
+ 
+ // localStorage value constants for persisted state
+ const STATE_EXPANDED = 'expanded';
+@@ -20,7 +21,9 @@ const STATE_COLLAPSED = 'collapsed';
+  * </collapsible-heading>
+  */
+ export class CollapsibleHeading extends LitElement {
+-  static override readonly styles = css`
++  static override readonly styles = [
++    colorCSS,
++    css`
+     :host {
+       display: block;
+     }
+@@ -37,7 +40,7 @@ export class CollapsibleHeading extends LitElement {
+       cursor: pointer;
+       padding: 0.1em 0.3em;
+       font-size: 0.75em;
+-      color: #666;
++      color: var(--color-text-secondary);
+       line-height: 1;
+       flex-shrink: 0;
+       border-radius: 3px;
+@@ -45,11 +48,11 @@ export class CollapsibleHeading extends LitElement {
+     }
+ 
+     .ch-toggle:hover {
+-      background-color: rgba(0, 0, 0, 0.07);
++      background-color: var(--color-hover-overlay);
+     }
+ 
+     .ch-toggle:focus-visible {
+-      outline: 2px solid #0066cc;
++      outline: 2px solid var(--color-text-link);
+       outline-offset: 2px;
+     }
+ 
+@@ -70,7 +73,7 @@ export class CollapsibleHeading extends LitElement {
+     .ch-content[hidden] {
+       display: none;
+     }
+-  `;
++  `];
+ 
+   @property({ type: Number, attribute: 'heading-level' })
+   declare headingLevel: number;
+diff --git a/static/js/web-components/confirmation-dialog.ts b/static/js/web-components/confirmation-dialog.ts
+index cd0eed28..2593c720 100644
+--- a/static/js/web-components/confirmation-dialog.ts
++++ b/static/js/web-components/confirmation-dialog.ts
+@@ -93,11 +93,11 @@ export class ConfirmationDialog extends LitElement {
+       }
+ 
+       .dialog-icon.warning {
+-        color: #dc3545;
++        color: var(--color-error);
+       }
+ 
+       .dialog-icon.info {
+-        color: #6c757d;
++        color: var(--color-info);
+       }
+ 
+       .dialog-message {
+@@ -113,7 +113,7 @@ export class ConfirmationDialog extends LitElement {
+ 
+       .dialog-description.irreversible {
+         font-weight: 600;
+-        color: #dc3545;
++        color: var(--color-error);
+       }
+ 
+       .dialog-actions {
+@@ -148,47 +148,47 @@ export class ConfirmationDialog extends LitElement {
+       }
+ 
+       .button-cancel {
+-        background: #6c757d;
+-        color: white;
+-        border: 1px solid #6c757d;
++        background: var(--color-action-primary);
++        color: var(--color-text-inverse);
++        border: 1px solid var(--color-action-primary);
+       }
+ 
+       .button-cancel:hover:not(:disabled) {
+-        background: #5a6268;
+-        border-color: #5a6268;
++        background: var(--color-action-primary-hover);
++        border-color: var(--color-action-primary-hover);
+       }
+ 
+       .button-primary {
+-        background: #007bff;
+-        color: white;
+-        border: 1px solid #007bff;
++        background: var(--color-action-confirm);
++        color: var(--color-text-inverse);
++        border: 1px solid var(--color-action-confirm);
+       }
+ 
+       .button-primary:hover:not(:disabled) {
+-        background: #0056b3;
+-        border-color: #0056b3;
++        background: var(--color-action-confirm-hover);
++        border-color: var(--color-action-confirm-hover);
+       }
+ 
+       .button-danger {
+-        background: #dc3545;
+-        color: white;
+-        border: 1px solid #dc3545;
++        background: var(--color-action-danger);
++        color: var(--color-text-inverse);
++        border: 1px solid var(--color-action-danger);
+       }
+ 
+       .button-danger:hover:not(:disabled) {
+-        background: #c82333;
+-        border-color: #c82333;
++        background: var(--color-action-danger-hover);
++        border-color: var(--color-action-danger-hover);
+       }
+ 
+       .button-warning {
+-        background: #ffc107;
+-        color: #212529;
+-        border: 1px solid #ffc107;
++        background: var(--color-action-warning-btn);
++        color: var(--color-action-warning-btn-text);
++        border: 1px solid var(--color-action-warning-btn);
+       }
+ 
+       .button-warning:hover:not(:disabled) {
+-        background: #e0a800;
+-        border-color: #e0a800;
++        background: var(--color-action-warning-btn-hover);
++        border-color: var(--color-action-warning-btn-hover);
+       }
+ 
+       .dialog-box {
+diff --git a/static/js/web-components/editor-toolbar.ts b/static/js/web-components/editor-toolbar.ts
+index 6b8762a5..fa7d7531 100644
+--- a/static/js/web-components/editor-toolbar.ts
++++ b/static/js/web-components/editor-toolbar.ts
+@@ -1,6 +1,6 @@
+ import { html, css, LitElement, nothing } from 'lit';
+ import { property, state } from 'lit/decorators.js';
+-import { buttonCSS, foundationCSS } from './shared-styles.js';
++import { buttonCSS, colorCSS, foundationCSS } from './shared-styles.js';
+ 
+ /**
+  * EditorToolbar provides a horizontal toolbar for mobile editing.
+@@ -25,12 +25,13 @@ export class EditorToolbar extends LitElement {
+ 
+   static override readonly styles = [
+     foundationCSS,
++    colorCSS,
+     buttonCSS,
+     css`
+       :host {
+         display: block;
+-        background: var(--color-background-primary, #2d2d2d);
+-        border-bottom: 1px solid var(--color-border, #444);
++        background: var(--color-editor-surface);
++        border-bottom: 1px solid var(--color-editor-border);
+         padding: 6px 8px;
+         box-sizing: border-box;
+       }
+@@ -50,10 +51,10 @@ export class EditorToolbar extends LitElement {
+         min-width: 40px;
+         height: 36px;
+         padding: 0 12px;
+-        border: 1px solid var(--color-border, #555);
++        border: 1px solid var(--color-editor-border);
+         border-radius: 4px;
+-        background: var(--color-background-secondary, #3d3d3d);
+-        color: var(--color-text-primary, #e9ecef);
++        background: var(--color-editor-surface-elevated);
++        color: var(--color-editor-text);
+         font-size: 14px;
+         cursor: pointer;
+         transition: background-color 0.15s ease;
+@@ -61,7 +62,7 @@ export class EditorToolbar extends LitElement {
+ 
+       .toolbar-btn:hover,
+       .toolbar-btn:active {
+-        background: var(--color-background-hover, #4d4d4d);
++        background: var(--color-editor-surface-hover);
+       }
+ 
+       .toolbar-btn:active {
+@@ -75,18 +76,18 @@ export class EditorToolbar extends LitElement {
+ 
+       .toolbar-btn:disabled:hover,
+       .toolbar-btn:disabled:active {
+-        background: var(--color-background-secondary, #3d3d3d);
++        background: var(--color-editor-surface-elevated);
+         transform: none;
+       }
+ 
+       .toolbar-btn.exit-btn {
+-        background: var(--color-background-tertiary, #4a4a4a);
++        background: var(--color-editor-surface-deep);
+       }
+ 
+       .separator {
+         width: 1px;
+         height: 24px;
+-        background: var(--color-border, #555);
++        background: var(--color-editor-border);
+         margin: 0 4px;
+       }
+ 
+@@ -106,7 +107,7 @@ export class EditorToolbar extends LitElement {
+       .upload-btn-group {
+         display: flex;
+         align-items: stretch;
+-        border: 1px solid var(--color-border, #555);
++        border: 1px solid var(--color-editor-border);
+         border-radius: 4px;
+         overflow: hidden;
+       }
+@@ -119,8 +120,8 @@ export class EditorToolbar extends LitElement {
+         height: 36px;
+         padding: 0 10px;
+         border: none;
+-        background: var(--color-background-secondary, #3d3d3d);
+-        color: var(--color-text-primary, #e9ecef);
++        background: var(--color-editor-surface-elevated);
++        color: var(--color-editor-text);
+         font-size: 14px;
+         cursor: pointer;
+         transition: background-color 0.15s ease;
+@@ -128,7 +129,7 @@ export class EditorToolbar extends LitElement {
+ 
+       .upload-btn-main:hover,
+       .upload-btn-main:active {
+-        background: var(--color-background-hover, #4d4d4d);
++        background: var(--color-editor-surface-hover);
+       }
+ 
+       .upload-btn-toggle {
+@@ -139,9 +140,9 @@ export class EditorToolbar extends LitElement {
+         height: 36px;
+         padding: 0;
+         border: none;
+-        border-left: 1px solid var(--color-border, #555);
+-        background: var(--color-background-secondary, #3d3d3d);
+-        color: var(--color-text-primary, #e9ecef);
++        border-left: 1px solid var(--color-editor-border);
++        background: var(--color-editor-surface-elevated);
++        color: var(--color-editor-text);
+         font-size: 10px;
+         cursor: pointer;
+         transition: background-color 0.15s ease;
+@@ -149,7 +150,7 @@ export class EditorToolbar extends LitElement {
+ 
+       .upload-btn-toggle:hover,
+       .upload-btn-toggle:active {
+-        background: var(--color-background-hover, #4d4d4d);
++        background: var(--color-editor-surface-hover);
+       }
+ 
+       .dropdown-arrow {
+@@ -165,8 +166,8 @@ export class EditorToolbar extends LitElement {
+         top: 100%;
+         left: 0;
+         margin-top: 4px;
+-        background: var(--color-background-secondary, #3d3d3d);
+-        border: 1px solid var(--color-border, #555);
++        background: var(--color-editor-surface-elevated);
++        border: 1px solid var(--color-editor-border);
+         border-radius: 4px;
+         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+         z-index: 1000;
+@@ -184,12 +185,12 @@ export class EditorToolbar extends LitElement {
+         width: 100%;
+         text-align: left;
+         font-size: 14px;
+-        color: var(--color-text-primary, #e9ecef);
++        color: var(--color-editor-text);
+         transition: background-color 0.2s ease;
+       }
+ 
+       .upload-dropdown-item:hover {
+-        background: var(--color-background-hover, #4d4d4d);
++        background: var(--color-editor-surface-hover);
+       }
+ 
+       .upload-dropdown-item:first-child {
+diff --git a/static/js/web-components/frontmatter-editor-dialog.ts b/static/js/web-components/frontmatter-editor-dialog.ts
+index d82f57e4..b3eaa553 100644
+--- a/static/js/web-components/frontmatter-editor-dialog.ts
++++ b/static/js/web-components/frontmatter-editor-dialog.ts
+@@ -114,8 +114,9 @@ export class FrontmatterEditorDialog extends LitElement {
+         font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+         font-size: 14px;
+         line-height: 1.4;
+-        background: #f8f9fa;
+-        border: 1px solid #e9ecef;
++        background: var(--color-surface-sunken);
++        border: 1px solid var(--color-border-subtle);
++        color: var(--color-text-primary);
+         resize: vertical;
+         box-sizing: border-box;
+         white-space: pre-wrap;
+@@ -132,11 +133,11 @@ export class FrontmatterEditorDialog extends LitElement {
+       }
+ 
+       .loading {
+-        color: #666;
++        color: var(--color-text-secondary);
+       }
+ 
+       .error {
+-        color: #dc3545;
++        color: var(--color-error);
+         flex-direction: column;
+         gap: 8px;
+       }
+@@ -145,7 +146,7 @@ export class FrontmatterEditorDialog extends LitElement {
+         display: flex;
+         gap: 12px;
+         padding: 16px 20px;
+-        border-top: 1px solid #e0e0e0;
++        border-top: 1px solid var(--color-border-subtle);
+         justify-content: flex-end;
+       }
+     `
+diff --git a/static/js/web-components/frontmatter-key.ts b/static/js/web-components/frontmatter-key.ts
+index ad260c9a..806a5cd2 100644
+--- a/static/js/web-components/frontmatter-key.ts
++++ b/static/js/web-components/frontmatter-key.ts
+@@ -1,15 +1,18 @@
+ import { html, css, LitElement } from 'lit';
+ import { property } from 'lit/decorators.js';
++import { colorCSS } from './shared-styles.js';
+ 
+ export class FrontmatterKey extends LitElement {
+-  static override readonly styles = css`
++  static override readonly styles = [
++    colorCSS,
++    css`
+     :host {
+       display: inline-block;
+     }
+ 
+     .key-input {
+       font-weight: 600;
+-      color: #333;
++      color: var(--color-text-primary);
+       background: transparent;
+       border: none;
+       border-left: 1px solid transparent;
+@@ -26,31 +29,31 @@ export class FrontmatterKey extends LitElement {
+     }
+ 
+     .key-input:hover {
+-      background: #f8f9fa;
+-      border-left-color: #ddd;
+-      text-decoration-color: #999;
++      background: var(--color-hover-overlay);
++      border-left-color: var(--color-border-default);
++      text-decoration-color: var(--color-text-muted);
+     }
+ 
+     .key-input:focus {
+       outline: none;
+-      border-left-color: #007bff;
++      border-left-color: var(--color-border-focus);
+       box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.1);
+-      background: white;
++      background: var(--color-surface-primary);
+       cursor: text;
+       text-decoration: none;
+     }
+ 
+     .key-display {
+       font-weight: 600;
+-      color: #333;
++      color: var(--color-text-primary);
+       padding: 8px 12px;
+       font-size: 14px;
+       font-family: inherit;
+       text-decoration: underline;
+       text-decoration-style: solid;
+-      text-decoration-color: #333;
++      text-decoration-color: var(--color-text-primary);
+     }
+-  `;
++  `];
+ 
+   @property({ type: String })
+   declare key: string;
+diff --git a/static/js/web-components/frontmatter-value-array.ts b/static/js/web-components/frontmatter-value-array.ts
+index 2ef00a3b..c39e5cf7 100644
+--- a/static/js/web-components/frontmatter-value-array.ts
++++ b/static/js/web-components/frontmatter-value-array.ts
+@@ -1,11 +1,12 @@
+ import { html, css, LitElement } from 'lit';
+ import { property } from 'lit/decorators.js';
+-import { buttonCSS, foundationCSS } from './shared-styles.js';
++import { buttonCSS, colorCSS, foundationCSS } from './shared-styles.js';
+ import './frontmatter-value-string.js';
+ 
+ export class FrontmatterValueArray extends LitElement {
+   static override readonly styles = [
+     foundationCSS,
++    colorCSS,
+     buttonCSS,
+     css`
+       :host {
+@@ -14,10 +15,10 @@ export class FrontmatterValueArray extends LitElement {
+ 
+       .array-container {
+         border: none;
+-        border-left: 1px solid #e0e0e0;
++        border-left: 1px solid var(--color-border-subtle);
+         padding-left: 2px;
+         padding-top: 4px;
+-        background: #f9f9f9;
++        background: var(--color-surface-sunken);
+         margin-left: 2px;
+       }
+ 
+@@ -32,7 +33,7 @@ export class FrontmatterValueArray extends LitElement {
+ 
+       .array-title {
+         font-weight: normal;
+-        color: #888;
++        color: var(--color-text-muted);
+         font-size: 11px;
+         text-transform: uppercase;
+         letter-spacing: 0.5px;
+@@ -50,9 +51,9 @@ export class FrontmatterValueArray extends LitElement {
+       gap: 4px;
+       padding-left: 2px;
+       padding-top: 3px;
+-      background: #fff;
++      background: var(--color-surface-primary);
+       border: none;
+-      border-left: 1px solid #e0e0e0;
++      border-left: 1px solid var(--color-border-subtle);
+       border-radius: 2px;
+     }
+ 
+@@ -62,7 +63,7 @@ export class FrontmatterValueArray extends LitElement {
+ 
+     .empty-array-message {
+       text-align: center;
+-      color: #666;
++      color: var(--color-text-secondary);
+       font-style: italic;
+       padding: 16px;
+     }
+diff --git a/static/js/web-components/frontmatter-value.ts b/static/js/web-components/frontmatter-value.ts
+index dd4a1851..ed4f150b 100644
+--- a/static/js/web-components/frontmatter-value.ts
++++ b/static/js/web-components/frontmatter-value.ts
+@@ -1,5 +1,6 @@
+ import { html, css, LitElement } from 'lit';
+ import { property } from 'lit/decorators.js';
++import { colorCSS } from './shared-styles.js';
+ import './frontmatter-value-string.js';
+ import './frontmatter-value-array.js';
+ import './frontmatter-value-section.js';
+@@ -20,20 +21,22 @@ export function coercePrimitive(value: unknown) {
+ }
+ 
+ export class FrontmatterValue extends LitElement {
+-  static override readonly styles = css`
++  static override readonly styles = [
++    colorCSS,
++    css`
+     :host {
+       display: block;
+     }
+ 
+     .empty-value-message {
+       text-align: center;
+-      color: #666;
++      color: var(--color-text-secondary);
+       font-style: italic;
+       padding: 16px;
+-      border: 1px dashed #ddd;
++      border: 1px dashed var(--color-border-default);
+       border-radius: 4px;
+     }
+-  `;
++  `];
+ 
+   @property({ type: Object })
+   declare value: unknown;
+diff --git a/static/js/web-components/insert-new-page-dialog.ts b/static/js/web-components/insert-new-page-dialog.ts
+index a887293e..974a6ea1 100644
+--- a/static/js/web-components/insert-new-page-dialog.ts
++++ b/static/js/web-components/insert-new-page-dialog.ts
+@@ -79,9 +79,9 @@ export class InsertNewPageDialog extends LitElement {
+     }
+ 
+     .error-message {
+-      background: #fef2f2;
+-      border: 1px solid #fecaca;
+-      color: #dc2626;
++      background: var(--color-error-bg);
++      border: 1px solid var(--color-error);
++      color: var(--color-error-text);
+       padding: 12px;
+       border-radius: 4px;
+       margin-bottom: 16px;
+@@ -97,7 +97,7 @@ export class InsertNewPageDialog extends LitElement {
+     .template-row select {
+       flex: 1;
+       padding: 10px 12px;
+-      border: 1px solid #ddd;
++      border: 1px solid var(--color-border-default);
+       border-radius: 4px;
+       font-size: 14px;
+       font-family: inherit;
+@@ -105,34 +105,34 @@ export class InsertNewPageDialog extends LitElement {
+     }
+ 
+     .template-row select:disabled {
+-      background: #f5f5f5;
+-      color: #666;
++      background: var(--color-surface-sunken);
++      color: var(--color-text-secondary);
+     }
+ 
+     .template-note {
+       font-size: 12px;
+-      color: #666;
++      color: var(--color-text-secondary);
+       margin-top: 4px;
+       font-style: italic;
+     }
+ 
+     .frontmatter-section {
+       margin-top: 16px;
+-      border: 1px solid #e5e7eb;
++      border: 1px solid var(--color-border-subtle);
+       border-radius: 4px;
+       padding: 12px;
+-      background: #f9fafb;
++      background: var(--color-surface-sunken);
+     }
+ 
+     .frontmatter-header {
+       font-size: 14px;
+       font-weight: 500;
+-      color: #374151;
++      color: var(--color-text-primary);
+       margin-bottom: 8px;
+     }
+ 
+     .frontmatter-empty {
+-      color: #6b7280;
++      color: var(--color-text-secondary);
+       font-style: italic;
+       font-size: 13px;
+       padding: 8px;
+@@ -143,7 +143,7 @@ export class InsertNewPageDialog extends LitElement {
+       display: flex;
+       gap: 12px;
+       padding: 16px 20px;
+-      border-top: 1px solid #e0e0e0;
++      border-top: 1px solid var(--color-border-subtle);
+       justify-content: flex-end;
+     }
+   `);
+diff --git a/static/js/web-components/inventory-add-item-dialog.ts b/static/js/web-components/inventory-add-item-dialog.ts
+index 33d410d6..37509db3 100644
+--- a/static/js/web-components/inventory-add-item-dialog.ts
++++ b/static/js/web-components/inventory-add-item-dialog.ts
+@@ -69,7 +69,7 @@ export class InventoryAddItemDialog extends LitElement {
+ 
+     .search-results {
+       margin-top: 16px;
+-      border: 1px solid #e5e7eb;
++      border: 1px solid var(--color-border-subtle);
+       border-radius: 4px;
+       max-height: 200px;
+       overflow-y: auto;
+@@ -77,17 +77,17 @@ export class InventoryAddItemDialog extends LitElement {
+ 
+     .search-results-header {
+       padding: 8px 12px;
+-      background: #f9fafb;
+-      border-bottom: 1px solid #e5e7eb;
++      background: var(--color-surface-sunken);
++      border-bottom: 1px solid var(--color-border-subtle);
+       font-size: 12px;
+       font-weight: 500;
+-      color: #6b7280;
++      color: var(--color-text-secondary);
+     }
+ 
+     .search-result-item {
+       display: block;
+       padding: 10px 12px;
+-      border-bottom: 1px solid #e5e7eb;
++      border-bottom: 1px solid var(--color-border-subtle);
+       text-decoration: none;
+       color: inherit;
+       cursor: pointer;
+@@ -99,22 +99,22 @@ export class InventoryAddItemDialog extends LitElement {
+     }
+ 
+     .search-result-item:hover {
+-      background: #f3f4f6;
++      background: var(--color-surface-sunken);
+     }
+ 
+     .search-result-title {
+       font-weight: 500;
+-      color: #1f2937;
++      color: var(--color-text-primary);
+       margin-bottom: 2px;
+     }
+ 
+     .search-result-container {
+       font-size: 12px;
+-      color: #6b7280;
++      color: var(--color-text-secondary);
+     }
+ 
+     .search-result-container a {
+-      color: #4a90d9;
++      color: var(--color-border-focus);
+     }
+ 
+     .form-group textarea {
+@@ -125,7 +125,7 @@ export class InventoryAddItemDialog extends LitElement {
+       display: flex;
+       gap: 12px;
+       padding: 16px 20px;
+-      border-top: 1px solid #e0e0e0;
++      border-top: 1px solid var(--color-border-subtle);
+       justify-content: flex-end;
+     }
+   `);
+diff --git a/static/js/web-components/inventory-move-item-dialog.ts b/static/js/web-components/inventory-move-item-dialog.ts
+index ab3e2222..23b3f43b 100644
+--- a/static/js/web-components/inventory-move-item-dialog.ts
++++ b/static/js/web-components/inventory-move-item-dialog.ts
+@@ -71,7 +71,7 @@ export class InventoryMoveItemDialog extends LitElement {
+ 
+       .search-results {
+         margin-top: 8px;
+-        border: 1px solid #e5e7eb;
++        border: 1px solid var(--color-border-subtle);
+         border-radius: 4px;
+         max-height: 250px;
+         overflow-y: auto;
+@@ -79,11 +79,11 @@ export class InventoryMoveItemDialog extends LitElement {
+ 
+       .search-results-header {
+         padding: 8px 12px;
+-        background: #f9fafb;
+-        border-bottom: 1px solid #e5e7eb;
++        background: var(--color-surface-sunken);
++        border-bottom: 1px solid var(--color-border-subtle);
+         font-size: 12px;
+         font-weight: 500;
+-        color: #6b7280;
++        color: var(--color-text-secondary);
+       }
+ 
+       .search-result-item {
+@@ -91,7 +91,7 @@ export class InventoryMoveItemDialog extends LitElement {
+         align-items: center;
+         justify-content: space-between;
+         padding: 10px 12px;
+-        border-bottom: 1px solid #e5e7eb;
++        border-bottom: 1px solid var(--color-border-subtle);
+         gap: 12px;
+       }
+ 
+@@ -106,7 +106,7 @@ export class InventoryMoveItemDialog extends LitElement {
+ 
+       .result-title {
+         font-weight: 500;
+-        color: #1f2937;
++        color: var(--color-text-primary);
+         margin-bottom: 2px;
+         white-space: nowrap;
+         overflow: hidden;
+@@ -115,7 +115,7 @@ export class InventoryMoveItemDialog extends LitElement {
+ 
+       .result-container {
+         font-size: 12px;
+-        color: #6b7280;
++        color: var(--color-text-secondary);
+         white-space: nowrap;
+         overflow: hidden;
+         text-overflow: ellipsis;
+@@ -125,7 +125,7 @@ export class InventoryMoveItemDialog extends LitElement {
+         padding: 6px 12px;
+         border: none;
+         border-radius: 4px;
+-        background: #4a90d9;
++        background: var(--color-border-focus);
+         color: white;
+         font-size: 13px;
+         font-weight: 500;
+@@ -135,18 +135,18 @@ export class InventoryMoveItemDialog extends LitElement {
+       }
+ 
+       .move-to-button:hover:not(:disabled) {
+-        background: #3a7fc8;
++        background: var(--color-action-confirm);
+       }
+ 
+       .move-to-button:disabled {
+-        background: #9ca3af;
++        background: var(--color-action-primary);
+         cursor: not-allowed;
+       }
+ 
+       .no-results {
+         padding: 16px 12px;
+         text-align: center;
+-        color: #6b7280;
++        color: var(--color-text-secondary);
+         font-size: 14px;
+       }
+ 
+@@ -154,14 +154,14 @@ export class InventoryMoveItemDialog extends LitElement {
+         display: flex;
+         gap: 12px;
+         padding: 16px 20px;
+-        border-top: 1px solid #e0e0e0;
++        border-top: 1px solid var(--color-border-subtle);
+         justify-content: flex-end;
+       }
+ 
+       .footer-hint {
+         flex: 1;
+         font-size: 13px;
+-        color: #6b7280;
++        color: var(--color-text-secondary);
+         display: flex;
+         align-items: center;
+       }
+@@ -181,8 +181,8 @@ export class InventoryMoveItemDialog extends LitElement {
+         align-items: center;
+         justify-content: center;
+         padding: 0 12px;
+-        background: #f5f5f5;
+-        border: 1px solid #ddd;
++        background: var(--color-surface-sunken);
++        border: 1px solid var(--color-border-default);
+         border-radius: 4px;
+         cursor: pointer;
+         color: #333;
+diff --git a/static/js/web-components/inventory-qr-scanner.ts b/static/js/web-components/inventory-qr-scanner.ts
+index 53cbd01f..63b5016d 100644
+--- a/static/js/web-components/inventory-qr-scanner.ts
++++ b/static/js/web-components/inventory-qr-scanner.ts
+@@ -1,6 +1,6 @@
+ import { html, css, LitElement, nothing } from 'lit';
+ import { property, state } from 'lit/decorators.js';
+-import { sharedStyles, foundationCSS, buttonCSS } from './shared-styles.js';
++import { sharedStyles, colorCSS, foundationCSS, buttonCSS } from './shared-styles.js';
+ import { createClient } from '@connectrpc/connect';
+ import { create } from '@bufbuild/protobuf';
+ import { getGrpcWebTransport } from './grpc-transport.js';
+@@ -45,6 +45,7 @@ export interface ItemScannedEventDetail {
+ export class InventoryQrScanner extends LitElement {
+   static override readonly styles = [
+     foundationCSS,
++    colorCSS,
+     buttonCSS,
+     css`
+       :host {
+@@ -52,7 +53,7 @@ export class InventoryQrScanner extends LitElement {
+       }
+ 
+       .scanner-container {
+-        border: 1px solid #ddd;
++        border: 1px solid var(--color-border-default);
+         border-radius: 8px;
+         overflow: hidden;
+         background: #000;
+@@ -74,8 +75,8 @@ export class InventoryQrScanner extends LitElement {
+ 
+       .cancel-button {
+         padding: 4px 10px;
+-        background: #dc3545;
+-        color: white;
++        background: var(--color-error);
++        color: var(--color-text-inverse);
+         border: none;
+         border-radius: 4px;
+         cursor: pointer;
+@@ -83,14 +84,14 @@ export class InventoryQrScanner extends LitElement {
+       }
+ 
+       .cancel-button:hover {
+-        background: #c82333;
++        background: var(--color-action-danger-hover);
+       }
+ 
+       .validating {
+         padding: 12px;
+-        background: #f3f4f6;
+-        border-top: 1px solid #e5e7eb;
+-        color: #6b7280;
++        background: var(--color-surface-sunken);
++        border-top: 1px solid var(--color-border-subtle);
++        color: var(--color-text-secondary);
+         font-size: 14px;
+         display: flex;
+         align-items: center;
+diff --git a/static/js/web-components/shared-styles.ts b/static/js/web-components/shared-styles.ts
+index 106ad6d8..57a5ab0f 100644
+--- a/static/js/web-components/shared-styles.ts
++++ b/static/js/web-components/shared-styles.ts
+@@ -6,40 +6,138 @@ export const sharedStyles = html`
+ `;
+ 
+ /* ==========================================================================
+-   Color System
++   Color System — Light/Dark Design Token System
+    ========================================================================== */
+ 
+ export const colorCSS = css`
+   :host {
+-    /* Background Colors */
+-    --color-background-primary: #2d2d2d;
+-    --color-background-overlay: rgba(0, 0, 0, 0.5);
+-    --color-border-primary: #404040;
+-    --color-border-subtle: rgba(255, 255, 255, 0.1);
+-    
+-    /* Text Colors */
+-    --color-text-primary: #e9ecef;
+-    --color-text-muted: #adb5bd;
+-    --color-text-inverse: #333;
+-    
+-    /* Semantic Colors */
++    color-scheme: light dark;
++
++    /* === Surfaces === */
++    --color-surface-primary: #ffffff;
++    --color-surface-elevated: #ffffff;
++    --color-surface-sunken: #f8f9fa;
++    --color-surface-overlay: rgba(0, 0, 0, 0.5);
++
++    /* === Text === */
++    --color-text-primary: #333333;
++    --color-text-secondary: #666666;
++    --color-text-muted: #999999;
++    --color-text-inverse: #ffffff;
++    --color-text-link: #4078c0;
++
++    /* === Borders === */
++    --color-border-default: #dddddd;
++    --color-border-subtle: #e0e0e0;
++    --color-border-strong: #cccccc;
++    --color-border-focus: #4a90d9;
++
++    /* === Actions === */
++    --color-action-primary: #6c757d;
++    --color-action-primary-hover: #5a6268;
++    --color-action-secondary-bg: #ffffff;
++    --color-action-secondary-hover-bg: #f8f9fa;
++    --color-action-danger: #dc3545;
++    --color-action-danger-hover: #c82333;
++    --color-action-confirm: #007bff;
++    --color-action-confirm-hover: #0056b3;
++    --color-action-warning-btn: #ffc107;
++    --color-action-warning-btn-text: #212529;
++    --color-action-warning-btn-hover: #e0a800;
++    --color-action-link: #0d6efd;
++    --color-action-link-hover: #0b5ed7;
++
++    /* === Interactive States === */
++    --color-hover-overlay: rgba(0, 0, 0, 0.05);
++    --color-hover-error: #ff6b7a;
++
++    /* === Semantic === */
+     --color-success: #28a745;
++    --color-success-bg: #d4edda;
++    --color-success-text: #155724;
+     --color-error: #dc3545;
++    --color-error-bg: #f8d7da;
++    --color-error-text: #721c24;
+     --color-warning: #ffc107;
++    --color-warning-bg: #fff3cd;
++    --color-warning-text: #856404;
+     --color-info: #6c757d;
+-    
+-    /* Interactive States */
+-    --color-hover-light: rgba(255, 255, 255, 0.1);
+-    --color-hover-error: #ff6b7a;
+-    
+-    /* Shadows */
+-    --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.3);
++
++    /* === Highlight === */
++    --color-highlight-bg: #ffff00;
++
++    /* === Shadows === */
++    --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.12);
+     --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.15);
+-    
+-    /* Transitions */
++
++    /* === Editor Panel (dark-themed by design, adapts slightly per mode) === */
++    --color-editor-surface: #2d2d2d;
++    --color-editor-surface-elevated: #3d3d3d;
++    --color-editor-surface-deep: #4a4a4a;
++    --color-editor-surface-hover: #4d4d4d;
++    --color-editor-border: #555555;
++    --color-editor-text: #e9ecef;
++
++    /* === Transitions === */
+     --transition-opacity: opacity 0.3s ease;
+     --transition-all: all 0.2s ease;
+   }
++
++  @media (prefers-color-scheme: dark) {
++    :host {
++      /* === Surfaces === */
++      --color-surface-primary: #1e1e1e;
++      --color-surface-elevated: #2d2d2d;
++      --color-surface-sunken: #141414;
++      --color-surface-overlay: rgba(0, 0, 0, 0.7);
++
++      /* === Text === */
++      --color-text-primary: #e9ecef;
++      --color-text-secondary: #adb5bd;
++      --color-text-muted: #6c757d;
++      --color-text-inverse: #1e1e1e;
++      --color-text-link: #6ea8fe;
++
++      /* === Borders === */
++      --color-border-default: #444444;
++      --color-border-subtle: #333333;
++      --color-border-strong: #555555;
++      --color-border-focus: #4a90d9;
++
++      /* === Actions === */
++      --color-action-primary: #6c757d;
++      --color-action-primary-hover: #7a858d;
++      --color-action-secondary-bg: #2d2d2d;
++      --color-action-secondary-hover-bg: #3d3d3d;
++      --color-action-link: #6ea8fe;
++      --color-action-link-hover: #9ec5fe;
++
++      /* === Interactive States === */
++      --color-hover-overlay: rgba(255, 255, 255, 0.1);
++
++      /* === Semantic === */
++      --color-success-bg: #0d2b12;
++      --color-success-text: #75b798;
++      --color-error-bg: #2c0b0e;
++      --color-error-text: #ea868f;
++      --color-warning-bg: #2d2000;
++      --color-warning-text: #ffda6a;
++
++      /* === Highlight === */
++      --color-highlight-bg: rgba(255, 255, 0, 0.3);
++
++      /* === Shadows === */
++      --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.4);
++      --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.5);
++
++      /* === Editor Panel (deeper darks in dark mode) === */
++      --color-editor-surface: #1a1a1a;
++      --color-editor-surface-elevated: #252525;
++      --color-editor-surface-deep: #303030;
++      --color-editor-surface-hover: #333333;
++      --color-editor-border: #444444;
++    }
++  }
+ `;
+ 
+ /* ==========================================================================
+@@ -135,8 +233,8 @@ export const typographyCSS = css`
+ export const themeCSS = css`
+   /* Container Patterns */
+   .container {
+-    background: var(--color-background-primary);
+-    border: 1px solid var(--color-border-primary);
++    background: var(--color-surface-elevated);
++    border: 1px solid var(--color-border-default);
+     border-radius: 4px;
+     box-shadow: var(--shadow-subtle);
+   }
+@@ -181,7 +279,7 @@ export const themeCSS = css`
+     left: 0;
+     width: 100%;
+     height: 100%;
+-    background: var(--color-background-overlay);
++    background: var(--color-surface-overlay);
+     display: flex;
+     align-items: center;
+     justify-content: center;
+@@ -196,7 +294,7 @@ export const themeCSS = css`
+   }
+ 
+   .interactive:hover {
+-    background: var(--color-hover-light);
++    background: var(--color-hover-overlay);
+   }
+ 
+   /* Spacing */
+@@ -269,14 +367,14 @@ export const buttonCSS = css`
+   }
+ 
+   .button-primary {
+-    background: #6c757d;
+-    color: white;
+-    border: 1px solid #6c757d;
++    background: var(--color-action-primary);
++    color: var(--color-text-inverse);
++    border: 1px solid var(--color-action-primary);
+   }
+ 
+   .button-primary:hover:not(:disabled) {
+-    background: #5a6268;
+-    border-color: #5a6268;
++    background: var(--color-action-primary-hover);
++    border-color: var(--color-action-primary-hover);
+     transform: translateY(-1px);
+     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+   }
+@@ -286,21 +384,21 @@ export const buttonCSS = css`
+   }
+ 
+   .button-primary:disabled {
+-    background: #6c757d;
+-    border-color: #6c757d;
++    background: var(--color-action-primary);
++    border-color: var(--color-action-primary);
+     cursor: not-allowed;
+     opacity: 0.6;
+   }
+ 
+   .button-secondary {
+-    background: white;
+-    color: #666;
+-    border: 1px solid #ddd;
++    background: var(--color-action-secondary-bg);
++    color: var(--color-text-secondary);
++    border: 1px solid var(--color-border-default);
+   }
+ 
+   .button-secondary:hover:not(:disabled) {
+-    background: #f8f9fa;
+-    border-color: #999;
++    background: var(--color-action-secondary-hover-bg);
++    border-color: var(--color-text-muted);
+     transform: translateY(-1px);
+     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+   }
+@@ -314,14 +412,14 @@ export const buttonCSS = css`
+     border: none;
+     font-size: 20px;
+     cursor: pointer;
+-    color: #666;
++    color: var(--color-text-secondary);
+     padding: 4px;
+     border-radius: 4px;
+     transition: background-color 0.2s;
+   }
+ 
+   .button-icon:hover {
+-    background-color: #f0f0f0;
++    background-color: var(--color-hover-overlay);
+   }
+ 
+   .button-small {
+@@ -351,10 +449,10 @@ export const menuCSS = css`
+     position: absolute;
+     top: 100%;
+     right: 0;
+-    background: white;
+-    border: 1px solid #ddd;
++    background: var(--color-surface-elevated);
++    border: 1px solid var(--color-border-default);
+     border-radius: 4px;
+-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
++    box-shadow: var(--shadow-medium);
+     z-index: 1000;
+     min-width: 150px;
+     margin-top: 4px;
+@@ -368,12 +466,12 @@ export const menuCSS = css`
+     width: 100%;
+     text-align: left;
+     font-size: 14px;
+-    color: #333;
++    color: var(--color-text-primary);
+     transition: background-color 0.2s ease;
+   }
+ 
+   .dropdown-item:hover {
+-    background: #f8f9fa;
++    background: var(--color-hover-overlay);
+   }
+ 
+   .dropdown-item:first-child {
+@@ -425,13 +523,13 @@ export const dialogCSS = css`
+     align-items: center;
+     justify-content: space-between;
+     padding: 16px 20px;
+-    border-bottom: 1px solid #e0e0e0;
++    border-bottom: 1px solid var(--color-border-subtle);
+   }
+ 
+   .dialog-title {
+     font-size: 18px;
+     font-weight: 600;
+-    color: #333;
++    color: var(--color-text-primary);
+     margin: 0;
+   }
+ 
+@@ -447,18 +545,20 @@ export const dialogCSS = css`
+     display: block;
+     margin-bottom: 6px;
+     font-weight: 500;
+-    color: #333;
++    color: var(--color-text-primary);
+   }
+ 
+   .form-group input,
+   .form-group textarea {
+     width: 100%;
+     padding: 10px 12px;
+-    border: 1px solid #ddd;
++    border: 1px solid var(--color-border-default);
+     border-radius: 4px;
+     font-size: 14px;
+     box-sizing: border-box;
+     font-family: inherit;
++    background: var(--color-surface-primary);
++    color: var(--color-text-primary);
+   }
+ 
+   .form-group textarea {
+@@ -469,20 +569,20 @@ export const dialogCSS = css`
+   .form-group input:focus,
+   .form-group textarea:focus {
+     outline: none;
+-    border-color: #4a90d9;
++    border-color: var(--color-border-focus);
+     box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.2);
+   }
+ 
+   .form-group input[readonly] {
+-    background: #f5f5f5;
+-    color: #666;
++    background: var(--color-surface-sunken);
++    color: var(--color-text-secondary);
+     cursor: not-allowed;
+   }
+ 
+   .form-group .help-text {
+     margin-top: 4px;
+     font-size: 12px;
+-    color: #666;
++    color: var(--color-text-secondary);
+   }
+ `;
+ 
+@@ -493,10 +593,10 @@ export const dialogCSS = css`
+ export const layoutCSS = css`
+   .section-container {
+     border: none;
+-    border-left: 1px solid #e0e0e0;
++    border-left: 1px solid var(--color-border-subtle);
+     padding-left: 2px;
+     padding-top: 4px;
+-    background: #f9f9f9;
++    background: var(--color-surface-sunken);
+   }
+ 
+   .section-container-root {
+@@ -522,7 +622,7 @@ export const layoutCSS = css`
+ 
+   .section-title {
+     font-weight: normal;
+-    color: #888;
++    color: var(--color-text-muted);
+     font-size: 11px;
+     text-transform: uppercase;
+     letter-spacing: 0.5px;
+@@ -540,9 +640,9 @@ export const layoutCSS = css`
+     gap: 2px;
+     padding-left: 2px;
+     padding-top: 4px;
+-    background: #fff;
++    background: var(--color-surface-primary);
+     border: none;
+-    border-left: 1px solid #e0e0e0;
++    border-left: 1px solid var(--color-border-subtle);
+     position: relative;
+   }
+ 
+@@ -554,7 +654,7 @@ export const layoutCSS = css`
+ 
+   .empty-section-message {
+     text-align: center;
+-    color: #666;
++    color: var(--color-text-secondary);
+     font-style: italic;
+     padding: 16px;
+   }
+@@ -569,28 +669,30 @@ export const inputCSS = css`
+     width: 100%;
+     padding: 8px 12px;
+     border: none;
+-    border-left: 1px solid #ddd;
++    border-left: 1px solid var(--color-border-default);
+     border-radius: 4px;
+     font-size: 14px;
+     font-family: inherit;
+     box-sizing: border-box;
+     transition: border-color 0.2s ease, box-shadow 0.2s ease;
++    background: var(--color-surface-primary);
++    color: var(--color-text-primary);
+   }
+ 
+   .input-base:focus {
+     outline: none;
+-    border-left-color: #007bff;
+-    box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.1);
++    border-left-color: var(--color-border-focus);
++    box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.1);
+   }
+ 
+   .input-base:disabled {
+-    background-color: #f8f9fa;
+-    color: #6c757d;
++    background-color: var(--color-surface-sunken);
++    color: var(--color-text-muted);
+     cursor: not-allowed;
+   }
+ 
+   .input-base::placeholder {
+-    color: #999;
++    color: var(--color-text-muted);
+   }
+ `;
+ 
+@@ -664,38 +766,38 @@ export const pillCSS = css`
+   .tag-pill {
+     font-size: 12px;
+     padding: 3px 10px;
+-    background: #e9ecef;
+-    border: 1px solid #dee2e6;
++    background: var(--color-surface-sunken);
++    border: 1px solid var(--color-border-subtle);
+     border-radius: 16px;
+-    color: #555;
++    color: var(--color-text-secondary);
+     cursor: pointer;
+     font-family: inherit;
+     transition: all 0.15s ease;
+   }
+ 
+   .tag-pill:hover {
+-    background: #d0d0d0;
+-    border-color: #aaa;
++    background: var(--color-hover-overlay);
++    border-color: var(--color-text-muted);
+   }
+ 
+   .tag-pill-active {
+-    background: #0d6efd;
+-    color: white;
+-    border-color: #0d6efd;
++    background: var(--color-action-link);
++    color: var(--color-text-inverse);
++    border-color: var(--color-action-link);
+   }
+ 
+   .tag-pill-active:hover {
+-    background: #0b5ed7;
+-    border-color: #0b5ed7;
++    background: var(--color-action-link-hover);
++    border-color: var(--color-action-link-hover);
+   }
+ 
+   .tag-filter-clear {
+     font-size: 12px;
+     padding: 3px 7px;
+     background: none;
+-    border: 1px solid #dee2e6;
++    border: 1px solid var(--color-border-subtle);
+     border-radius: 16px;
+-    color: #dc3545;
++    color: var(--color-error);
+     cursor: pointer;
+     font-family: inherit;
+     line-height: 1;
+@@ -703,17 +805,17 @@ export const pillCSS = css`
+   }
+ 
+   .tag-filter-clear:hover {
+-    background: #dc3545;
+-    color: white;
+-    border-color: #dc3545;
++    background: var(--color-error);
++    color: var(--color-text-inverse);
++    border-color: var(--color-error);
+   }
+ 
+   .item-tag-badge {
+     font-size: 11px;
+     padding: 2px 6px;
+-    background: #e9ecef;
++    background: var(--color-surface-sunken);
+     border-radius: 12px;
+-    color: #555;
++    color: var(--color-text-secondary);
+     white-space: nowrap;
+     border: none;
+     font-family: inherit;
+@@ -737,6 +839,6 @@ export const pillCSS = css`
+  * ```
+  */
+ export function dialogStyles(...componentStyles: CSSResult[]): CSSResult[] {
+-  return [foundationCSS, zIndexCSS, dialogCSS, buttonCSS, animationCSS, ...componentStyles, responsiveCSS];
++  return [foundationCSS, colorCSS, zIndexCSS, dialogCSS, buttonCSS, animationCSS, ...componentStyles, responsiveCSS];
+ }
+ 
+diff --git a/static/js/web-components/system-info.ts b/static/js/web-components/system-info.ts
+index 6f008936..fe5b4771 100644
+--- a/static/js/web-components/system-info.ts
++++ b/static/js/web-components/system-info.ts
+@@ -4,7 +4,7 @@ import { createClient } from '@connectrpc/connect';
+ import { create } from '@bufbuild/protobuf';
+ import { getGrpcWebTransport } from './grpc-transport.js';
+ import { SystemInfoService, GetVersionRequestSchema, GetJobStatusRequestSchema, StreamJobStatusRequestSchema, type GetVersionResponse, type GetJobStatusResponse } from '../gen/api/v1/system_info_pb.js';
+-import { foundationCSS, zIndexCSS } from './shared-styles.js';
++import { foundationCSS, colorCSS, zIndexCSS } from './shared-styles.js';
+ import { AugmentErrorService, type AugmentedError } from './augment-error-service.js';
+ import { DrawerMixin } from './drawer-mixin.js';
+ import { registerAmbientCTA, type AmbientCTA } from './drawer-coordinator.js';
+@@ -22,6 +22,7 @@ export class SystemInfo extends DrawerMixin(LitElement) implements AmbientCTA {
+ 
+   static override readonly styles = [
+     foundationCSS,
++    colorCSS,
+     zIndexCSS,
+     css`
+       :host {
+@@ -49,7 +50,7 @@ export class SystemInfo extends DrawerMixin(LitElement) implements AmbientCTA {
+       }
+ 
+       .system-panel:focus-visible {
+-        outline: 2px solid #4a9eff;
++        outline: 2px solid var(--color-border-focus);
+         outline-offset: 2px;
+       }
+ 
+@@ -59,8 +60,8 @@ export class SystemInfo extends DrawerMixin(LitElement) implements AmbientCTA {
+ 
+       .drawer-tab {
+         width: 24px;
+-        background: #2d2d2d;
+-        border: 1px solid #404040;
++        background: var(--color-editor-surface);
++        border: 1px solid var(--color-editor-border);
+         border-right: none;
+         border-radius: 4px 0 0 4px;
+         display: flex;
+@@ -71,7 +72,7 @@ export class SystemInfo extends DrawerMixin(LitElement) implements AmbientCTA {
+         padding: 6px 2px;
+         font-size: 9px;
+         font-weight: 600;
+-        color: #888;
++        color: var(--color-editor-text);
+         letter-spacing: 0.5px;
+         box-shadow: -2px 0 3px rgba(0, 0, 0, 0.2);
+         flex-shrink: 0;
+@@ -83,17 +84,15 @@ export class SystemInfo extends DrawerMixin(LitElement) implements AmbientCTA {
+       .system-panel:hover .drawer-tab,
+       .system-panel:focus-visible .drawer-tab {
+         opacity: 0.6;
+-        color: #aaa;
+       }
+ 
+       .system-panel.drawerOpen .drawer-tab {
+         opacity: 0.9;
+-        color: #ccc;
+       }
+ 
+       .panel-content {
+-        background: #2d2d2d;
+-        border: 1px solid #404040;
++        background: var(--color-editor-surface);
++        border: 1px solid var(--color-editor-border);
+         border-radius: 0 4px 4px 0;
+         padding: 4px 8px;
+         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+@@ -120,7 +119,7 @@ export class SystemInfo extends DrawerMixin(LitElement) implements AmbientCTA {
+         display: flex;
+         flex-direction: column;
+         gap: 4px;
+-        color: white;
++        color: var(--color-editor-text);
+         white-space: nowrap;
+         position: relative;
+         z-index: 2;
+@@ -129,7 +128,7 @@ export class SystemInfo extends DrawerMixin(LitElement) implements AmbientCTA {
+ 
+ 
+       .section-divider {
+-        border-top: 1px solid #404040;
++        border-top: 1px solid var(--color-editor-border);
+         padding-top: 4px;
+         margin-top: 2px;
+       }
+diff --git a/static/js/web-components/table-filter-popover.ts b/static/js/web-components/table-filter-popover.ts
+index e6ed4975..ec4a0dd4 100644
+--- a/static/js/web-components/table-filter-popover.ts
++++ b/static/js/web-components/table-filter-popover.ts
+@@ -3,7 +3,7 @@ import { html, css, LitElement, nothing } from 'lit';
+ import { property, state } from 'lit/decorators.js';
+ import type { TableColumnDefinition } from './table-data-extractor.js';
+ import type { SortDirection, ColumnFilterState, CheckboxFilterState } from './table-sorter-filterer.js';
+-import { zIndexCSS } from './shared-styles.js';
++import { zIndexCSS, colorCSS } from './shared-styles.js';
+ 
+ const CHECKBOX_THRESHOLD = 15;
+ 
+@@ -18,6 +18,7 @@ export interface FilterChangedEventDetail {
+ export class TableFilterPopover extends LitElement {
+   static override readonly styles = [
+     zIndexCSS,
++    colorCSS,
+     css`
+       :host {
+         display: block;
+@@ -35,9 +36,9 @@ export class TableFilterPopover extends LitElement {
+         max-height: 80vh;
+         width: 90vw;
+         z-index: var(--z-popover);
+-        background: white;
++        background: var(--color-surface-elevated);
+         border-radius: 8px;
+-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
++        box-shadow: var(--shadow-medium);
+         overflow: hidden;
+       }
+ 
+@@ -50,18 +51,18 @@ export class TableFilterPopover extends LitElement {
+         align-items: center;
+         justify-content: space-between;
+         padding: 10px 14px;
+-        border-bottom: 1px solid #e0e0e0;
++        border-bottom: 1px solid var(--color-border-subtle);
+       }
+ 
+       .popover-title {
+         font-size: 14px;
+         font-weight: 600;
+-        color: #333;
++        color: var(--color-text-primary);
+       }
+ 
+       .popover-type {
+         font-weight: 400;
+-        color: #999;
++        color: var(--color-text-muted);
+         font-size: 12px;
+         margin-left: 6px;
+       }
+@@ -71,15 +72,15 @@ export class TableFilterPopover extends LitElement {
+         border: none;
+         font-size: 18px;
+         cursor: pointer;
+-        color: #999;
++        color: var(--color-text-muted);
+         padding: 2px 6px;
+         border-radius: 4px;
+         line-height: 1;
+       }
+ 
+       .close-btn:hover {
+-        background: #f0f0f0;
+-        color: #333;
++        background: var(--color-hover-overlay);
++        color: var(--color-text-primary);
+       }
+ 
+       .popover-body {
+@@ -93,7 +94,7 @@ export class TableFilterPopover extends LitElement {
+         justify-content: flex-end;
+         gap: 8px;
+         padding: 10px 14px;
+-        border-top: 1px solid #e0e0e0;
++        border-top: 1px solid var(--color-border-subtle);
+       }
+ 
+       .footer-btn {
+@@ -102,30 +103,30 @@ export class TableFilterPopover extends LitElement {
+         font-size: 13px;
+         font-family: inherit;
+         cursor: pointer;
+-        border: 1px solid #ddd;
+-        background: #f5f5f5;
+-        color: #333;
++        border: 1px solid var(--color-border-default);
++        background: var(--color-surface-sunken);
++        color: var(--color-text-primary);
+       }
+ 
+       .footer-btn:hover {
+-        background: #e8e8e8;
++        background: var(--color-hover-overlay);
+       }
+ 
+       .footer-btn-primary {
+-        background: #0d6efd;
+-        color: white;
+-        border-color: #0d6efd;
++        background: var(--color-action-link);
++        color: var(--color-text-inverse);
++        border-color: var(--color-action-link);
+       }
+ 
+       .footer-btn-primary:hover {
+-        background: #0b5ed7;
+-        border-color: #0b5ed7;
++        background: var(--color-action-link-hover);
++        border-color: var(--color-action-link-hover);
+       }
+ 
+       .section-label {
+         font-size: 11px;
+         font-weight: 600;
+-        color: #888;
++        color: var(--color-text-muted);
+         text-transform: uppercase;
+         letter-spacing: 0.5px;
+         margin-bottom: 6px;
+@@ -140,34 +141,34 @@ export class TableFilterPopover extends LitElement {
+       .sort-pill {
+         font-size: 12px;
+         padding: 4px 10px;
+-        background: #f0f0f0;
+-        border: 1px solid #ddd;
++        background: var(--color-surface-sunken);
++        border: 1px solid var(--color-border-default);
+         border-radius: 16px;
+         cursor: pointer;
+         font-family: inherit;
+         transition: all 0.15s ease;
+-        color: #555;
++        color: var(--color-text-secondary);
+       }
+ 
+       .sort-pill:hover {
+-        background: #e0e0e0;
+-        border-color: #bbb;
++        background: var(--color-hover-overlay);
++        border-color: var(--color-text-muted);
+       }
+ 
+       .sort-pill-active {
+-        background: #0d6efd;
+-        color: white;
+-        border-color: #0d6efd;
++        background: var(--color-action-link);
++        color: var(--color-text-inverse);
++        border-color: var(--color-action-link);
+       }
+ 
+       .sort-pill-active:hover {
+-        background: #0b5ed7;
+-        border-color: #0b5ed7;
++        background: var(--color-action-link-hover);
++        border-color: var(--color-action-link-hover);
+       }
+ 
+       .divider {
+         border: none;
+-        border-top: 1px solid #e0e0e0;
++        border-top: 1px solid var(--color-border-subtle);
+         margin: 8px 0;
+       }
+ 
+@@ -187,7 +188,7 @@ export class TableFilterPopover extends LitElement {
+       }
+ 
+       .checkbox-link {
+-        color: #0d6efd;
++        color: var(--color-action-link);
+         cursor: pointer;
+         background: none;
+         border: none;
+@@ -206,27 +207,29 @@ export class TableFilterPopover extends LitElement {
+         gap: 6px;
+         padding: 3px 0;
+         font-size: 13px;
+-        color: #333;
++        color: var(--color-text-primary);
+       }
+ 
+       .checkbox-item input[type="checkbox"] {
+         margin: 0;
+-        accent-color: #0d6efd;
++        accent-color: var(--color-action-link);
+       }
+ 
+       .search-input {
+         width: 100%;
+         padding: 8px 10px;
+-        border: 1px solid #ddd;
++        border: 1px solid var(--color-border-default);
+         border-radius: 4px;
+         font-size: 13px;
+         font-family: inherit;
+         box-sizing: border-box;
++        background: var(--color-surface-primary);
++        color: var(--color-text-primary);
+       }
+ 
+       .search-input:focus {
+         outline: none;
+-        border-color: #0d6efd;
++        border-color: var(--color-border-focus);
+         box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.15);
+       }
+ 
+@@ -245,22 +248,24 @@ export class TableFilterPopover extends LitElement {
+       .range-input {
+         flex: 1;
+         padding: 6px 8px;
+-        border: 1px solid #ddd;
++        border: 1px solid var(--color-border-default);
+         border-radius: 4px;
+         font-size: 13px;
+         font-family: inherit;
+         box-sizing: border-box;
+         min-width: 0;
++        background: var(--color-surface-primary);
++        color: var(--color-text-primary);
+       }
+ 
+       .range-input:focus {
+         outline: none;
+-        border-color: #0d6efd;
++        border-color: var(--color-border-focus);
+         box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.15);
+       }
+ 
+       .range-separator {
+-        color: #999;
++        color: var(--color-text-muted);
+         font-size: 12px;
+         flex-shrink: 0;
+       }
+@@ -268,7 +273,7 @@ export class TableFilterPopover extends LitElement {
+       .range-slider {
+         width: 100%;
+         margin: 4px 0;
+-        accent-color: #0d6efd;
++        accent-color: var(--color-action-link);
+       }
+     `,
+   ];
+diff --git a/static/js/web-components/wiki-blog.ts b/static/js/web-components/wiki-blog.ts
+index 020a24da..6623b799 100644
+--- a/static/js/web-components/wiki-blog.ts
++++ b/static/js/web-components/wiki-blog.ts
+@@ -9,7 +9,7 @@ import {
+   type FrontmatterQueryResult,
+ } from '../gen/api/v1/search_pb.js';
+ import { AugmentErrorService, type AugmentedError } from './augment-error-service.js';
+-import { foundationCSS, sharedStyles, buttonCSS } from './shared-styles.js';
++import { foundationCSS, colorCSS, sharedStyles, buttonCSS } from './shared-styles.js';
+ import './error-display.js';
+ import './blog-new-post-dialog.js';
+ import type { BlogNewPostDialog } from './blog-new-post-dialog.js';
+@@ -40,6 +40,7 @@ function blogPostFromResult(result: FrontmatterQueryResult): BlogPost {
+ export class WikiBlog extends LitElement {
+   static override readonly styles = [
+     foundationCSS,
++    colorCSS,
+     buttonCSS,
+     css`
+       :host {
+@@ -68,7 +69,7 @@ export class WikiBlog extends LitElement {
+ 
+       .blog-entry {
+         padding: 12px 0;
+-        border-bottom: 1px solid #eee;
++        border-bottom: 1px solid var(--color-border-subtle);
+       }
+ 
+       .blog-entry:last-child {
+@@ -81,7 +82,7 @@ export class WikiBlog extends LitElement {
+       }
+ 
+       .entry-title a {
+-        color: #337ab7;
++        color: var(--color-text-link);
+         text-decoration: none;
+       }
+ 
+@@ -91,24 +92,24 @@ export class WikiBlog extends LitElement {
+ 
+       .wiki-link {
+         font-size: 0.8em;
+-        color: #999;
++        color: var(--color-text-muted);
+         margin-left: 8px;
+       }
+ 
+       .entry-subtitle {
+-        color: #666;
++        color: var(--color-text-secondary);
+         font-size: 0.9em;
+         margin-top: 2px;
+       }
+ 
+       .entry-date {
+-        color: #999;
++        color: var(--color-text-muted);
+         font-size: 0.85em;
+         margin-top: 2px;
+       }
+ 
+       .entry-snippet {
+-        color: #555;
++        color: var(--color-text-secondary);
+         font-size: 0.9em;
+         margin-top: 4px;
+         line-height: 1.4;
+@@ -121,21 +122,21 @@ export class WikiBlog extends LitElement {
+ 
+       .load-more-btn {
+         background: none;
+-        border: 1px solid #ddd;
++        border: 1px solid var(--color-border-default);
+         border-radius: 4px;
+         padding: 6px 16px;
+-        color: #337ab7;
++        color: var(--color-text-link);
+         cursor: pointer;
+         font-size: 0.9em;
+       }
+ 
+       .load-more-btn:hover {
+-        background: #f5f5f5;
+-        border-color: #ccc;
++        background: var(--color-hover-overlay);
++        border-color: var(--color-border-strong);
+       }
+ 
+       .empty-state {
+-        color: #999;
++        color: var(--color-text-muted);
+         font-style: italic;
+         padding: 12px 0;
+       }
+diff --git a/static/js/web-components/wiki-checklist.ts b/static/js/web-components/wiki-checklist.ts
+index 97deac72..c3b9ba25 100644
+--- a/static/js/web-components/wiki-checklist.ts
++++ b/static/js/web-components/wiki-checklist.ts
+@@ -61,13 +61,13 @@ export class WikiChecklist extends LitElement {
+         display: block;
+         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto',
+           'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+-        color: #333;
++        color: var(--color-text-primary);
+       }
+ 
+       .checklist-container {
+-        border: 1px solid #e0e0e0;
++        border: 1px solid var(--color-border-subtle);
+         border-radius: 8px;
+-        background: #fff;
++        background: var(--color-surface-primary);
+         padding: 16px;
+         max-width: 600px;
+       }
+@@ -83,7 +83,7 @@ export class WikiChecklist extends LitElement {
+         font-size: 18px;
+         font-weight: 600;
+         margin: 0;
+-        color: #333;
++        color: var(--color-text-primary);
+       }
+ 
+       .header-actions {
+@@ -94,7 +94,7 @@ export class WikiChecklist extends LitElement {
+ 
+       .saving-indicator {
+         font-size: 12px;
+-        color: #6c757d;
++        color: var(--color-info);
+       }
+ 
+       .loading {
+@@ -102,14 +102,14 @@ export class WikiChecklist extends LitElement {
+         align-items: center;
+         gap: 8px;
+         padding: 16px;
+-        color: #666;
++        color: var(--color-text-secondary);
+         font-size: 14px;
+       }
+ 
+       .empty-state {
+         padding: 16px;
+         text-align: center;
+-        color: #888;
++        color: var(--color-text-muted);
+         font-size: 14px;
+       }
+ 
+@@ -130,7 +130,7 @@ export class WikiChecklist extends LitElement {
+       }
+ 
+       .item-row:hover {
+-        background: #f8f9fa;
++        background: var(--color-hover-overlay);
+       }
+ 
+       .item-checkbox {
+@@ -139,7 +139,7 @@ export class WikiChecklist extends LitElement {
+         height: 16px;
+         margin-top: 2px;
+         cursor: pointer;
+-        accent-color: #6c757d;
++        accent-color: var(--color-action-primary);
+       }
+ 
+       .item-content {
+@@ -157,6 +157,7 @@ export class WikiChecklist extends LitElement {
+         font-size: 14px;
+         border: none;
+         background: transparent;
++        color: var(--color-text-primary);
+         padding: 2px 4px;
+         border-radius: 3px;
+         font-family: inherit;
+@@ -165,13 +166,13 @@ export class WikiChecklist extends LitElement {
+ 
+       .item-text:focus {
+         outline: none;
+-        background: #f0f0f0;
++        background: var(--color-hover-overlay);
+       }
+ 
+       .item-checked .item-text {
+         text-decoration: line-through;
+         opacity: 0.6;
+-        color: #888;
++        color: var(--color-text-muted);
+       }
+ 
+       .item-display-text {
+@@ -184,7 +185,7 @@ export class WikiChecklist extends LitElement {
+       }
+ 
+       .item-display-text:focus {
+-        outline: 2px solid #6c757d;
++        outline: 2px solid var(--color-action-primary);
+         outline-offset: 1px;
+         border-radius: 3px;
+       }
+@@ -192,7 +193,7 @@ export class WikiChecklist extends LitElement {
+       .item-checked .item-display-text {
+         text-decoration: line-through;
+         opacity: 0.6;
+-        color: #888;
++        color: var(--color-text-muted);
+       }
+ 
+       /* .item-tag-badge styles provided by pillCSS */
+@@ -201,7 +202,7 @@ export class WikiChecklist extends LitElement {
+         background: none;
+         border: none;
+         cursor: pointer;
+-        color: #ccc;
++        color: var(--color-border-default);
+         font-size: 16px;
+         padding: 2px 4px;
+         border-radius: 3px;
+@@ -211,13 +212,13 @@ export class WikiChecklist extends LitElement {
+       }
+ 
+       .remove-btn:hover {
+-        color: #dc3545;
++        color: var(--color-error);
+       }
+ 
+       .drag-handle {
+         flex-shrink: 0;
+         cursor: grab;
+-        color: #ccc;
++        color: var(--color-border-default);
+         font-size: 14px;
+         padding: 2px 2px;
+         margin-top: 2px;
+@@ -227,7 +228,7 @@ export class WikiChecklist extends LitElement {
+       }
+ 
+       .drag-handle:hover {
+-        color: #888;
++        color: var(--color-text-muted);
+       }
+ 
+       .drag-handle:active {
+@@ -245,7 +246,7 @@ export class WikiChecklist extends LitElement {
+         left: 0;
+         right: 0;
+         height: 2px;
+-        background: #0d6efd;
++        background: var(--color-action-link);
+         border-radius: 1px;
+       }
+ 
+@@ -256,7 +257,7 @@ export class WikiChecklist extends LitElement {
+         left: 0;
+         right: 0;
+         height: 2px;
+-        background: #0d6efd;
++        background: var(--color-action-link);
+         border-radius: 1px;
+       }
+ 
+@@ -266,7 +267,7 @@ export class WikiChecklist extends LitElement {
+       }
+ 
+       .drag-handle.long-press-pending {
+-        color: #0d6efd;
++        color: var(--color-action-link);
+         transform: scale(1.2);
+       }
+ 
+@@ -275,8 +276,8 @@ export class WikiChecklist extends LitElement {
+         z-index: var(--z-modal);
+         pointer-events: none;
+         opacity: 0.85;
+-        background: #fff;
+-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
++        background: var(--color-surface-primary);
++        box-shadow: var(--shadow-medium);
+         border-radius: 4px;
+       }
+ 
+@@ -294,14 +295,14 @@ export class WikiChecklist extends LitElement {
+         padding: 3px 8px;
+         background: none;
+         border: none;
+-        color: #888;
++        color: var(--color-text-muted);
+         cursor: pointer;
+         font-family: inherit;
+         transition: color 0.15s ease;
+       }
+ 
+       .delete-checked-btn:hover {
+-        color: #dc3545;
++        color: var(--color-error);
+       }
+ 
+       .add-item {
+@@ -314,24 +315,26 @@ export class WikiChecklist extends LitElement {
+       .add-text-input {
+         flex: 1;
+         padding: 6px 10px;
+-        border: 1px solid #ddd;
++        border: 1px solid var(--color-border-default);
+         border-radius: 4px;
+         font-size: 14px;
+         font-family: inherit;
+         min-width: 0;
+         box-sizing: border-box;
++        background: var(--color-surface-primary);
++        color: var(--color-text-primary);
+       }
+ 
+       .add-text-input:focus {
+         outline: none;
+-        border-color: #6c757d;
++        border-color: var(--color-action-primary);
+         box-shadow: 0 0 0 2px rgba(108, 117, 125, 0.15);
+       }
+ 
+       .add-btn {
+         padding: 6px 14px;
+-        background: #6c757d;
+-        color: white;
++        background: var(--color-action-primary);
++        color: var(--color-text-inverse);
+         border: none;
+         border-radius: 4px;
+         font-size: 14px;
+@@ -343,7 +346,7 @@ export class WikiChecklist extends LitElement {
+       }
+ 
+       .add-btn:hover:not(:disabled) {
+-        background: #5a6268;
++        background: var(--color-action-primary-hover);
+       }
+ 
+       .add-btn:disabled {
+diff --git a/static/js/web-components/wiki-editor.ts b/static/js/web-components/wiki-editor.ts
+index 29400518..cdec46e0 100644
+--- a/static/js/web-components/wiki-editor.ts
++++ b/static/js/web-components/wiki-editor.ts
+@@ -18,7 +18,7 @@ import {
+ import { EditorToolbarCoordinator } from '../services/editor-toolbar-coordinator.js';
+ import type { EditorToolbar } from './editor-toolbar.js';
+ import './editor-toolbar.js';
+-import { foundationCSS, sharedStyles } from './shared-styles.js';
++import { foundationCSS, colorCSS, sharedStyles } from './shared-styles.js';
+ import './error-display.js';
+ 
+ interface FileUploadedDetail {
+@@ -55,6 +55,7 @@ function isFileUploadedDetail(value: unknown): value is FileUploadedDetail {
+ export class WikiEditor extends LitElement {
+   static override readonly styles = [
+     foundationCSS,
++    colorCSS,
+     css`
+       :host {
+         display: block;
+@@ -74,9 +75,9 @@ export class WikiEditor extends LitElement {
+         padding: 4px 8px;
+         font-size: 0.85em;
+         font-family: 'Montserrat', sans-serif;
+-        color: #777;
+-        background: #f8f8f8;
+-        border-bottom: 1px solid #eee;
++        color: var(--color-text-muted, #777);
++        background: var(--color-surface-sunken, #f8f8f8);
++        border-bottom: 1px solid var(--color-border-subtle, #eee);
+         opacity: 0;
+         transition: opacity 0.3s ease;
+       }
+@@ -92,16 +93,16 @@ export class WikiEditor extends LitElement {
+       }
+ 
+       .status-indicator.saving {
+-        color: #f0ad4e;
++        color: var(--color-warning, #f0ad4e);
+       }
+ 
+       .status-indicator.saved {
+-        color: #5cb85c;
++        color: var(--color-success, #5cb85c);
+         font-weight: bold;
+       }
+ 
+       .status-indicator.error {
+-        color: #d9534f;
++        color: var(--color-error, #d9534f);
+         font-weight: bold;
+       }
+ 
+@@ -135,6 +136,8 @@ export class WikiEditor extends LitElement {
+         padding-right: 2%;
+         -webkit-user-select: text;
+         user-select: text;
++        background: var(--color-surface-primary);
++        color: var(--color-text-primary);
+       }
+ 
+       .loading-overlay {
+@@ -143,7 +146,7 @@ export class WikiEditor extends LitElement {
+         justify-content: center;
+         height: 100%;
+         font-size: 1.2em;
+-        color: #777;
++        color: var(--color-text-muted, #777);
+       }
+ 
+       @media (max-width: 600px) {
+diff --git a/static/js/web-components/wiki-search-results.ts b/static/js/web-components/wiki-search-results.ts
+index de61046e..b4f98492 100644
+--- a/static/js/web-components/wiki-search-results.ts
++++ b/static/js/web-components/wiki-search-results.ts
+@@ -1,6 +1,6 @@
+ import { html, css, LitElement } from 'lit';
+ import { property } from 'lit/decorators.js';
+-import { sharedStyles, foundationCSS, zIndexCSS } from './shared-styles.js';
++import { sharedStyles, colorCSS, foundationCSS, zIndexCSS } from './shared-styles.js';
+ import type { SearchResult, HighlightSpan, ContainerPathElement } from '../gen/api/v1/search_pb.js';
+ 
+ /**
+@@ -13,6 +13,7 @@ interface DisplayPathElement extends Partial<ContainerPathElement> {
+ class WikiSearchResults extends LitElement {
+   static override readonly styles = [
+     foundationCSS,
++    colorCSS,
+     zIndexCSS,
+     css`
+       :host {
+@@ -30,7 +31,7 @@ class WikiSearchResults extends LitElement {
+         width: 400px;
+         max-width: 97%;
+         z-index: var(--z-popover);
+-        background-color: white;
++        background-color: var(--color-surface-elevated);
+       }
+       :host([open]) .popover {
+         display: flex;
+@@ -52,10 +53,10 @@ class WikiSearchResults extends LitElement {
+         text-overflow: ellipsis;
+         }
+         .popover:not(:hover) a:focus {
+-            outline: 2px solid #4d90fe;
++            outline: 2px solid var(--color-border-focus);
+         }
+         a:hover {
+-            outline: 2px solid #4d90fe;
++            outline: 2px solid var(--color-border-focus);
+         }
+         .title-bar {
+             display: flex;
+@@ -63,9 +64,9 @@ class WikiSearchResults extends LitElement {
+             align-items: center;
+             border-top-right-radius: 10px;
+             border-top-left-radius: 10px;
+-            background-color: #f8f8f8;
++            background-color: var(--color-surface-sunken);
+             padding: 10px;
+-            border-bottom: 1px solid #e8e8e8;
++            border-bottom: 1px solid var(--color-border-subtle);
+         }
+         .title-bar h2 {
+             font-size: 16px;
+@@ -79,7 +80,7 @@ class WikiSearchResults extends LitElement {
+             padding: 0;
+         }
+         .filter-divider {
+-            color: #ccc;
++            color: var(--color-border-default);
+             margin: 0 8px;
+         }
+         .inventory-filter {
+@@ -87,7 +88,7 @@ class WikiSearchResults extends LitElement {
+             align-items: center;
+             gap: 4px;
+             font-size: 13px;
+-            color: #666;
++            color: var(--color-text-secondary);
+             cursor: pointer;
+             white-space: nowrap;
+         }
+@@ -95,7 +96,7 @@ class WikiSearchResults extends LitElement {
+             cursor: pointer;
+         }
+         .item_content {
+-            background-color: #e8e8e8;
++            background-color: var(--color-surface-sunken);
+             font-size: 12px;
+             margin: 10px;
+             margin-bottom: 10px;
+@@ -111,8 +112,8 @@ class WikiSearchResults extends LitElement {
+             margin-top: 2px;
+         }
+         mark {
+-            background-color: #ffff00;
+-            color: black;
++            background-color: var(--color-highlight-bg);
++            color: var(--color-text-primary);
+             font-weight: bold;
+             border-radius: 4px;
+             padding: 2px 3px;
+@@ -120,7 +121,7 @@ class WikiSearchResults extends LitElement {
+         .found-in {
+             font-size: 12px;
+             margin-bottom: 4px;
+-            color: #666;
++            color: var(--color-text-secondary);
+             display: flex;
+             flex-direction: row;
+             align-items: baseline;
+@@ -128,10 +129,10 @@ class WikiSearchResults extends LitElement {
+             flex-wrap: wrap;
+         }
+         .found-in strong {
+-            color: #333;
++            color: var(--color-text-primary);
+         }
+         .found-in a {
+-            color: #0066cc;
++            color: var(--color-text-link);
+             text-decoration: none;
+             font-weight: normal;
+         }
+@@ -139,34 +140,34 @@ class WikiSearchResults extends LitElement {
+             text-decoration: underline;
+         }
+         .path-separator {
+-            color: #999;
++            color: var(--color-text-muted);
+             margin: 0 2px;
+         }
+         .path-ellipsis {
+-            color: #999;
++            color: var(--color-text-muted);
+             font-weight: normal;
+             user-select: none;
+         }
+         .no-results {
+             text-align: center;
+             padding: 20px;
+-            color: #666;
++            color: var(--color-text-secondary);
+             font-style: italic;
+         }
+         .filter-warning {
+-            background-color: #fff3cd;
+-            border: 1px solid #ffc107;
++            background-color: var(--color-warning-bg);
++            border: 1px solid var(--color-warning);
+             border-radius: 5px;
+             padding: 8px 10px;
+             margin: 10px;
+             font-size: 13px;
+-            color: #856404;
++            color: var(--color-warning-text);
+             display: flex;
+             align-items: center;
+             gap: 8px;
+         }
+         .filter-warning i {
+-            color: #ffc107;
++            color: var(--color-warning);
+         }
+ 
+         @media (max-width: 410px) {
+diff --git a/static/js/web-components/wiki-search.ts b/static/js/web-components/wiki-search.ts
+index 4c20cbd8..b2e69939 100644
+--- a/static/js/web-components/wiki-search.ts
++++ b/static/js/web-components/wiki-search.ts
+@@ -62,7 +62,8 @@ export class WikiSearch extends LitElement {
+         outline: none;
+         font-size: 16px;
+         max-width: 100%;
+-        background-color: white;
++        background-color: var(--color-surface-primary, white);
++        color: var(--color-text-primary, #333);
+     }
+ 
+     input[type="search"]:focus {
+@@ -70,23 +71,23 @@ export class WikiSearch extends LitElement {
+     }
+ 
+     @keyframes pulse {
+-        0% { background-color: white; }
+-        25% { background-color: #ffff00; }
+-        100% { background-color: white; }
++        0% { background-color: var(--color-surface-primary, white); }
++        25% { background-color: var(--color-highlight-bg, #ffff00); }
++        100% { background-color: var(--color-surface-primary, white); }
+     }
+ 
+     button {
+         padding: 5px 15px;
+         border: none;
+-        background-color: #6c757d;
+-        color: white;
++        background-color: var(--color-action-primary, #6c757d);
++        color: var(--color-text-inverse, white);
+         cursor: pointer;
+         border-radius: 0 5px 5px 0;
+         font-size: 16px;
+         transition: background-color 0.3s ease;
+     }
+     button:hover {
+-        background-color: #9da5ab;
++        background-color: var(--color-action-primary-hover, #9da5ab);
+     }
+ 
+     `;
+diff --git a/static/js/web-components/wiki-table.ts b/static/js/web-components/wiki-table.ts
+index f4d34d90..4a10e03a 100644
+--- a/static/js/web-components/wiki-table.ts
++++ b/static/js/web-components/wiki-table.ts
+@@ -6,7 +6,7 @@ import DOMPurify from 'dompurify';
+ import { extractTableData, getUniqueColumnValues, getColumnNumericRange } from './table-data-extractor.js';
+ import { sortRows, applyAllFilters, hasActiveFilters, isFilterActive } from './table-sorter-filterer.js';
+ import { computeTableHash, saveTableState, loadTableState, deserializeFilter } from './table-state-persistence.js';
+-import { pillCSS } from './shared-styles.js';
++import { pillCSS, colorCSS } from './shared-styles.js';
+ import './table-filter-popover.js';
+ import type { SortDirectionChangedEventDetail, FilterChangedEventDetail } from './table-filter-popover.js';
+ import type { ExtractedTableData } from './table-data-extractor.js';
+@@ -15,6 +15,7 @@ import type { SortDirection, TableFilterState } from './table-sorter-filterer.js
+ export class WikiTable extends LitElement {
+   static override readonly styles = [
+     pillCSS,
++    colorCSS,
+     css`
+       :host {
+         display: block;
+@@ -26,8 +27,8 @@ export class WikiTable extends LitElement {
+         justify-content: space-between;
+         padding: 4px 8px;
+         font-size: 12px;
+-        color: #888;
+-        border-bottom: 1px solid #e0e0e0;
++        color: var(--color-text-muted);
++        border-bottom: 1px solid var(--color-border-subtle);
+         container-type: inline-size;
+         container-name: status-bar;
+       }
+@@ -38,7 +39,7 @@ export class WikiTable extends LitElement {
+ 
+       .row-count-filtered {
+         font-weight: 600;
+-        color: #333;
++        color: var(--color-text-primary);
+       }
+ 
+       .status-pills {
+@@ -94,7 +95,7 @@ export class WikiTable extends LitElement {
+ 
+       .view-toggle {
+         display: inline-flex;
+-        border: 1px solid #ddd;
++        border: 1px solid var(--color-border-default);
+         border-radius: 16px;
+         overflow: hidden;
+         cursor: pointer;
+@@ -104,14 +105,14 @@ export class WikiTable extends LitElement {
+ 
+       .view-toggle-option {
+         padding: 4px 10px;
+-        color: #555;
++        color: var(--color-text-secondary);
+         transition: all 0.15s ease;
+         white-space: nowrap;
+       }
+ 
+       .view-toggle-active {
+-        background: #0d6efd;
+-        color: white;
++        background: var(--color-action-link);
++        color: var(--color-text-inverse);
+       }
+ 
+       .pill-icon {
+@@ -152,16 +153,16 @@ export class WikiTable extends LitElement {
+         position: sticky;
+         top: 0;
+         z-index: 2;
+-        background: #f5f5f5;
++        background: var(--color-surface-sunken);
+         padding: 0;
+         text-align: left;
+-        border-bottom: 2px solid #ddd;
++        border-bottom: 2px solid var(--color-border-default);
+         user-select: none;
+         white-space: nowrap;
+       }
+ 
+       thead th:hover {
+-        background: #e8e8e8;
++        background: var(--color-hover-overlay);
+       }
+ 
+       .header-cell {
+@@ -183,7 +184,7 @@ export class WikiTable extends LitElement {
+         width: 6px;
+         height: 6px;
+         border-radius: 50%;
+-        background: #0d6efd;
++        background: var(--color-action-link);
+         flex-shrink: 0;
+       }
+ 
+@@ -204,11 +205,11 @@ export class WikiTable extends LitElement {
+ 
+       tbody td {
+         padding: 8px 12px;
+-        border-bottom: 1px solid #eee;
++        border-bottom: 1px solid var(--color-border-subtle);
+       }
+ 
+       tbody tr:hover {
+-        background: #f9f9f9;
++        background: var(--color-hover-overlay);
+       }
+ 
+       .card-view {
+@@ -216,22 +217,22 @@ export class WikiTable extends LitElement {
+         flex-direction: column;
+         gap: 8px;
+         padding: 8px;
+-        background: #f5f5f5;
++        background: var(--color-surface-sunken);
+       }
+ 
+       .card {
+-        border: 1px solid #ddd;
++        border: 1px solid var(--color-border-default);
+         border-radius: 8px;
+         padding: 12px;
+-        background: #fff;
+-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
++        background: var(--color-surface-primary);
++        box-shadow: var(--shadow-subtle);
+       }
+ 
+       .card-row {
+         display: flex;
+         justify-content: space-between;
+         padding: 4px 0;
+-        border-bottom: 1px solid #f0f0f0;
++        border-bottom: 1px solid var(--color-border-subtle);
+       }
+ 
+       .card-row:last-child {
+@@ -242,7 +243,7 @@ export class WikiTable extends LitElement {
+         font-weight: bold;
+         font-variant: small-caps;
+         font-size: 0.85rem;
+-        color: #666;
++        color: var(--color-text-secondary);
+       }
+ 
+       .card-value {
+@@ -252,7 +253,7 @@ export class WikiTable extends LitElement {
+       .no-results {
+         padding: 16px;
+         text-align: center;
+-        color: #888;
++        color: var(--color-text-muted);
+         font-style: italic;
+       }
+ 
+@@ -270,9 +271,9 @@ export class WikiTable extends LitElement {
+       }
+ 
+       .column-picker {
+-        background: white;
++        background: var(--color-surface-elevated);
+         border-radius: 8px;
+-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
++        box-shadow: var(--shadow-medium);
+         padding: 8px 0;
+         min-width: 180px;
+         max-height: 60vh;
+@@ -283,7 +284,7 @@ export class WikiTable extends LitElement {
+         padding: 6px 14px;
+         font-size: 11px;
+         font-weight: 600;
+-        color: #888;
++        color: var(--color-text-muted);
+         text-transform: uppercase;
+         letter-spacing: 0.5px;
+       }
+@@ -292,7 +293,7 @@ export class WikiTable extends LitElement {
+         padding: 8px 14px;
+         cursor: pointer;
+         font-size: 13px;
+-        color: #333;
++        color: var(--color-text-primary);
+         border: none;
+         background: none;
+         width: 100%;
+@@ -301,7 +302,7 @@ export class WikiTable extends LitElement {
+       }
+ 
+       .column-picker-item:hover {
+-        background: #f0f0f0;
++        background: var(--color-hover-overlay);
+       }
+     `,
+   ];
+diff --git a/static/templates/index.tmpl b/static/templates/index.tmpl
+index 5ee56d54..07eabb31 100644
+--- a/static/templates/index.tmpl
++++ b/static/templates/index.tmpl
+@@ -15,7 +15,9 @@
+         <link rel="stylesheet" href="/static/vendor/css/base-min.css">
+         <link rel="stylesheet" href="/static/vendor/css/highlight.css">
+ 
+-        <meta name="theme-color" content="#fff">
++        <meta name="color-scheme" content="light dark">
++        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
++        <meta name="theme-color" content="#1e1e1e" media="(prefers-color-scheme: dark)">
+         <meta name="simple-wiki-url" content="{{ .WikiBaseURL }}">
+ 
+         {{ if and .CustomCSS .ReadPage }}

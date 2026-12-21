@@ -1,0 +1,45 @@
+name: Memory model check
+
+# Monthly: propose a newer Claude Haiku for pins.memoryModel by pull request when the pinned one is retired or
+# superseded. The workflow never merges; a maintainer reviews and merges the proposal.
+on:
+  schedule:
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Compare the pinned model with the newest available Haiku
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then echo "::warning::ANTHROPIC_API_KEY secret is not set; skipping."; exit 0; fi
+          pinned=$(sed -n 's/^ *memoryModel: "\(.*\)",$/\1/p' lib/pins.js)
+          models=$(curl -fsS "https://api.anthropic.com/v1/models?limit=1000" \
+            -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01")
+          newest=$(echo "$models" | jq -r '[.data[] | select(.id | startswith("claude-haiku-"))] | sort_by(.created_at) | last | .id // empty')
+          present=$(echo "$models" | jq -r --arg id "$pinned" '[.data[] | select(.id == $id)] | length')
+          echo "Pinned: $pinned (listed: $present). Newest Haiku: ${newest:-none}."
+          if [ -z "$newest" ] || [ "$newest" = "$pinned" ]; then exit 0; fi
+          reason=$([ "$present" = "0" ] && echo "is no longer listed" || echo "is superseded by $newest")
+          branch="memory-model/$newest"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then echo "Proposal branch exists."; exit 0; fi
+          sed -i "s/memoryModel: \"$pinned\"/memoryModel: \"$newest\"/" lib/pins.js
+          copilot=$(node --input-type=module -e "import { copilotModel } from './lib/pins.js'; console.log(copilotModel(process.argv[1]))" "$newest")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "chore(memory): propose $newest as the memory model"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "Propose $newest as the memory model" \
+            --body "The pinned memory model \`$pinned\` $reason. This changes \`pins.memoryModel\`, the model installs choose on an Anthropic key, and its Copilot form \`$copilot\`, which installs choose on a Copilot sign-in. Before merging, confirm Copilot offers \`$copilot\` and review recall quality; this workflow never merges."

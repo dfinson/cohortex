@@ -1,0 +1,541 @@
+diff --git a/java/src/main/resources/targets/claude/skills/core/x-dev-epic-implement/SKILL.md b/java/src/main/resources/targets/claude/skills/core/x-dev-epic-implement/SKILL.md
+index f7bce84b..38d57863 100644
+--- a/java/src/main/resources/targets/claude/skills/core/x-dev-epic-implement/SKILL.md
++++ b/java/src/main/resources/targets/claude/skills/core/x-dev-epic-implement/SKILL.md
+@@ -274,6 +274,22 @@ if story.prNumber exists and story.prMergeStatus != "MERGED":
+ When a story is retried after failure, the lifecycle creates a new PR
+ (the old PR was closed). The new `prUrl` and `prNumber` replace the old values.
+ 
++### Step 1b — Reclassify Task Statuses (Per-Task Resume)
++
++After story-level reclassification (Step 1), apply task-level reclassification for stories with task data:
++
++For each story that has a `tasks` object in `execution-state.json`:
++
++1. **IN_PROGRESS tasks -> PENDING** (interrupted work — task was executing when interruption occurred)
++2. **DONE tasks -> DONE** (preserved — completed tasks are never re-executed)
++3. **BLOCKED tasks**: if all task dependencies are DONE -> PENDING; otherwise keep BLOCKED
++4. **PENDING tasks -> PENDING** (no change)
++5. **SKIPPED tasks -> SKIPPED** (no change — terminal status)
++
++This enables resume at the task level: only incomplete tasks are re-executed, not the entire story. When a story resumes with some tasks DONE, the `x-dev-lifecycle` / `x-dev-implement` subagent receives the task state and skips DONE tasks automatically.
++
++**Backward Compatibility:** Stories without a `tasks` field in the checkpoint are unaffected by this step. The step is a no-op for stories executed in non-PRE_PLANNED mode.
++
+ ### Step 2 — Reevaluate BLOCKED Stories
+ 
+ After reclassification, evaluate each BLOCKED story:
+@@ -491,6 +507,74 @@ The execution plan produced by Phase 0.5 is consumed by the Core Loop:
+ |-------|------|----------|---------|-------------|
+ | `baseBranch` | String | Yes | `"develop"` | Base branch for PRs, auto-rebase, and resume. Used by all stories in the epic. |
+ 
++### 1.1b DoR Pre-check (Before Story Dispatch)
++
++Before dispatching a story to `x-dev-lifecycle`, verify its Definition of Ready:
++
++1. Compute DoR path: `plans/epic-{epicId}/plans/dor-story-{storyId}.md`
++2. Check if the DoR file exists:
++   - **File does NOT exist:** Proceed without DoR check (backward compatible, RULE-001). Log: `"No DoR file found, proceeding without DoR check (backward compatible)"`
++   - **File exists:** Read the `## Final Verdict` section
++     - If verdict == `READY`: Proceed with implementation. Log: `"DoR check PASSED for {storyId}"`
++     - If verdict == `NOT_READY`: Mark story as BLOCKED with reason `"DoR not satisfied: {failed_checks}"`. Log: `"DoR check FAILED for {storyId}: {failed_checks}"`. Do NOT dispatch the subagent.
++
++This check is NON-BLOCKING when DoR files don't exist (backward compatibility with epics planned before `x-story-plan` / `x-epic-plan` existed).
++
++The DoR pre-check integrates into the Core Loop (Section 1.3) at step 6a, before `updateStoryStatus`:
++
++```
++6. For each dispatched story (parallel or sequential):
++   a0. Run DoR Pre-check (Section 1.1b):
++       - If DoR file missing: log and proceed
++       - If DoR verdict READY: log and proceed
++       - If DoR verdict NOT_READY: mark BLOCKED, skip dispatch, continue to next story
++   a. updateStoryStatus(epicDir, storyId, { status: "IN_PROGRESS" })
++   b. Dispatch subagent (see 1.4 or 1.4a)
++   c. Validate result (see 1.5)
++   d. Update checkpoint (see 1.6)
++```
++
++### 1.1c Per-Task Checkpoint
++
++When a story is being executed in PRE_PLANNED mode (tasks available from `plans/epic-{epicId}/plans/tasks-story-{storyId}.md`), the `execution-state.json` tracks individual task progress within each story entry:
++
++```json
++{
++  "stories": {
++    "story-XXXX-YYYY": {
++      "status": "IN_PROGRESS",
++      "tasks": {
++        "TASK-001": { "status": "DONE", "agent": "architect", "type": "DEV", "commitSha": "abc123", "duration": 45000 },
++        "TASK-002": { "status": "IN_PROGRESS", "agent": "qa-engineer", "type": "TEST" },
++        "TASK-003": { "status": "PENDING", "agent": "security-engineer", "type": "SEC" }
++      }
++    }
++  }
++}
++```
++
++**Task Status Values:**
++
++| Status | Meaning | Transitions |
++|--------|---------|------------|
++| PENDING | Task not started | -> IN_PROGRESS |
++| IN_PROGRESS | Task being executed | -> DONE, -> PENDING (on resume) |
++| DONE | Task completed with commit | Terminal |
++| BLOCKED | Task blocked by dependency | -> PENDING (when dep DONE) |
++| SKIPPED | Task not applicable | Terminal |
++
++**Per-Task Fields:**
++
++| Field | Type | Required | Description |
++|-------|------|----------|-------------|
++| `status` | String (Enum) | Yes | `PENDING`, `IN_PROGRESS`, `DONE`, `BLOCKED`, `SKIPPED` |
++| `agent` | String | Yes | Agent persona executing the task (e.g., `architect`, `qa-engineer`) |
++| `type` | String | Yes | Task type from task breakdown (e.g., `DEV`, `TEST`, `SEC`, `REFACTOR`) |
++| `commitSha` | String | When DONE | Commit SHA produced by the task |
++| `duration` | Number | When DONE | Execution duration in milliseconds |
++
++**Backward Compatibility:** The `tasks` field is OPTIONAL in the `StoryEntry` schema. Stories executed without PRE_PLANNED mode (no task breakdown file) will not have this field. All existing checkpoint logic continues to work without `tasks`.
++
+ ### 1.2 Branch Management
+ 
+ The orchestrator does NOT create a branch. Each story creates its own branch via
+@@ -1490,6 +1574,7 @@ Templates referenced by this skill follow RULE-012. When a template file does no
+ |-------|-------------|---------|
+ | `x-dev-lifecycle` | Invokes (per story) | Story execution with PR creation, reviews in Phases 4/7 |
+ | `x-fix-epic-pr-comments` | Invokes (Phase 4) | PR comment remediation; dry-run first, then apply with confirmation |
++| `x-epic-plan` | References | Produces DoR files (`dor-story-*.md`) consumed by DoR pre-check (Section 1.1b) |
+ | `x-story-map` | References | Error guidance when map is missing |
+ | `x-lib-version-bump` | Invokes (post-gate) | Version bump on `develop` after integrity gate PASS (RULE-013) |
+ | `gh pr view` | Uses | PR merge status verification for dependency enforcement |
+@@ -1516,3 +1601,6 @@ Templates referenced by this skill follow RULE-012. When a template file does no
+ - Resume workflow respects `mergeMode` from checkpoint for consistent behavior; warns if mode changed on resume
+ - Phase 4 (PR Comment Remediation) is optional, skipped with `--skip-pr-comments` or `--single-pr`
+ - Phase 4 writes `prCommentRemediation` to `execution-state.json` with status `COMPLETE`, `SKIPPED`, or `DRY_RUN`
++- DoR pre-check (Section 1.1b) is NON-BLOCKING when DoR files don't exist — backward compatible with epics planned before `x-epic-plan` existed
++- Per-task checkpoint (Section 1.1c) tracks individual task progress within PRE_PLANNED stories; the `tasks` field is optional in the StoryEntry schema
++- Task-level resume (Step 1b) reclassifies IN_PROGRESS tasks to PENDING on `--resume`, preserving DONE tasks; enables granular resume without re-executing completed tasks
+diff --git a/java/src/main/resources/targets/claude/skills/core/x-dev-implement/SKILL.md b/java/src/main/resources/targets/claude/skills/core/x-dev-implement/SKILL.md
+index ff3f634a..4e889cae 100644
+--- a/java/src/main/resources/targets/claude/skills/core/x-dev-implement/SKILL.md
++++ b/java/src/main/resources/targets/claude/skills/core/x-dev-implement/SKILL.md
+@@ -84,6 +84,21 @@ Before starting implementation, check for existing plans produced by `x-dev-life
+ 
+    No combination blocks execution — graceful degradation in all scenarios.
+ 
++#### Additional Artifacts (Task-Aware Mode)
++
++In addition to the 3 plan types above, check for per-task plans produced by `x-dev-lifecycle` (multi-agent planning):
++
++   | # | Artifact Type | File Pattern | Context Injection Instruction |
++   |---|---------------|--------------|-------------------------------|
++   | 4 | Task Plans | `plans/epic-XXXX/plans/task-plan-TASK-*-story-XXXX-YYYY.md` | "Use per-task plans for implementation sequence and DoD criteria" |
++   | 5 | Task Breakdown | `plans/epic-XXXX/plans/tasks-story-XXXX-YYYY.md` | "Use task breakdown for execution order and parallelism markers" |
++
++5. **Mode determination:**
++   - If task plans AND task breakdown exist AND are fresh: use **Task-Aware Mode** (iterate TASK-NNN)
++   - Otherwise: use existing Mode A (test-driven via UT-N) or Mode B (layer-based fallback)
++
++   Log: `"Found {N} per-task plans, using task-aware mode"` or `"No per-task plans found, using {test-driven|layer-based} mode"`
++
+ ### Step 1 — Prepare + Understand (Subagent via Task)
+ 
+ Launch a **single** `general-purpose` subagent:
+@@ -229,6 +244,50 @@ When operating in fallback mode (no test plan available from pre-check or direct
+ - Log a reminder: `WARNING: Consider running /x-test-plan for future implementations`
+ - If implementation plan or architecture plan were found in pre-check, still use them for guidance on layer order and class structure
+ 
++#### 2.5 — Task-Aware TDD Loop (when per-task plans exist)
++
++When per-task plans are detected in Step 0, Step 2 replaces the UT-N/layer-based iteration with TASK-NNN iteration:
++
++**Task Iteration Order:**
++1. Read `tasks-story-XXXX-YYYY.md` for ordered task list with dependencies
++2. Order tasks by: dependencies first (tasks with no deps before those that have deps), then TDD phase (RED->GREEN->REFACTOR for each component), then TPP level (nil->constant->scalar->collection)
++
++**For each TASK-NNN:**
++
++##### 1. Resume Check
++Verify if task is already DONE:
++- Check if the file/class from Implementation Guide exists
++- If exists, run tests for that component
++- If tests pass: log `"TASK-NNN: DONE (resume point verified)"` and skip
++- If tests fail or file doesn't exist: proceed with implementation
++
++##### 2. Read Task Plan
++Read `task-plan-TASK-NNN-story-XXXX-YYYY.md`
++- Extract: Objective, Implementation Guide, Definition of Done, Dependencies
++
++##### 3. Execute Implementation Guide
++Follow the step-by-step instructions in the task plan:
++- Respect layer order: domain -> ports -> adapters -> application -> inbound
++- Apply TDD: write test first (RED), implement (GREEN), refactor
++
++##### 4. Validate DoD
++Check each criterion from the task's Definition of Done:
++- If DoD fails: log which criteria failed, do NOT mark as DONE
++
++##### 5. Atomic Commit
++```bash
++git add [test-file] [implementation-files]
++git commit -m "feat(scope): implement TASK-NNN [TDD:GREEN]"
++```
++
++##### 6. Compile Check
++```bash
++{{COMPILE_COMMAND}}
++# Must pass before next task
++```
++
++When per-task plans are NOT detected, Step 2 executes as currently defined (Mode A: test-driven via UT-N, or Mode B: layer-based fallback).
++
+ ### Step 3 — Validate (Inline)
+ 
+ All TDD cycles are complete. Run final validation:
+@@ -295,6 +354,8 @@ git commit -m "test(scope): update acceptance test for [AT-N scenario] (GREEN)"
+ | Test regression (previously passing test fails) | Revert last change, investigate root cause |
+ | Coverage below threshold | Identify uncovered branches, add missing test scenarios |
+ | Acceptance test still RED after all UTs | Identify missing unit test cycles and add them |
++| Task DoD validation fails | Log which criteria failed, do NOT mark task as DONE, attempt fix |
++| Task dependency not met | Skip task, log warning, process remaining independent tasks first |
+ | Template not found (RULE-012) | Log warning, use inline format, continue normally |
+ 
+ ## Template Fallback (RULE-012)
+@@ -326,11 +387,13 @@ This ensures backward compatibility with projects that have not yet adopted temp
+ | `x-dev-lifecycle` | called-by | Invoked during Phase 2 of the full lifecycle |
+ | `x-test-run` | calls | Invokes test execution and coverage validation patterns |
+ | `x-git-push` | calls | Uses commit conventions for atomic TDD commits |
++| `x-lib-task-decomposer` | reads | Consumes task breakdown and per-task plans for task-aware mode |
+ 
+ - **Prerequisite:** Run `/x-test-plan` first to generate the test plan with Double-Loop + TPP ordering
+ - **Plan reuse:** Pre-check (RULE-002) discovers existing plans from `x-dev-lifecycle` runs, ensuring consistency between full lifecycle and simplified implement workflows
+ - **Template reference:** RULE-007 instructs subagent to read implementation plan template when available
+ - **Graceful fallback:** RULE-012 ensures backward compatibility when templates are not available
++- **Task-aware mode:** When per-task plans from `x-lib-task-decomposer` exist, Step 2 iterates TASK-NNN instead of UT-N, with resume check, DoD validation, and atomic commits per task
+ - For the full lifecycle with reviews, use `x-dev-lifecycle` instead
+ - Works with any {{FRAMEWORK}} project following layered/hexagonal architecture
+ - The developer agent (typescript-developer) already includes TDD workflow rules (story-0003-0006)
+diff --git a/java/src/main/resources/targets/claude/skills/core/x-dev-lifecycle/SKILL.md b/java/src/main/resources/targets/claude/skills/core/x-dev-lifecycle/SKILL.md
+index 8f2f5e73..910c4df5 100644
+--- a/java/src/main/resources/targets/claude/skills/core/x-dev-lifecycle/SKILL.md
++++ b/java/src/main/resources/targets/claude/skills/core/x-dev-lifecycle/SKILL.md
+@@ -132,6 +132,34 @@ Wait for developer confirmation before executing Phases 5-6.
+ 
+ **Default Behavior:**
+ If scope assessment cannot be performed (e.g., story content unavailable), default to STANDARD (all phases execute). No error is raised.
++
++### Phase 0.5 — Planning Mode Detection
++
++Before executing Phase 1, detect the planning mode by checking for pre-existing planning artifacts:
++
++**Artifacts to check (7 types):**
++
++| # | Type | Pattern | Generated By |
++|---|------|---------|-------------|
++| 1 | Architecture Plan | `architecture-story-XXXX-YYYY.md` | x-story-plan Phase 2A |
++| 2 | Test Plan | `tests-story-XXXX-YYYY.md` | x-story-plan Phase 2B |
++| 3 | Implementation Plan | `plan-story-XXXX-YYYY.md` | x-story-plan Phase 2A |
++| 4 | Task Breakdown | `tasks-story-XXXX-YYYY.md` | x-story-plan Phase 4 |
++| 5 | Security Assessment | `security-story-XXXX-YYYY.md` | x-story-plan Phase 2C |
++| 6 | Compliance Assessment | `compliance-story-XXXX-YYYY.md` | x-story-plan Phase 2C |
++| 7 | Per-Task Plans | `task-plan-TASK-*-story-XXXX-YYYY.md` | x-story-plan Phase 4 |
++
++**Mode determination:**
++
++| Mode | Condition | Behavior |
++|------|-----------|----------|
++| PRE_PLANNED | All 7 types exist AND `mtime(story) <= mtime(artifact)` for all | Skip Phase 1A-1F entirely. Phase 2 uses task-by-task execution. |
++| HYBRID | Some artifacts exist but not all | Generate ONLY the missing artifacts in Phase 1. Reuse existing fresh ones. |
++| INLINE | No artifacts exist | Execute Phase 1A-1F as currently defined (backward compatible). |
++
++Log the detected mode: `"Planning mode: {MODE}"`
++When HYBRID, also log: `"Planning mode: HYBRID — generating {N} missing artifact(s): {list}"`
++
+ {% if has_contract_interfaces == 'True' %}
+ 
+ ## Phase 0.5 — API-First Contract Generation (Orchestrator — Conditional)
+@@ -400,6 +428,20 @@ If no test plan with TPP markers was produced by Phase 1B, use legacy group-base
+ 
+ Emit warning: `WARNING: No TDD test plan available. Using G1-G7 group-based implementation. Consider running /x-test-plan for future implementations.`
+ 
++### Phase 2 — Task-by-Task Execution (PRE_PLANNED mode only)
++
++When `planningMode == PRE_PLANNED`, Phase 2 replaces the standard implementation flow with task-by-task execution:
++
++1. Read `tasks-story-XXXX-YYYY.md` to get the ordered task list
++2. For each TASK-NNN in dependency order:
++   a. Read `task-plan-TASK-NNN-story-XXXX-YYYY.md` for Implementation Guide and DoD
++   b. Execute the Implementation Guide instructions
++   c. Validate DoD criteria
++   d. Make atomic commit: `feat(scope): implement TASK-NNN [TDD:RED|GREEN|REFACTOR]`
++3. After all tasks: verify all acceptance tests pass
++
++When `planningMode != PRE_PLANNED`, Phase 2 executes as currently defined (no change).
++
+ ## Phase 3 — Documentation (Orchestrator — Inline)
+ 
+ Read the `interfaces` field from the project identity to determine which documentation
+@@ -625,6 +667,15 @@ After the Tech Lead review completes, update the consolidated review dashboard:
+ 9. Report PASS/FAIL/SKIP result
+ 10. `git checkout develop && git pull origin develop`
+ 
++### Phase 8 — Per-Task Status Update (PRE_PLANNED mode only)
++
++When `planningMode == PRE_PLANNED`:
++1. Update Section 8.1 of the story file: mark each TASK-NNN as Concluida
++2. Update `execution-state.json`: set `tasks.TASK-NNN.status = "DONE"` for each completed task
++3. Log: `"Updated {N} task statuses in story file and execution-state"`
++
++When `planningMode != PRE_PLANNED`: no change to existing Phase 8 behavior.
++
+ **Phase 8 is the ONLY legitimate stopping point.**
+ 
+ ## Roles and Models (Adaptive)
+diff --git a/java/src/main/resources/targets/claude/skills/core/x-story-plan/README.md b/java/src/main/resources/targets/claude/skills/core/x-story-plan/README.md
+index 079ed0f7..7e31b501 100644
+--- a/java/src/main/resources/targets/claude/skills/core/x-story-plan/README.md
++++ b/java/src/main/resources/targets/claude/skills/core/x-story-plan/README.md
+@@ -91,8 +91,8 @@ flowchart TD
+ 
+ ## Prerequisites
+ 
+-- Story file exists at `plans/epic-XXXX/story-XXXX-YYYY.md`
+-- Epic directory exists: `plans/epic-XXXX/`
++- Story file exists at `<EPIC_DIR>/story-XXXX-YYYY.md`
++- Epic directory exists: `plans/epic-XXXX/` (also supports suffix variants like `plans/epic-XXXX-*`; resolved via glob in Phase 0)
+ 
+ ## See Also
+ 
+diff --git a/java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md b/java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md
+index 37f706ea..5a3a63a1 100644
+--- a/java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md
++++ b/java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md
+@@ -70,27 +70,41 @@ Extract epic ID (XXXX) and story sequence (YYYY) from the story ID argument.
+ - Input: `story-0028-0002` -> epic ID = `0028`, story sequence = `0002`
+ - If the argument does not match `story-XXXX-YYYY` format, abort with format error.
+ 
+-### 0.2 Resolve Paths
++### 0.2 Resolve Epic Directory
+ 
+-Compute all required paths:
++Resolve the actual epic directory before computing any other paths:
++
++1. Extract the epic ID from the story ID (`story-XXXX-YYYY` -> `epic-XXXX`)
++2. Resolve `EPIC_DIR` with a glob that supports both the exact directory and suffix variants:
++   - Exact match: `plans/epic-XXXX`
++   - Suffix variant: `plans/epic-XXXX-*`
++3. If exactly one directory matches, use that as `EPIC_DIR`
++4. If both exact and suffix matches exist, prefer the exact match `plans/epic-XXXX`
++5. If no directory matches, stop and report that the epic directory could not be resolved
++
++### 0.3 Resolve Paths
++
++Compute all required paths relative to `<EPIC_DIR>`:
+ 
+ | Path | Pattern | Example |
+ |------|---------|---------|
+-| Story file | `plans/epic-XXXX/story-XXXX-YYYY.md` | `plans/epic-0028/story-0028-0002.md` |
+-| Epic file | `plans/epic-XXXX/epic-XXXX.md` | `plans/epic-0028/epic-0028.md` |
+-| Implementation map | `plans/epic-XXXX/IMPLEMENTATION-MAP.md` | `plans/epic-0028/IMPLEMENTATION-MAP.md` |
+-| Output directory | `plans/epic-XXXX/plans/` | `plans/epic-0028/plans/` |
+-| Tasks file | `plans/epic-XXXX/plans/tasks-story-XXXX-YYYY.md` | `plans/epic-0028/plans/tasks-story-0028-0002.md` |
+-| Planning report | `plans/epic-XXXX/plans/planning-report-story-XXXX-YYYY.md` | `plans/epic-0028/plans/planning-report-story-0028-0002.md` |
+-| DoR checklist | `plans/epic-XXXX/plans/dor-story-XXXX-YYYY.md` | `plans/epic-0028/plans/dor-story-0028-0002.md` |
++| Story file | `<EPIC_DIR>/story-XXXX-YYYY.md` | `plans/epic-0028/story-0028-0002.md` |
++| Epic file | `<EPIC_DIR>/epic-XXXX.md` | `plans/epic-0028/epic-0028.md` |
++| Implementation map | Resolve first existing match in `<EPIC_DIR>/` from: `IMPLEMENTATION-MAP.md`, `implementation-map-XXXX.md` | `plans/epic-0028/IMPLEMENTATION-MAP.md` or `plans/epic-0028/implementation-map-0028.md` |
++| Output directory | `<EPIC_DIR>/plans/` | `plans/epic-0028/plans/` |
++| Tasks file | `<EPIC_DIR>/plans/tasks-story-XXXX-YYYY.md` | `plans/epic-0028/plans/tasks-story-0028-0002.md` |
++| Planning report | `<EPIC_DIR>/plans/planning-report-story-XXXX-YYYY.md` | `plans/epic-0028/plans/planning-report-story-0028-0002.md` |
++| DoR checklist | `<EPIC_DIR>/plans/dor-story-XXXX-YYYY.md` | `plans/epic-0028/plans/dor-story-0028-0002.md` |
+ 
+-Ensure output directory exists: `mkdir -p plans/epic-XXXX/plans`
++For the implementation map, check both supported naming conventions above and use the first file that exists. If neither exists, continue without implementation map context (logged as warning in Phase 1).
+ 
+-### 0.3 Staleness Check (RULE-002 -- Idempotency via Staleness Check)
++Ensure output directory exists: `mkdir -p <EPIC_DIR>/plans`
++
++### 0.4 Staleness Check (RULE-002 -- Idempotency via Staleness Check)
+ 
+ Unless `--force` is passed, check if planning artifacts already exist and are fresh:
+ 
+-1. Check if the tasks file exists at `plans/epic-XXXX/plans/tasks-story-XXXX-YYYY.md`
++1. Check if the tasks file exists at `<EPIC_DIR>/plans/tasks-story-XXXX-YYYY.md`
+ 2. If it does NOT exist, proceed to Phase 1 (first generation).
+ 3. If it exists, compare modification times:
+ 
+@@ -103,7 +117,7 @@ Unless `--force` is passed, check if planning artifacts already exist and are fr
+ 
+ If reusing: read existing artifacts and skip directly to Phase 5 (DoR validation only). **Do NOT invoke any subagent.**
+ 
+-### 0.4 Verify Story File Exists
++### 0.5 Verify Story File Exists
+ 
+ ```bash
+ test -f plans/epic-XXXX/story-XXXX-YYYY.md && echo "FOUND" || echo "NOT_FOUND"
+@@ -182,7 +196,7 @@ test -f .claude/templates/_TEMPLATE-STORY-PLANNING-REPORT.md && echo "SPR_AVAILA
+ test -f .claude/templates/_TEMPLATE-DOR-CHECKLIST.md && echo "DOR_AVAILABLE" || echo "DOR_MISSING"
+ ```
+ 
+-Log any missing templates with warning: `"WARNING: Template {name} not found, using inline format (RULE-012)"`
++Log any missing templates with warning: `"WARNING: Template {name} not found, using inline format"`
+ 
+ ### TASK_PROPOSAL Format
+ 
+@@ -192,7 +206,7 @@ Each subagent MUST return proposals in this format (one per task):
+ TASK_PROPOSAL:
+   source: {AGENT_NAME}
+   id: {AGENT_PREFIX}-NNN
+-  type: {architecture|test|security|quality-gate|validation}
++  type: {architecture|implementation|test|security|quality-gate|validation}
+   description: {what this task accomplishes}
+   layer: {domain|application|adapter.inbound|adapter.outbound|config|cross-cutting}
+   components: [{list of affected components}]
+@@ -279,8 +293,8 @@ Launch `general-purpose` subagent:
+ > - TPP Level 1 (nil): Degenerate cases -- null, empty, zero
+ > - TPP Level 2 (constant): Single valid input, direct output
+ > - TPP Level 3 (scalar): Simple conditions, single if/else
+-> - TPP Level 4 (conditional): Multiple branches, compound boolean
+-> - TPP Level 5 (collection): Iterations, map/filter/reduce
++> - TPP Level 4 (collection): Iterations, map/filter/reduce
++> - TPP Level 5 (conditional): Multiple branches, compound boolean
+ > - TPP Level 6 (iteration): Edge cases, boundary values
+ >
+ > **Integration Tests (IT-N):**
+@@ -450,7 +464,15 @@ For every implementation task (from Architect) that touches a security-sensitive
+ 
+ - Components handling user input, authentication, authorization, file I/O, network calls, or database queries
+ - Add the relevant SEC-NNN DoD criteria to the implementation task
+-- Do NOT remove the original SEC task -- it becomes a verification task
++- Do NOT remove the original SEC task -- retain it as a security verification task for the final plan
++
++Representation of retained SEC tasks after augmentation:
++
++- Keep `type: security`
++- Set `tdd_phase: VERIFY`
++- Do NOT represent the retained SEC task as `RED` or `GREEN` in the final consolidated task list
++- The retained SEC task verifies the augmented implementation task and MUST depend on that implementation task
++- Order retained SEC verification tasks after the implementation task they verify
+ 
+ Security-sensitive detection keywords: `input`, `auth`, `password`, `token`, `file`, `path`, `query`, `sql`, `http`, `request`, `session`, `cookie`, `encrypt`, `decrypt`, `hash`, `secret`.
+ 
+@@ -712,16 +734,16 @@ Run validation checks against the generated artifacts to determine if the story
+ 
+ | # | Check | How to Validate | Pass Criteria |
+ |---|-------|-----------------|---------------|
+-| 1 | Architecture plan exists | Check file at `plans/epic-XXXX/plans/` (architecture plan from Architect agent or existing `architecture-story-XXXX-YYYY.md`) | File exists with layer analysis |
+-| 2 | Test plan with AT-N + UT-N in TPP order | Check QA agent output or existing `tests-story-XXXX-YYYY.md` | AT-N entries exist AND UT-N entries follow TPP level ordering (1 through 6) |
+-| 3 | Security assessment | Check Security agent output or existing `security-story-XXXX-YYYY.md` | Assessment exists with OWASP mapping |
++| 1 | Architecture plan exists | Check Architecture Assessment section in `planning-report-story-XXXX-YYYY.md`; standalone `architecture-story-XXXX-YYYY.md` may be used as fallback evidence | Architecture content exists with layer analysis |
++| 2 | Test plan with AT-N + UT-N in TPP order | Check Test Strategy Summary section in `planning-report-story-XXXX-YYYY.md`; standalone `tests-story-XXXX-YYYY.md` may be used as fallback evidence | AT-N entries exist AND UT-N entries follow TPP level ordering (1 through 6) |
++| 3 | Security assessment | Check Security Assessment Summary section in `planning-report-story-XXXX-YYYY.md`; standalone `security-story-XXXX-YYYY.md` may be used as fallback evidence | Assessment exists with OWASP mapping |
+ | 4 | Minimum 4 tasks | Count TASK-NNN entries in tasks file | `total_tasks >= 4` |
+ | 5 | Each task has >= 1 DoD criterion | Scan tasks table DoD column | No task has empty DoD |
+ | 6 | No circular task dependencies | Validate dependency DAG | DAG is acyclic |
+ | 7 | Story Gherkin has >= 4 scenarios | Count `Scenario:` lines in story acceptance criteria | `scenario_count >= 4` |
+ | 8 | Data contracts defined | Check story data contracts section | Request/response types with typed fields exist |
+-| 9 | Implementation plan exists | Check Architect agent output or existing `plan-story-XXXX-YYYY.md` | File exists with component list |
+-| 10 | Planning report exists | Check `planning-report-story-XXXX-YYYY.md` | File exists with all sections populated |
++| 9 | Implementation plan exists | Check Implementation Approach section in `planning-report-story-XXXX-YYYY.md`; standalone `plan-story-XXXX-YYYY.md` may be used as fallback evidence | Implementation content exists with component list |
++| 10 | Planning report exists | Check `planning-report-story-XXXX-YYYY.md` | File exists with all sections populated, including architecture, test plan, security, and implementation sections required by checks #1/#2/#3/#9 |
+ 
+ ### 5.2 Conditional Checks (2)
+ 
+diff --git a/java/src/main/resources/targets/claude/skills/core/x-story-plan/references/planning-guide.md b/java/src/main/resources/targets/claude/skills/core/x-story-plan/references/planning-guide.md
+index 742b4a6b..9502b213 100644
+--- a/java/src/main/resources/targets/claude/skills/core/x-story-plan/references/planning-guide.md
++++ b/java/src/main/resources/targets/claude/skills/core/x-story-plan/references/planning-guide.md
+@@ -13,7 +13,7 @@ Each agent produces proposals in a standardized format to enable deterministic c
+ |-------|------|----------|-------------|
+ | `source` | string | M | Agent name that produced this proposal (Architect, QA Engineer, Security Engineer, Tech Lead, Product Owner) |
+ | `id` | string | M | Agent-scoped ID with prefix: `ARCH-NNN`, `QA-NNN`, `SEC-NNN`, `TL-NNN`, `PO-NNN` |
+-| `type` | enum | M | Task type: `architecture`, `test`, `security`, `quality-gate`, `validation` |
++| `type` | enum | M | Task type: `architecture`, `implementation`, `test`, `security`, `quality-gate`, `validation` |
+ | `description` | string | M | Clear description of what this task accomplishes |
+ | `layer` | enum | M | Architecture layer: `domain`, `application`, `adapter.inbound`, `adapter.outbound`, `config`, `cross-cutting` |
+ | `components` | list | M | Affected classes, interfaces, or modules |
+@@ -27,7 +27,7 @@ Each agent produces proposals in a standardized format to enable deterministic c
+ 
+ | Agent | Prefix | Typical Types |
+ |-------|--------|---------------|
+-| Architect | `ARCH-NNN` | architecture (component creation, layer setup) |
++| Architect | `ARCH-NNN` | architecture, implementation (component creation, layer setup) |
+ | QA Engineer | `QA-NNN` | test (RED/GREEN pairs in TPP order) |
+ | Security Engineer | `SEC-NNN` | security (controls, validations, assessments) |
+ | Tech Lead | `TL-NNN` | quality-gate (compliance checks, thresholds) |
+diff --git a/java/src/test/resources/golden/java-quarkus/.claude/skills/x-dev-lifecycle/SKILL.md b/java/src/test/resources/golden/java-quarkus/.claude/skills/x-dev-lifecycle/SKILL.md
+index 8f2f5e73..910c4df5 100644
+--- a/java/src/test/resources/golden/java-quarkus/.claude/skills/x-dev-lifecycle/SKILL.md
++++ b/java/src/test/resources/golden/java-quarkus/.claude/skills/x-dev-lifecycle/SKILL.md
+@@ -132,6 +132,34 @@ Wait for developer confirmation before executing Phases 5-6.
+ 
+ **Default Behavior:**
+ If scope assessment cannot be performed (e.g., story content unavailable), default to STANDARD (all phases execute). No error is raised.
++
++### Phase 0.5 — Planning Mode Detection
++
++Before executing Phase 1, detect the planning mode by checking for pre-existing planning artifacts:
++
++**Artifacts to check (7 types):**
++
++| # | Type | Pattern | Generated By |
++|---|------|---------|-------------|
++| 1 | Architecture Plan | `architecture-story-XXXX-YYYY.md` | x-story-plan Phase 2A |
++| 2 | Test Plan | `tests-story-XXXX-YYYY.md` | x-story-plan Phase 2B |
++| 3 | Implementation Plan | `plan-story-XXXX-YYYY.md` | x-story-plan Phase 2A |
++| 4 | Task Breakdown | `tasks-story-XXXX-YYYY.md` | x-story-plan Phase 4 |
++| 5 | Security Assessment | `security-story-XXXX-YYYY.md` | x-story-plan Phase 2C |
++| 6 | Compliance Assessment | `compliance-story-XXXX-YYYY.md` | x-story-plan Phase 2C |
++| 7 | Per-Task Plans | `task-plan-TASK-*-story-XXXX-YYYY.md` | x-story-plan Phase 4 |
++
++**Mode determination:**
++
++| Mode | Condition | Behavior |
++|------|-----------|----------|
++| PRE_PLANNED | All 7 types exist AND `mtime(story) <= mtime(artifact)` for all | Skip Phase 1A-1F entirely. Phase 2 uses task-by-task execution. |
++| HYBRID | Some artifacts exist but not all | Generate ONLY the missing artifacts in Phase 1. Reuse existing fresh ones. |
++| INLINE | No artifacts exist | Execute Phase 1A-1F as currently defined (backward compatible). |
++
++Log the detected mode: `"Planning mode: {MODE}"`
++When HYBRID, also log: `"Planning mode: HYBRID — generating {N} missing artifact(s): {list}"`
++
+ {% if has_contract_interfaces == 'True' %}
+ 
+ ## Phase 0.5 — API-First Contract Generation (Orchestrator — Conditional)
+@@ -400,6 +428,20 @@ If no test plan with TPP markers was produced by Phase 1B, use legacy group-base
+ 
+ Emit warning: `WARNING: No TDD test plan available. Using G1-G7 group-based implementation. Consider running /x-test-plan for future implementations.`
+ 
++### Phase 2 — Task-by-Task Execution (PRE_PLANNED mode only)
++
++When `planningMode == PRE_PLANNED`, Phase 2 replaces the standard implementation flow with task-by-task execution:
++
++1. Read `tasks-story-XXXX-YYYY.md` to get the ordered task list
++2. For each TASK-NNN in dependency order:
++   a. Read `task-plan-TASK-NNN-story-XXXX-YYYY.md` for Implementation Guide and DoD
++   b. Execute the Implementation Guide instructions
++   c. Validate DoD criteria
++   d. Make atomic commit: `feat(scope): implement TASK-NNN [TDD:RED|GREEN|REFACTOR]`
++3. After all tasks: verify all acceptance tests pass
++
++When `planningMode != PRE_PLANNED`, Phase 2 executes as currently defined (no change).
++
+ ## Phase 3 — Documentation (Orchestrator — Inline)
+ 
+ Read the `interfaces` field from the project identity to determine which documentation
+@@ -625,6 +667,15 @@ After the Tech Lead review completes, update the consolidated review dashboard:
+ 9. Report PASS/FAIL/SKIP result
+ 10. `git checkout develop && git pull origin develop`
+ 
++### Phase 8 — Per-Task Status Update (PRE_PLANNED mode only)
++
++When `planningMode == PRE_PLANNED`:
++1. Update Section 8.1 of the story file: mark each TASK-NNN as Concluida
++2. Update `execution-state.json`: set `tasks.TASK-NNN.status = "DONE"` for each completed task
++3. Log: `"Updated {N} task statuses in story file and execution-state"`
++
++When `planningMode != PRE_PLANNED`: no change to existing Phase 8 behavior.
++
+ **Phase 8 is the ONLY legitimate stopping point.**
+ 
+ ## Roles and Models (Adaptive)

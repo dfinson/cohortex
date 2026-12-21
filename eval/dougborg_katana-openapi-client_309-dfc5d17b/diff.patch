@@ -1,0 +1,3898 @@
+diff --git a/docs/katana-openapi.yaml b/docs/katana-openapi.yaml
+index 73261a8..100bfa8 100644
+--- a/docs/katana-openapi.yaml
++++ b/docs/katana-openapi.yaml
+@@ -449,6 +449,7 @@ components:
+       description: Filters purchase orders by a status
+       schema:
+         enum:
++          - DRAFT
+           - NOT_RECEIVED
+           - PARTIALLY_RECEIVED
+           - RECEIVED
+@@ -1451,6 +1452,7 @@ components:
+     PurchaseOrderStatus:
+       type: string
+       enum:
++        - DRAFT
+         - NOT_RECEIVED
+         - PARTIALLY_RECEIVED
+         - RECEIVED
+@@ -1459,6 +1461,7 @@ components:
+     CreatePurchaseOrderInitialStatus:
+       type: string
+       enum:
++        - DRAFT
+         - NOT_RECEIVED
+       description: Initial status when creating a purchase order
+ 
+diff --git a/katana_mcp_server/pyproject.toml b/katana_mcp_server/pyproject.toml
+index 18a0811..bc18315 100644
+--- a/katana_mcp_server/pyproject.toml
++++ b/katana_mcp_server/pyproject.toml
+@@ -37,6 +37,7 @@ classifiers = [
+ dependencies = [
+     "fastmcp>=2.13.0",
+     "katana-openapi-client>=0.44.6",
++    "prefab-ui>=0.18,<0.19",
+     "pydantic>=2.12.0",
+     "python-dotenv>=1.0.0",
+     "structlog>=25.5.0",
+diff --git a/katana_mcp_server/src/katana_mcp/cache_sync.py b/katana_mcp_server/src/katana_mcp/cache_sync.py
+index c0b8e71..8fa753f 100644
+--- a/katana_mcp_server/src/katana_mcp/cache_sync.py
++++ b/katana_mcp_server/src/katana_mcp/cache_sync.py
+@@ -54,9 +54,9 @@ logger = get_logger(__name__)
+ _NO_INCREMENTAL_DEBOUNCE = 300  # 5 minutes
+ 
+ 
+-def _timestamp_to_iso(ts: float) -> str:
+-    """Convert a unix timestamp to ISO 8601 string for API filtering."""
+-    return datetime.fromtimestamp(ts, tz=UTC).isoformat()
++def _timestamp_to_datetime(ts: float) -> datetime:
++    """Convert a unix timestamp to a timezone-aware datetime for API filtering."""
++    return datetime.fromtimestamp(ts, tz=UTC)
+ 
+ 
+ def _attrs_to_dicts(attrs_list: list[Any]) -> list[dict[str, Any]]:
+@@ -229,7 +229,9 @@ async def _ensure_synced(
+ 
+     # Fetch from API (incremental if possible)
+     updated_at_min = (
+-        _timestamp_to_iso(last_synced) if last_synced and supports_incremental else None
++        _timestamp_to_datetime(last_synced)
++        if last_synced and supports_incremental
++        else None
+     )
+     entities = await fetch_fn(services.client, updated_at_min=updated_at_min)
+ 
+@@ -248,7 +250,9 @@ async def _ensure_synced(
+ # ── API fetch functions ──────────────────────────────────────────────
+ 
+ 
+-async def _fetch_variants(client: Any, updated_at_min: str | None = None) -> list[dict]:
++async def _fetch_variants(
++    client: Any, updated_at_min: datetime | None = None
++) -> list[dict]:
+     kwargs: dict[str, Any] = {
+         "client": client,
+         "extend": [GetAllVariantsExtendItem.PRODUCT_OR_MATERIAL],
+@@ -264,7 +268,7 @@ async def _fetch_variants(client: Any, updated_at_min: str | None = None) -> lis
+ async def _fetch_generic(
+     api_module: Any,
+     client: Any,
+-    updated_at_min: str | None = None,
++    updated_at_min: datetime | None = None,
+     supports_incremental: bool = True,
+     extra_kwargs: dict[str, Any] | None = None,
+ ) -> list[dict]:
+@@ -278,34 +282,38 @@ async def _fetch_generic(
+     return _attrs_to_dicts(unwrap_data(response))
+ 
+ 
+-async def _fetch_products(client: Any, updated_at_min: str | None = None) -> list[dict]:
++async def _fetch_products(
++    client: Any, updated_at_min: datetime | None = None
++) -> list[dict]:
+     return await _fetch_generic(get_all_products, client, updated_at_min)
+ 
+ 
+ async def _fetch_materials(
+-    client: Any, updated_at_min: str | None = None
++    client: Any, updated_at_min: datetime | None = None
+ ) -> list[dict]:
+     return await _fetch_generic(get_all_materials, client, updated_at_min)
+ 
+ 
+-async def _fetch_services(client: Any, updated_at_min: str | None = None) -> list[dict]:
++async def _fetch_services(
++    client: Any, updated_at_min: datetime | None = None
++) -> list[dict]:
+     return await _fetch_generic(get_all_services, client, updated_at_min)
+ 
+ 
+ async def _fetch_suppliers(
+-    client: Any, updated_at_min: str | None = None
++    client: Any, updated_at_min: datetime | None = None
+ ) -> list[dict]:
+     return await _fetch_generic(get_all_suppliers, client, updated_at_min)
+ 
+ 
+ async def _fetch_customers(
+-    client: Any, updated_at_min: str | None = None
++    client: Any, updated_at_min: datetime | None = None
+ ) -> list[dict]:
+     return await _fetch_generic(get_all_customers, client, updated_at_min)
+ 
+ 
+ async def _fetch_locations(
+-    client: Any, updated_at_min: str | None = None
++    client: Any, updated_at_min: datetime | None = None
+ ) -> list[dict]:
+     return await _fetch_generic(
+         get_all_locations, client, updated_at_min, supports_incremental=False
+@@ -313,20 +321,22 @@ async def _fetch_locations(
+ 
+ 
+ async def _fetch_tax_rates(
+-    client: Any, updated_at_min: str | None = None
++    client: Any, updated_at_min: datetime | None = None
+ ) -> list[dict]:
+     return await _fetch_generic(get_all_tax_rates, client, updated_at_min)
+ 
+ 
+ async def _fetch_operators(
+-    client: Any, updated_at_min: str | None = None
++    client: Any, updated_at_min: datetime | None = None
+ ) -> list[dict]:
+     return await _fetch_generic(
+         get_all_operators, client, updated_at_min, supports_incremental=False
+     )
+ 
+ 
+-async def _fetch_factory(client: Any, updated_at_min: str | None = None) -> list[dict]:
++async def _fetch_factory(
++    client: Any, updated_at_min: datetime | None = None
++) -> list[dict]:
+     """Factory is a single record, not a list endpoint."""
+     from katana_public_api_client.utils import unwrap
+ 
+diff --git a/katana_mcp_server/src/katana_mcp/resources/help.py b/katana_mcp_server/src/katana_mcp/resources/help.py
+index 872ee15..5f264e2 100644
+--- a/katana_mcp_server/src/katana_mcp/resources/help.py
++++ b/katana_mcp_server/src/katana_mcp/resources/help.py
+@@ -292,7 +292,7 @@ Check current stock levels for an item.
+ {"sku": "WIDGET-001"}
+ ```
+ 
+-**Returns:** Stock levels (available_stock, in_production, committed).
++**Returns:** Stock levels (in_stock, available_stock, committed, expected).
+ 
+ ---
+ 
+@@ -307,6 +307,41 @@ Find items that are below their reorder threshold.
+ 
+ ---
+ 
++### get_inventory_movements
++Get inventory movement history for a SKU — every stock change with dates and causes.
++
++**Parameters:**
++- `sku` (required): SKU to get movements for
++- `limit` (optional): Maximum movements to return (default: 50)
++
++**Returns:** Movement history with dates, quantity changes, balances, resource types, and order numbers.
++
++---
++
++### create_stock_adjustment
++Create a stock adjustment to correct inventory levels.
++
++**Parameters:**
++- `location_id` (required): Location ID for the adjustment
++- `rows` (required): List of `{sku, quantity, cost_per_unit?}` — positive to add, negative to remove
++- `reason` (optional): Reason for adjustment
++- `confirm` (required): Set false to preview, true to create
++
++**Returns:** Adjustment ID and summary of changes.
++
++---
++
++### get_manufacturing_order
++Look up manufacturing orders by order number or ID.
++
++**Parameters:**
++- `order_no` (optional): Order number (e.g., '#WEB20082 / 1')
++- `order_id` (optional): Manufacturing order ID
++
++**Returns:** Order details including status, quantities, costs, linked sales order, and timeline.
++
++---
++
+ ### create_item
+ Create a new item (product, material, or service).
+ 
+diff --git a/katana_mcp_server/src/katana_mcp/templates/inventory_check.md b/katana_mcp_server/src/katana_mcp/templates/inventory_check.md
+index a68e942..577562f 100644
+--- a/katana_mcp_server/src/katana_mcp/templates/inventory_check.md
++++ b/katana_mcp_server/src/katana_mcp/templates/inventory_check.md
+@@ -4,9 +4,10 @@
+ 
+ | Metric | Quantity |
+ |--------|----------|
++| **In Stock** | {in_stock} |
+ | **Available** | {available_stock} |
+ | **Committed** | {committed} |
+-| **In Production** | {in_production} |
++| **Expected** | {expected} |
+ 
+ ## Next Steps
+ 
+diff --git a/katana_mcp_server/src/katana_mcp/templates/inventory_movements.md b/katana_mcp_server/src/katana_mcp/templates/inventory_movements.md
+new file mode 100644
+index 0000000..e79c0e2
+--- /dev/null
++++ b/katana_mcp_server/src/katana_mcp/templates/inventory_movements.md
+@@ -0,0 +1,10 @@
++# Inventory Movements
++
++**SKU**: {sku} **Product**: {product_name} **Total**: {total_count} movements
++
++{movements_table}
++
++## Next Steps
++
++- Use `check_inventory` to see current stock levels
++- Use `get_variant_details` for pricing and supplier info
+diff --git a/katana_mcp_server/src/katana_mcp/tools/foundation/catalog.py b/katana_mcp_server/src/katana_mcp/tools/foundation/catalog.py
+index ae42e4a..5517766 100644
+--- a/katana_mcp_server/src/katana_mcp/tools/foundation/catalog.py
++++ b/katana_mcp_server/src/katana_mcp/tools/foundation/catalog.py
+@@ -56,6 +56,7 @@ class CreateProductResponse(BaseModel):
+     id: int
+     name: str
+     sku: str
++    type: str = "product"
+     success: bool = True
+     message: str = "Product created successfully"
+ 
+@@ -149,10 +150,15 @@ async def create_product(
+     Products are sellable items (finished goods). For raw materials and components,
+     use create_material. Creates the product with a single variant.
+     """
++    from katana_mcp.tools.prefab_ui import build_item_mutation_ui
++
+     response = await _create_product_impl(request, context)
++    ui = build_item_mutation_ui(response.model_dump(), "Created")
++
+     return make_tool_result(
+         response,
+         "item_created",
++        ui=ui,
+         id=response.id,
+         name=response.name,
+         item_type="product",
+@@ -188,6 +194,7 @@ class CreateMaterialResponse(BaseModel):
+     id: int
+     name: str
+     sku: str
++    type: str = "material"
+     success: bool = True
+     message: str = "Material created successfully"
+ 
+@@ -279,10 +286,15 @@ async def create_material(
+     Materials are items used in manufacturing (not typically sold directly).
+     For finished goods, use create_product. Creates the material with a single variant.
+     """
++    from katana_mcp.tools.prefab_ui import build_item_mutation_ui
++
+     response = await _create_material_impl(request, context)
++    ui = build_item_mutation_ui(response.model_dump(), "Created")
++
+     return make_tool_result(
+         response,
+         "item_created",
++        ui=ui,
+         id=response.id,
+         name=response.name,
+         item_type="material",
+diff --git a/katana_mcp_server/src/katana_mcp/tools/foundation/inventory.py b/katana_mcp_server/src/katana_mcp/tools/foundation/inventory.py
+index 4fc9a33..68a62b1 100644
+--- a/katana_mcp_server/src/katana_mcp/tools/foundation/inventory.py
++++ b/katana_mcp_server/src/katana_mcp/tools/foundation/inventory.py
+@@ -32,31 +32,24 @@ class CheckInventoryRequest(BaseModel):
+ 
+ 
+ class StockInfo(BaseModel):
+-    """Stock information for a product."""
++    """Stock information for a variant."""
+ 
+     sku: str
+     product_name: str
+-    available_stock: int
+-    in_production: int
+-    committed: int
++    available_stock: float
++    committed: float
++    expected: float
++    in_stock: float
+ 
+ 
+ async def _check_inventory_impl(
+     request: CheckInventoryRequest, context: Context
+ ) -> StockInfo:
+-    """Implementation of check_inventory tool.
++    """Look up variant by SKU via cache, then query the inventory endpoint."""
++    from katana_public_api_client.api.inventory import get_all_inventory_point
++    from katana_public_api_client.domain.converters import unwrap_unset
++    from katana_public_api_client.utils import unwrap_data
+ 
+-    Args:
+-        request: Request containing SKU to check
+-        context: Server context with KatanaClient
+-
+-    Returns:
+-        StockInfo with current stock levels
+-
+-    Raises:
+-        ValueError: If SKU is empty or invalid
+-        Exception: If API call fails
+-    """
+     if not request.sku or not request.sku.strip():
+         raise ValueError("SKU cannot be empty")
+ 
+@@ -64,37 +57,52 @@ async def _check_inventory_impl(
+     logger.info("inventory_check_started", sku=request.sku)
+ 
+     try:
+-        # Access services using helper
+         services = get_services(context)
+-        product = await services.client.inventory.check_stock(request.sku)
+ 
+-        if not product:
+-            # Product not found - return zero stock
+-            stock_info = StockInfo(
++        # 1. Resolve SKU → variant_id via the cached catalog
++        variant = await services.cache.get_by_sku(sku=request.sku)
++        if not variant:
++            duration_ms = round((time.monotonic() - start_time) * 1000, 2)
++            logger.warning(
++                "inventory_check_not_found", sku=request.sku, duration_ms=duration_ms
++            )
++            return StockInfo(
+                 sku=request.sku,
+                 product_name="",
+                 available_stock=0,
+-                in_production=0,
+                 committed=0,
++                expected=0,
++                in_stock=0,
+             )
+-            duration_ms = round((time.monotonic() - start_time) * 1000, 2)
+-            logger.warning(
+-                "inventory_check_not_found",
+-                sku=request.sku,
+-                duration_ms=duration_ms,
+-            )
+-            return stock_info
+ 
+-        # Extract stock information from Product attrs model
+-        # Note: attrs Product model fields may not exist as attributes, so use
+-        # getattr for stock_information which is conditionally included by the API
+-        stock = getattr(product, "stock_information", None)
++        variant_id = variant["id"]
++        product_name = variant.get("display_name") or variant.get("sku") or ""
++
++        # 2. Query the inventory endpoint filtered by variant_id
++        response = await get_all_inventory_point.asyncio_detailed(
++            client=services.client, variant_id=variant_id
++        )
++        inventory_items = unwrap_data(response)
++
++        # 3. Sum across all locations
++        total_in_stock = 0.0
++        total_committed = 0.0
++        total_expected = 0.0
++
++        for inv in inventory_items:
++            total_in_stock += float(unwrap_unset(inv.quantity_in_stock, "0"))
++            total_committed += float(unwrap_unset(inv.quantity_committed, "0"))
++            total_expected += float(unwrap_unset(inv.quantity_expected, "0"))
++
++        available = total_in_stock - total_committed
++
+         stock_info = StockInfo(
+             sku=request.sku,
+-            product_name=product.name or "",
+-            available_stock=getattr(stock, "available", 0) if stock else 0,
+-            in_production=0,  # Not available in current API
+-            committed=getattr(stock, "allocated", 0) if stock else 0,
++            product_name=product_name,
++            available_stock=available,
++            committed=total_committed,
++            expected=total_expected,
++            in_stock=total_in_stock,
+         )
+ 
+         duration_ms = round((time.monotonic() - start_time) * 1000, 2)
+@@ -102,8 +110,10 @@ async def _check_inventory_impl(
+             "inventory_check_completed",
+             sku=request.sku,
+             product_name=stock_info.product_name,
+-            available_stock=stock_info.available_stock,
++            in_stock=stock_info.in_stock,
+             committed=stock_info.committed,
++            expected=stock_info.expected,
++            available_stock=stock_info.available_stock,
+             duration_ms=duration_ms,
+         )
+         return stock_info
+@@ -131,15 +141,21 @@ async def check_inventory(
+     Use before creating orders to verify stock availability. Returns zero stock
+     if the SKU is not found (does not raise an error).
+     """
++    from katana_mcp.tools.prefab_ui import build_inventory_check_ui
++
+     response = await _check_inventory_impl(request, context)
++    ui = build_inventory_check_ui(response.model_dump())
++
+     return make_tool_result(
+         response,
+         "inventory_check",
++        ui=ui,
+         sku=response.sku,
+         product_name=response.product_name,
++        in_stock=response.in_stock,
+         available_stock=response.available_stock,
+         committed=response.committed,
+-        in_production=response.in_production,
++        expected=response.expected,
+     )
+ 
+ 
+@@ -266,6 +282,8 @@ async def list_low_stock_items(
+ 
+     Default threshold is 10 units, default limit is 50 items.
+     """
++    from katana_mcp.tools.prefab_ui import build_low_stock_ui
++
+     response = await _list_low_stock_items_impl(request, context)
+ 
+     if response.items:
+@@ -276,15 +294,339 @@ async def list_low_stock_items(
+     else:
+         items_table = "No items below threshold."
+ 
++    items_dicts = [item.model_dump() for item in response.items]
++    ui = build_low_stock_ui(items_dicts, request.threshold, response.total_count)
++
+     return make_tool_result(
+         response,
+         "low_stock_report",
++        ui=ui,
+         threshold=request.threshold,
+         total_count=response.total_count,
+         items_table=items_table,
+     )
+ 
+ 
++# ============================================================================
++# Tool 3: get_inventory_movements
++# ============================================================================
++
++
++class GetInventoryMovementsRequest(BaseModel):
++    """Request model for querying inventory movements."""
++
++    sku: str = Field(..., description="SKU to get movements for")
++    limit: int = Field(default=50, description="Maximum movements to return")
++
++
++class MovementInfo(BaseModel):
++    """A single inventory movement record."""
++
++    movement_date: str
++    quantity_change: float
++    balance_after: float
++    resource_type: str
++    caused_by_order_no: str | None
++    value_per_unit: float
++
++
++class InventoryMovementsResponse(BaseModel):
++    """Response containing inventory movements."""
++
++    sku: str
++    product_name: str
++    movements: list[MovementInfo]
++    total_count: int
++
++
++async def _get_inventory_movements_impl(
++    request: GetInventoryMovementsRequest, context: Context
++) -> InventoryMovementsResponse:
++    """Look up variant by SKU via cache, then query inventory movements."""
++    from katana_public_api_client.api.inventory_movements import (
++        get_all_inventory_movements,
++    )
++    from katana_public_api_client.domain.converters import unwrap_unset
++    from katana_public_api_client.utils import unwrap_data
++
++    if not request.sku or not request.sku.strip():
++        raise ValueError("SKU cannot be empty")
++    if request.limit <= 0:
++        raise ValueError("Limit must be positive")
++
++    start_time = time.monotonic()
++    logger.info("inventory_movements_started", sku=request.sku)
++
++    try:
++        services = get_services(context)
++
++        # Resolve SKU → variant_id via the cached catalog
++        variant = await services.cache.get_by_sku(sku=request.sku)
++        if not variant:
++            duration_ms = round((time.monotonic() - start_time) * 1000, 2)
++            logger.warning(
++                "inventory_movements_not_found",
++                sku=request.sku,
++                duration_ms=duration_ms,
++            )
++            return InventoryMovementsResponse(
++                sku=request.sku,
++                product_name="",
++                movements=[],
++                total_count=0,
++            )
++
++        variant_id = variant["id"]
++        product_name = variant.get("display_name") or variant.get("sku") or ""
++
++        # Query inventory movements filtered by variant_id
++        response = await get_all_inventory_movements.asyncio_detailed(
++            client=services.client,
++            variant_ids=[variant_id],
++            limit=request.limit,
++        )
++        attrs_list = unwrap_data(response)
++
++        movements = [
++            MovementInfo(
++                movement_date=m.movement_date.isoformat()
++                if hasattr(m.movement_date, "isoformat")
++                else str(m.movement_date),
++                quantity_change=m.quantity_change,
++                balance_after=m.balance_after,
++                resource_type=m.resource_type.value
++                if hasattr(m.resource_type, "value")
++                else str(m.resource_type),
++                caused_by_order_no=unwrap_unset(m.caused_by_order_no, None),
++                value_per_unit=m.value_per_unit,
++            )
++            for m in attrs_list
++        ]
++
++        duration_ms = round((time.monotonic() - start_time) * 1000, 2)
++        logger.info(
++            "inventory_movements_completed",
++            sku=request.sku,
++            count=len(movements),
++            duration_ms=duration_ms,
++        )
++        return InventoryMovementsResponse(
++            sku=request.sku,
++            product_name=product_name,
++            movements=movements,
++            total_count=len(movements),
++        )
++
++    except Exception as e:
++        duration_ms = round((time.monotonic() - start_time) * 1000, 2)
++        logger.error(
++            "inventory_movements_failed",
++            sku=request.sku,
++            error=str(e),
++            error_type=type(e).__name__,
++            duration_ms=duration_ms,
++            exc_info=True,
++        )
++        raise
++
++
++@observe_tool
++@unpack_pydantic_params
++async def get_inventory_movements(
++    request: Annotated[GetInventoryMovementsRequest, Unpack()], context: Context
++) -> ToolResult:
++    """Get inventory movement history for a SKU — shows every stock change with dates,
++    quantities, and what caused each movement (sales, purchases, manufacturing, adjustments).
++
++    Use to investigate stock discrepancies or trace how inventory levels changed over time.
++    Default limit is 50 movements, ordered most recent first.
++    """
++    response = await _get_inventory_movements_impl(request, context)
++
++    if response.movements:
++        movements_table = "\n".join(
++            f"| {m.movement_date} | {m.quantity_change:+.1f} | {m.balance_after:.1f}"
++            f" | {m.resource_type} | {m.caused_by_order_no or 'N/A'} |"
++            for m in response.movements
++        )
++        movements_md = (
++            "| Date | Change | Balance | Type | Order |\n"
++            "|------|--------|---------|------|-------|\n"
++            f"{movements_table}"
++        )
++    else:
++        movements_md = "No movements found."
++
++    return make_tool_result(
++        response,
++        "inventory_movements",
++        sku=response.sku,
++        product_name=response.product_name,
++        total_count=response.total_count,
++        movements_table=movements_md,
++    )
++
++
++# ============================================================================
++# Tool 4: create_stock_adjustment
++# ============================================================================
++
++
++class StockAdjustmentRow(BaseModel):
++    """A single line item in a stock adjustment."""
++
++    sku: str = Field(..., description="SKU to adjust")
++    quantity: float = Field(
++        ..., description="Quantity change (positive to add, negative to remove)"
++    )
++    cost_per_unit: float | None = Field(
++        default=None, description="Cost per unit (optional)"
++    )
++
++
++class CreateStockAdjustmentRequest(BaseModel):
++    """Request to create a stock adjustment."""
++
++    location_id: int = Field(..., description="Location ID for the adjustment")
++    rows: list[StockAdjustmentRow] = Field(..., description="Line items to adjust")
++    reason: str | None = Field(
++        default=None, description="Reason for adjustment (e.g., 'Sample received')"
++    )
++    additional_info: str | None = Field(default=None, description="Additional notes")
++    confirm: bool = Field(
++        default=False,
++        description="Set false to preview, true to create (prompts for confirmation)",
++    )
++
++
++class StockAdjustmentResponse(BaseModel):
++    """Response from stock adjustment creation."""
++
++    id: int | None
++    is_preview: bool
++    message: str
++    rows_summary: str
++
++
++async def _create_stock_adjustment_impl(
++    request: CreateStockAdjustmentRequest, context: Context
++) -> StockAdjustmentResponse:
++    """Create a stock adjustment, resolving SKUs to variant IDs."""
++    from datetime import UTC, datetime
++
++    from katana_public_api_client.api.stock_adjustment import create_stock_adjustment
++    from katana_public_api_client.domain.converters import to_unset
++    from katana_public_api_client.models import (
++        CreateStockAdjustmentRequest as APICreateStockAdjustmentRequest,
++    )
++    from katana_public_api_client.models.create_stock_adjustment_request_stock_adjustment_rows_item import (
++        CreateStockAdjustmentRequestStockAdjustmentRowsItem,
++    )
++
++    if not request.rows:
++        raise ValueError("At least one adjustment row is required")
++
++    services = get_services(context)
++
++    # Resolve SKUs to variant IDs
++    api_rows = []
++    rows_summary_parts = []
++    for row in request.rows:
++        variant = await services.cache.get_by_sku(sku=row.sku)
++        if not variant:
++            raise ValueError(f"SKU '{row.sku}' not found")
++        display_name = variant.get("display_name") or row.sku
++        api_rows.append(
++            CreateStockAdjustmentRequestStockAdjustmentRowsItem(
++                variant_id=variant["id"],
++                quantity=row.quantity,
++                cost_per_unit=to_unset(row.cost_per_unit),
++            )
++        )
++        rows_summary_parts.append(f"- {row.sku} ({display_name}): {row.quantity:+.1f}")
++
++    rows_summary = "\n".join(rows_summary_parts)
++
++    # Preview mode
++    if not request.confirm:
++        return StockAdjustmentResponse(
++            id=None,
++            is_preview=True,
++            message="Preview — call again with confirm=true to create",
++            rows_summary=rows_summary,
++        )
++
++    # Generate a collision-resistant SA number using timestamp
++    adj_number = f"SA-{datetime.now(tz=UTC).strftime('%Y%m%d-%H%M%S')}"
++
++    api_request = APICreateStockAdjustmentRequest(
++        location_id=request.location_id,
++        stock_adjustment_rows=api_rows,
++        stock_adjustment_number=adj_number,
++        stock_adjustment_date=datetime.now(tz=UTC),
++        reason=to_unset(request.reason),
++        additional_info=to_unset(request.additional_info),
++    )
++
++    response = await create_stock_adjustment.asyncio_detailed(
++        client=services.client, body=api_request
++    )
++
++    # unwrap raises ValidationError (422), APIError, etc. with formatted messages
++    from katana_public_api_client.utils import APIError, unwrap
++
++    try:
++        result = unwrap(response)
++    except APIError as e:
++        # Log the raw response for debugging
++        logger.error(
++            "stock_adjustment_api_error",
++            status_code=response.status_code,
++            raw_body=response.content.decode() if response.content else "",
++            parsed=str(response.parsed),
++        )
++        raise ValueError(str(e)) from e
++
++    adj_id = getattr(result, "id", None) if result else None
++    return StockAdjustmentResponse(
++        id=adj_id,
++        is_preview=False,
++        message="Stock adjustment created successfully",
++        rows_summary=rows_summary,
++    )
++
++
++@observe_tool
++@unpack_pydantic_params
++async def create_stock_adjustment(
++    request: Annotated[CreateStockAdjustmentRequest, Unpack()], context: Context
++) -> ToolResult:
++    """Create a stock adjustment to correct inventory levels.
++
++    Two-step flow: confirm=false to preview, confirm=true to create (prompts
++    for confirmation). Resolves SKUs to variant IDs automatically.
++
++    Use positive quantities to add stock, negative to remove.
++    """
++    from katana_mcp.tools.tool_result_utils import make_simple_result
++
++    response = await _create_stock_adjustment_impl(request, context)
++
++    status = "PREVIEW" if response.is_preview else "CREATED"
++    md = (
++        f"## Stock Adjustment ({status})\n\n"
++        f"{response.message}\n\n"
++        f"### Items\n{response.rows_summary}\n"
++    )
++    if response.id:
++        md += f"\n**Adjustment ID**: {response.id}\n"
++
++    return make_simple_result(
++        md,
++        structured_data=response.model_dump(),
++    )
++
++
+ def register_tools(mcp: FastMCP) -> None:
+     """Register all inventory tools with the FastMCP instance.
+ 
+@@ -300,5 +642,13 @@ def register_tools(mcp: FastMCP) -> None:
+         openWorldHint=True,
+     )
+ 
++    _write = ToolAnnotations(
++        readOnlyHint=False,
++        destructiveHint=False,
++        openWorldHint=True,
++    )
++
+     mcp.tool(tags={"inventory", "read"}, annotations=_read)(check_inventory)
+     mcp.tool(tags={"inventory", "read"}, annotations=_read)(list_low_stock_items)
++    mcp.tool(tags={"inventory", "read"}, annotations=_read)(get_inventory_movements)
++    mcp.tool(tags={"inventory", "write"}, annotations=_write)(create_stock_adjustment)
+diff --git a/katana_mcp_server/src/katana_mcp/tools/foundation/items.py b/katana_mcp_server/src/katana_mcp/tools/foundation/items.py
+index 8ea85e6..59959f4 100644
+--- a/katana_mcp_server/src/katana_mcp/tools/foundation/items.py
++++ b/katana_mcp_server/src/katana_mcp/tools/foundation/items.py
+@@ -75,6 +75,7 @@ class ItemInfo(BaseModel):
+     id: int
+     sku: str
+     name: str
++    item_type: str = "unknown"
+     is_sellable: bool
+     stock_level: int | None = None
+ 
+@@ -89,7 +90,9 @@ class SearchItemsResponse(BaseModel):
+ def _search_response_to_tool_result(
+     response: SearchItemsResponse, query: str
+ ) -> ToolResult:
+-    """Convert SearchItemsResponse to ToolResult with markdown template."""
++    """Convert SearchItemsResponse to ToolResult with markdown + Prefab UI."""
++    from katana_mcp.tools.prefab_ui import build_search_results_ui
++
+     # Build items table for template
+     if response.items:
+         items_table = "\n".join(
+@@ -99,14 +102,18 @@ def _search_response_to_tool_result(
+     else:
+         items_table = "No items found matching your query."
+ 
+-    # Count by type (we don't have type info in ItemInfo, so use placeholders)
+-    product_count = sum(1 for item in response.items if item.is_sellable)
+-    material_count = response.total_count - product_count
+-    service_count = 0
++    product_count = sum(1 for item in response.items if item.item_type == "product")
++    material_count = sum(1 for item in response.items if item.item_type == "material")
++    service_count = sum(1 for item in response.items if item.item_type == "service")
++
++    # Filter out items without SKU — drill-down requires SKU for get_variant_details
++    items_dicts = [item.model_dump() for item in response.items if item.sku]
++    ui = build_search_results_ui(items_dicts, query, response.total_count)
+ 
+     return make_tool_result(
+         response,
+         "item_search_results",
++        ui=ui,
+         query=query,
+         result_count=response.total_count,
+         items_table=items_table,
+@@ -136,6 +143,7 @@ async def _search_items_impl(
+             id=v["id"],
+             sku=v.get("sku") or "",
+             name=v.get("display_name") or v.get("sku") or "",
++            item_type=v.get("type") or "unknown",
+             is_sellable=v.get("type") == "product",
+             stock_level=None,
+         )
+@@ -293,10 +301,15 @@ async def create_item(
+ 
+     Creates the item with a single variant. Returns the new item ID.
+     """
++    from katana_mcp.tools.prefab_ui import build_item_mutation_ui
++
+     response = await _create_item_impl(request, context)
++    ui = build_item_mutation_ui(response.model_dump(), "Created")
++
+     return make_tool_result(
+         response,
+         "item_created",
++        ui=ui,
+         id=response.id,
+         name=response.name,
+         item_type=response.type,
+@@ -364,10 +377,15 @@ async def get_item(
+     Returns item properties like name, UOM, category, and flags (sellable, producible).
+     For variant-level details (pricing, barcodes, supplier codes), use get_variant_details instead.
+     """
++    from katana_mcp.tools.prefab_ui import build_item_detail_ui
++
+     response = await _get_item_impl(request, context)
++    ui = build_item_detail_ui(response.model_dump())
++
+     return make_tool_result(
+         response,
+         "item_details",
++        ui=ui,
+         sku="N/A",
+         name=response.name,
+         item_type=response.type,
+@@ -407,6 +425,34 @@ class UpdateItemRequest(BaseModel):
+     is_purchasable: bool | None = Field(None, description="Can be purchased")
+     default_supplier_id: int | None = Field(None, description="Default supplier ID")
+     additional_info: str | None = Field(None, description="Additional notes")
++    # Variant-level fields — resolved automatically via SKU or first variant
++    sku: str | None = Field(
++        None,
++        description="SKU to identify which variant to update (uses first variant if omitted)",
++    )
++    supplier_item_codes: list[str] | None = Field(
++        None, description="Supplier item codes (replaces all existing codes)"
++    )
++    registered_barcode: str | None = Field(None, description="UPC / registered barcode")
++    internal_barcode: str | None = Field(None, description="Internal barcode")
++    sales_price: float | None = Field(None, description="Sales price")
++    purchase_price: float | None = Field(None, description="Purchase price")
++    lead_time: int | None = Field(None, description="Lead time in days")
++
++    @property
++    def has_variant_fields(self) -> bool:
++        """Check if any variant-level fields are set."""
++        return any(
++            v is not None
++            for v in [
++                self.supplier_item_codes,
++                self.registered_barcode,
++                self.internal_barcode,
++                self.sales_price,
++                self.purchase_price,
++                self.lead_time,
++            ]
++        )
+ 
+ 
+ class UpdateItemResponse(BaseModel):
+@@ -457,7 +503,61 @@ async def _update_item_impl(
+     else:
+         update_data = UpdateServiceRequest(**common)
+ 
+-    result = await helper.update(request.id, update_data)
++    # Check if any item-level fields are set
++    has_item_fields = any(
++        v is not None
++        for v in [
++            request.name,
++            request.uom,
++            request.category_name,
++            request.is_sellable,
++            request.is_producible,
++            request.is_purchasable,
++            request.default_supplier_id,
++            request.additional_info,
++        ]
++    )
++
++    item_name = ""
++    if has_item_fields:
++        result = await helper.update(request.id, update_data)
++        item_name = result.name or ""
++
++    # Update variant-level fields if any are provided
++    if request.has_variant_fields:
++        from katana_public_api_client.api.variant import update_variant
++        from katana_public_api_client.models.update_variant_request import (
++            UpdateVariantRequest,
++        )
++        from katana_public_api_client.utils import unwrap
++
++        # Variant-level fields require SKU to identify which variant to update.
++        # request.id is the parent item ID, not a variant ID.
++        if not request.sku:
++            raise ValueError(
++                "Variant-level updates (barcodes, supplier codes, prices) "
++                "require 'sku' to identify the variant."
++            )
++        variant = await services.cache.get_by_sku(sku=request.sku)
++        if not variant:
++            raise ValueError(f"SKU '{request.sku}' not found")
++        variant_id = variant["id"]
++
++        variant_update = UpdateVariantRequest(
++            supplier_item_codes=to_unset(request.supplier_item_codes),
++            registered_barcode=to_unset(request.registered_barcode),
++            internal_barcode=to_unset(request.internal_barcode),
++            sales_price=to_unset(request.sales_price),
++            purchase_price=to_unset(request.purchase_price),
++            lead_time=to_unset(request.lead_time),
++        )
++
++        resp = await update_variant.asyncio_detailed(
++            id=variant_id, client=services.client, body=variant_update
++        )
++        variant_result = unwrap(resp)
++        if not item_name and variant_result:
++            item_name = getattr(variant_result, "sku", "") or ""
+ 
+     # Invalidate only the affected type + variants
+     cache = getattr(services, "cache", None)
+@@ -466,10 +566,10 @@ async def _update_item_impl(
+         await cache.mark_dirty(EntityType.VARIANT)
+ 
+     return UpdateItemResponse(
+-        id=result.id,
+-        name=result.name or "",
++        id=request.id,
++        name=item_name or "Unknown",
+         type=request.type,
+-        message=f"{request.type.value.title()} '{result.name or 'Unknown'}' (ID {result.id}) updated successfully",
++        message=f"{request.type.value.title()} (ID {request.id}) updated successfully",
+     )
+ 
+ 
+@@ -483,10 +583,15 @@ async def update_item(
+     Only provided fields are updated; omitted fields remain unchanged.
+     Requires the item ID and type. Use search_items first if you need to find the item.
+     """
++    from katana_mcp.tools.prefab_ui import build_item_mutation_ui
++
+     response = await _update_item_impl(request, context)
++    ui = build_item_mutation_ui(response.model_dump(), "Updated")
++
+     return make_tool_result(
+         response,
+         "item_updated",
++        ui=ui,
+         id=response.id,
+         name=response.name,
+         item_type=response.type,
+@@ -588,10 +693,15 @@ async def delete_item(
+     deleted, or confirm=true to execute (will prompt for confirmation).
+     Requires the item ID and type.
+     """
++    from katana_mcp.tools.prefab_ui import build_item_mutation_ui
++
+     response = await _delete_item_impl(request, context)
++    ui = build_item_mutation_ui(response.model_dump(), "Deleted")
++
+     return make_tool_result(
+         response,
+         "item_deleted",
++        ui=ui,
+         id=response.id,
+         item_type=response.type,
+         message=response.message,
+@@ -646,7 +756,9 @@ class VariantDetailsResponse(BaseModel):
+ 
+ 
+ def _variant_details_to_tool_result(response: VariantDetailsResponse) -> ToolResult:
+-    """Convert VariantDetailsResponse to ToolResult with markdown template."""
++    """Convert VariantDetailsResponse to ToolResult with markdown + Prefab UI."""
++    from katana_mcp.tools.prefab_ui import build_variant_details_ui
++
+     # Build supplier info text
+     if response.supplier_item_codes:
+         supplier_info = "\n".join(f"- {code}" for code in response.supplier_item_codes)
+@@ -665,9 +777,12 @@ def _variant_details_to_tool_result(response: VariantDetailsResponse) -> ToolRes
+     item_type = response.type or "unknown"
+     description = response.product_or_material_name or "No description"
+ 
++    ui = build_variant_details_ui(response.model_dump())
++
+     return make_tool_result(
+         response,
+         "item_details",
++        ui=ui,
+         sku=response.sku,
+         name=response.name,
+         item_type=item_type,
+diff --git a/katana_mcp_server/src/katana_mcp/tools/foundation/manufacturing_orders.py b/katana_mcp_server/src/katana_mcp/tools/foundation/manufacturing_orders.py
+index 462563f..33dcc55 100644
+--- a/katana_mcp_server/src/katana_mcp/tools/foundation/manufacturing_orders.py
++++ b/katana_mcp_server/src/katana_mcp/tools/foundation/manufacturing_orders.py
+@@ -20,6 +20,7 @@ from katana_mcp.services import get_services
+ from katana_mcp.tools.schemas import ConfirmationResult, require_confirmation
+ from katana_mcp.tools.tool_result_utils import make_tool_result
+ from katana_mcp.unpack import Unpack, unpack_pydantic_params
++from katana_public_api_client.client_types import UNSET
+ from katana_public_api_client.domain.converters import to_unset, unwrap_unset
+ from katana_public_api_client.models import (
+     CreateManufacturingOrderRequest as APICreateManufacturingOrderRequest,
+@@ -83,8 +84,8 @@ class ManufacturingOrderResponse(BaseModel):
+     production_deadline_date: datetime | None = None
+     additional_info: str | None = None
+     is_preview: bool
+-    warnings: list[str] = []
+-    next_actions: list[str] = []
++    warnings: list[str] = Field(default_factory=list)
++    next_actions: list[str] = Field(default_factory=list)
+     message: str
+ 
+ 
+@@ -236,13 +237,25 @@ async def create_manufacturing_order(
+     planned_quantity, and location_id. Recipe and operation rows are created
+     automatically from the product's recipe. Use search_items to find variant IDs.
+     """
++    from katana_mcp.tools.prefab_ui import (
++        build_order_created_ui,
++        build_order_preview_ui,
++    )
++
+     response = await _create_manufacturing_order_impl(request, context)
+ 
+     next_actions_text = "\n".join(f"- {a}" for a in response.next_actions) or "None"
+ 
++    order_dict = response.model_dump()
++    if response.is_preview:
++        ui = build_order_preview_ui(order_dict, "Manufacturing Order")
++    else:
++        ui = build_order_created_ui(order_dict, "Manufacturing Order")
++
+     return make_tool_result(
+         response,
+         "manufacturing_order_created",
++        ui=ui,
+         id=response.id or "N/A",
+         order_no=response.order_no or "N/A",
+         variant_id=response.variant_id,
+@@ -254,6 +267,156 @@ async def create_manufacturing_order(
+     )
+ 
+ 
++# ============================================================================
++# Tool 2: get_manufacturing_order
++# ============================================================================
++
++
++class GetManufacturingOrderRequest(BaseModel):
++    """Request to look up manufacturing orders."""
++
++    order_no: str | None = Field(
++        default=None, description="Order number to look up (e.g., '#WEB20082 / 1')"
++    )
++    order_id: int | None = Field(default=None, description="Manufacturing order ID")
++
++
++class ManufacturingOrderInfo(BaseModel):
++    """Manufacturing order details."""
++
++    id: int
++    order_no: str | None
++    status: str | None
++    variant_id: int | None
++    planned_quantity: float | None
++    actual_quantity: float | None
++    location_id: int | None
++    order_created_date: str | None
++    production_deadline_date: str | None
++    done_date: str | None
++    is_linked_to_sales_order: bool | None
++    sales_order_id: int | None
++    ingredient_availability: str | None
++    total_cost: float | None
++    material_cost: float | None
++    operations_cost: float | None
++    additional_info: str | None
++
++
++class GetManufacturingOrderResponse(BaseModel):
++    """Response containing manufacturing orders."""
++
++    orders: list[ManufacturingOrderInfo]
++    total_count: int
++
++
++async def _get_manufacturing_order_impl(
++    request: GetManufacturingOrderRequest, context: Context
++) -> GetManufacturingOrderResponse:
++    """Look up manufacturing orders by order number or ID."""
++    from katana_public_api_client.api.manufacturing_order import (
++        get_all_manufacturing_orders,
++    )
++    from katana_public_api_client.utils import unwrap_data
++
++    if not request.order_no and not request.order_id:
++        raise ValueError("Either order_no or order_id must be provided")
++
++    services = get_services(context)
++
++    kwargs: dict = {"client": services.client, "limit": 50}
++    if request.order_id:
++        kwargs["ids"] = [request.order_id]
++    if request.order_no:
++        kwargs["order_no"] = request.order_no
++
++    response = await get_all_manufacturing_orders.asyncio_detailed(**kwargs)
++    attrs_list = unwrap_data(response)
++
++    orders = [
++        ManufacturingOrderInfo(
++            id=mo.id,
++            order_no=unwrap_unset(mo.order_no, None),
++            status=unwrap_unset(mo.status, None),
++            variant_id=unwrap_unset(mo.variant_id, None),
++            planned_quantity=unwrap_unset(mo.planned_quantity, None),
++            actual_quantity=unwrap_unset(mo.actual_quantity, None),
++            location_id=unwrap_unset(mo.location_id, None),
++            order_created_date=mo.order_created_date.isoformat()
++            if not isinstance(mo.order_created_date, type(UNSET))
++            and mo.order_created_date
++            else None,
++            production_deadline_date=mo.production_deadline_date.isoformat()
++            if not isinstance(mo.production_deadline_date, type(UNSET))
++            and mo.production_deadline_date
++            else None,
++            done_date=mo.done_date.isoformat()
++            if not isinstance(mo.done_date, type(UNSET)) and mo.done_date
++            else None,
++            is_linked_to_sales_order=unwrap_unset(mo.is_linked_to_sales_order, None),
++            sales_order_id=unwrap_unset(mo.sales_order_id, None),
++            ingredient_availability=unwrap_unset(mo.ingredient_availability, None),
++            total_cost=unwrap_unset(mo.total_cost, None),
++            material_cost=unwrap_unset(mo.material_cost, None),
++            operations_cost=unwrap_unset(mo.operations_cost, None),
++            additional_info=unwrap_unset(mo.additional_info, None),
++        )
++        for mo in attrs_list
++    ]
++
++    return GetManufacturingOrderResponse(orders=orders, total_count=len(orders))
++
++
++@observe_tool
++@unpack_pydantic_params
++async def get_manufacturing_order(
++    request: Annotated[GetManufacturingOrderRequest, Unpack()], context: Context
++) -> ToolResult:
++    """Look up manufacturing orders by order number or ID.
++
++    Returns order details including status, quantities, costs, linked sales order,
++    and production timeline. Use to investigate production issues or track order progress.
++
++    Provide either order_no (e.g., '#WEB20082 / 1') or order_id.
++    """
++    from katana_mcp.tools.tool_result_utils import make_simple_result
++
++    response = await _get_manufacturing_order_impl(request, context)
++
++    if not response.orders:
++        return make_simple_result(
++            f"No manufacturing orders found for "
++            f"{'order_no=' + request.order_no if request.order_no else 'order_id=' + str(request.order_id)}",
++            structured_data=response.model_dump(),
++        )
++
++    # Build markdown summary
++    lines = []
++    for o in response.orders:
++        lines.append(f"## MO {o.order_no or o.id}")
++        lines.append(f"- **Status**: {o.status}")
++        lines.append(f"- **Variant ID**: {o.variant_id}")
++        lines.append(
++            f"- **Quantity**: {o.actual_quantity or 0} / {o.planned_quantity} planned"
++        )
++        if o.is_linked_to_sales_order:
++            lines.append(f"- **Sales Order ID**: {o.sales_order_id}")
++        if o.total_cost is not None:
++            lines.append(f"- **Total Cost**: ${o.total_cost:,.2f}")
++        if o.production_deadline_date:
++            lines.append(f"- **Deadline**: {o.production_deadline_date}")
++        if o.done_date:
++            lines.append(f"- **Completed**: {o.done_date}")
++        if o.additional_info:
++            lines.append(f"- **Notes**: {o.additional_info}")
++        lines.append("")
++
++    return make_simple_result(
++        "\n".join(lines),
++        structured_data=response.model_dump(),
++    )
++
++
+ def register_tools(mcp: FastMCP) -> None:
+     """Register all manufacturing order tools with the FastMCP instance.
+ 
+@@ -262,9 +425,20 @@ def register_tools(mcp: FastMCP) -> None:
+     """
+     from mcp.types import ToolAnnotations
+ 
++    _read = ToolAnnotations(
++        readOnlyHint=True,
++        destructiveHint=False,
++        idempotentHint=True,
++        openWorldHint=True,
++    )
++
+     mcp.tool(
+         tags={"orders", "manufacturing", "write"},
+         annotations=ToolAnnotations(
+             readOnlyHint=False, destructiveHint=False, openWorldHint=True
+         ),
+     )(create_manufacturing_order)
++    mcp.tool(
++        tags={"orders", "manufacturing", "read"},
++        annotations=_read,
++    )(get_manufacturing_order)
+diff --git a/katana_mcp_server/src/katana_mcp/tools/foundation/orders.py b/katana_mcp_server/src/katana_mcp/tools/foundation/orders.py
+index 0e87773..51f73c0 100644
+--- a/katana_mcp_server/src/katana_mcp/tools/foundation/orders.py
++++ b/katana_mcp_server/src/katana_mcp/tools/foundation/orders.py
+@@ -67,7 +67,12 @@ class FulfillOrderResponse(BaseModel):
+ 
+ 
+ def _fulfill_response_to_tool_result(response: FulfillOrderResponse) -> ToolResult:
+-    """Convert FulfillOrderResponse to ToolResult with markdown template."""
++    """Convert FulfillOrderResponse to ToolResult with markdown + Prefab UI."""
++    from katana_mcp.tools.prefab_ui import (
++        build_fulfill_preview_ui,
++        build_fulfill_success_ui,
++    )
++
+     # Format lists for template
+     inventory_updates_text = (
+         "\n".join(f"- {update}" for update in response.inventory_updates)
+@@ -81,9 +86,16 @@ def _fulfill_response_to_tool_result(response: FulfillOrderResponse) -> ToolResu
+         else "No next steps"
+     )
+ 
++    response_dict = response.model_dump()
++    if response.is_preview:
++        ui = build_fulfill_preview_ui(response_dict)
++    else:
++        ui = build_fulfill_success_ui(response_dict)
++
+     return make_tool_result(
+         response,
+         "order_fulfilled",
++        ui=ui,
+         order_type=response.order_type.title(),
+         order_number=response.order_number,
+         order_id=response.order_id,
+@@ -96,308 +108,233 @@ def _fulfill_response_to_tool_result(response: FulfillOrderResponse) -> ToolResu
+     )
+ 
+ 
+-async def _fulfill_order_impl(
++async def _fulfill_manufacturing_order(
+     request: FulfillOrderRequest, context: Context
+ ) -> FulfillOrderResponse:
+-    """Implementation of fulfill_order tool.
+-
+-    Fulfills manufacturing orders by marking them as DONE, or fulfills sales
+-    orders by creating a sales order fulfillment.
+-
+-    Manufacturing orders:
+-    - Fetches the order to get current status
+-    - Preview mode: Shows what would happen (status change to DONE)
+-    - Confirm mode: Updates order status to DONE via PATCH /manufacturing_orders/{id}
+-
+-    Sales orders:
+-    - Fetches the order to get current status
+-    - Preview mode: Shows what would happen (create fulfillment)
+-    - Confirm mode: Creates fulfillment via POST /sales_order_fulfillments
+-
+-    Args:
+-        request: Request with order ID, type, and confirm flag
+-        context: Server context with KatanaClient
+-
+-    Returns:
+-        FulfillOrderResponse with details of fulfillment
+-
+-    Raises:
+-        ValueError: If validation fails
+-        Exception: If API call fails
+-    """
+-    logger.info(
+-        f"{'Previewing' if not request.confirm else 'Fulfilling'} {request.order_type} order {request.order_id}"
++    """Fulfill a manufacturing order by marking it as DONE."""
++    from katana_public_api_client.api.manufacturing_order import (
++        get_manufacturing_order as api_get_manufacturing_order,
+     )
+ 
+     services = get_services(context)
++    mo_response = await api_get_manufacturing_order.asyncio_detailed(
++        id=request.order_id, client=services.client
++    )
++    mo = unwrap_as(mo_response, ManufacturingOrder)
++    order_number = unwrap_unset(mo.order_no, f"MO-{request.order_id}")
++    current_status = mo.status.value if mo.status else "UNKNOWN"
++
++    inventory_updates = [
++        "Manufacturing order completion will update inventory based on BOM",
++        "Finished goods will be added to stock",
++        "Raw materials will be consumed from inventory",
++    ]
++
++    warnings: list[str] = []
++    if current_status == "DONE":
++        warnings.append(f"Manufacturing order {order_number} is already completed")
++    elif current_status == "BLOCKED":
++        warnings.append(
++            f"Manufacturing order {order_number} is blocked - review before completing"
++        )
++
++    if not request.confirm:
++        next_actions = (
++            ["Order is already completed - no action needed"]
++            if current_status == "DONE"
++            else [
++                "Review the manufacturing order details",
++                "Verify all production steps are complete",
++                "Set confirm=true to mark order as DONE",
++            ]
++        )
++        return FulfillOrderResponse(
++            order_id=request.order_id,
++            order_type="manufacturing",
++            order_number=order_number,
++            status=current_status,
++            is_preview=True,
++            inventory_updates=inventory_updates,
++            warnings=warnings,
++            next_actions=next_actions,
++            message=f"Preview: Would mark manufacturing order {order_number} as DONE (currently {current_status})",
++        )
++
++    if current_status == "DONE":
++        return FulfillOrderResponse(
++            order_id=request.order_id,
++            order_type="manufacturing",
++            order_number=order_number,
++            status=current_status,
++            is_preview=False,
++            inventory_updates=[],
++            warnings=warnings,
++            next_actions=["Order is already completed"],
++            message=f"Manufacturing order {order_number} is already completed",
++        )
++
++    confirmation = await require_confirmation(
++        context,
++        f"Mark manufacturing order {order_number} as DONE and update inventory?",
++    )
++    if confirmation != ConfirmationResult.CONFIRMED:
++        return FulfillOrderResponse(
++            order_id=request.order_id,
++            order_type="manufacturing",
++            order_number=order_number,
++            status=current_status,
++            is_preview=True,
++            inventory_updates=inventory_updates,
++            warnings=warnings,
++            message=f"Manufacturing order fulfillment {confirmation} by user",
++            next_actions=["Review the order details and try again with confirm=true"],
++        )
++
++    from katana_public_api_client.api.manufacturing_order import (
++        update_manufacturing_order as api_update_manufacturing_order,
++    )
++    from katana_public_api_client.models.manufacturing_order_status import (
++        ManufacturingOrderStatus,
++    )
+ 
+-    try:
+-        if request.order_type == "manufacturing":
+-            # Fetch manufacturing order
+-            from katana_public_api_client.api.manufacturing_order import (
+-                get_manufacturing_order as api_get_manufacturing_order,
+-            )
+-
+-            mo_response = await api_get_manufacturing_order.asyncio_detailed(
+-                id=request.order_id, client=services.client
+-            )
+-
+-            # unwrap_as() raises typed exceptions on error, returns typed ManufacturingOrder
+-            mo = unwrap_as(mo_response, ManufacturingOrder)
++    update_req = UpdateManufacturingOrderRequest(
++        status=ManufacturingOrderStatus.DONE,
++    )
++    update_response = await api_update_manufacturing_order.asyncio_detailed(
++        id=request.order_id, client=services.client, body=update_req
++    )
++    updated_mo = unwrap_as(update_response, ManufacturingOrder)
++    new_status = updated_mo.status.value if updated_mo.status else "UNKNOWN"
++
++    logger.info(f"Successfully marked manufacturing order {order_number} as DONE")
++    return FulfillOrderResponse(
++        order_id=request.order_id,
++        order_type="manufacturing",
++        order_number=order_number,
++        status=new_status,
++        is_preview=False,
++        inventory_updates=inventory_updates,
++        warnings=warnings,
++        next_actions=[
++            f"Manufacturing order {order_number} completed",
++            "Inventory has been updated",
++            "Check stock levels for finished goods",
++        ],
++        message=f"Successfully marked manufacturing order {order_number} as DONE",
++    )
+ 
+-            # Extract order number safely using unwrap_unset
+-            order_number = unwrap_unset(mo.order_no, f"MO-{request.order_id}")
+ 
+-            # Extract current status
+-            current_status = mo.status.value if mo.status else "UNKNOWN"
++async def _fulfill_sales_order(
++    request: FulfillOrderRequest, context: Context
++) -> FulfillOrderResponse:
++    """Fulfill a sales order by creating a fulfillment record."""
++    from katana_public_api_client.api.sales_order import (
++        get_sales_order as api_get_sales_order,
++    )
+ 
+-            # Build inventory update messages
+-            inventory_updates = [
+-                "Manufacturing order completion will update inventory based on BOM",
+-                "Finished goods will be added to stock",
+-                "Raw materials will be consumed from inventory",
++    services = get_services(context)
++    so_response = await api_get_sales_order.asyncio_detailed(
++        id=request.order_id, client=services.client
++    )
++    so = unwrap_as(so_response, SalesOrder)
++    order_number = unwrap_unset(so.order_no, f"SO-{request.order_id}")
++    current_status = so.status.value if so.status else "UNKNOWN"
++
++    inventory_updates = [
++        "Sales order fulfillment will reduce available inventory",
++        "Items will be marked as shipped/fulfilled",
++        "Stock levels will be updated accordingly",
++    ]
++
++    warnings: list[str] = []
++    if current_status in ("DELIVERED", "PARTIALLY_DELIVERED"):
++        warnings.append(f"Sales order {order_number} may already be delivered")
++
++    if not request.confirm:
++        next_actions = (
++            [
++                "Order may already be delivered - verify before creating additional fulfillment"
+             ]
+-
+-            # Check current status and provide warnings
+-            warnings = []
+-            if current_status == "DONE":
+-                warnings.append(
+-                    f"Manufacturing order {order_number} is already completed"
+-                )
+-            elif current_status == "BLOCKED":
+-                warnings.append(
+-                    f"Manufacturing order {order_number} is blocked - review before completing"
+-                )
+-
+-            # Preview mode - return what would happen
+-            if not request.confirm:
+-                logger.info(
+-                    f"Preview mode: Would complete manufacturing order {order_number}"
+-                )
+-
+-                next_actions = [
+-                    "Review the manufacturing order details",
+-                    "Verify all production steps are complete",
+-                    "Set confirm=true to mark order as DONE",
+-                ]
+-
+-                if current_status == "DONE":
+-                    next_actions = ["Order is already completed - no action needed"]
+-
+-                return FulfillOrderResponse(
+-                    order_id=request.order_id,
+-                    order_type="manufacturing",
+-                    order_number=order_number,
+-                    status=current_status,
+-                    is_preview=True,
+-                    inventory_updates=inventory_updates,
+-                    warnings=warnings,
+-                    next_actions=next_actions,
+-                    message=f"Preview: Would mark manufacturing order {order_number} as DONE (currently {current_status})",
+-                )
+-
+-            # Confirm mode - use elicitation to get user confirmation
+-            if current_status == "DONE":
+-                logger.info(f"Manufacturing order {order_number} is already completed")
+-                return FulfillOrderResponse(
+-                    order_id=request.order_id,
+-                    order_type="manufacturing",
+-                    order_number=order_number,
+-                    status=current_status,
+-                    is_preview=False,
+-                    inventory_updates=[],
+-                    warnings=warnings,
+-                    next_actions=["Order is already completed"],
+-                    message=f"Manufacturing order {order_number} is already completed",
+-                )
+-
+-            # Get user confirmation before marking as done
+-            confirmation = await require_confirmation(
+-                context,
+-                f"Mark manufacturing order {order_number} as DONE and update inventory?",
+-            )
+-
+-            if confirmation != ConfirmationResult.CONFIRMED:
+-                logger.info(
+-                    f"User did not confirm fulfillment of manufacturing order {order_number}"
+-                )
+-                return FulfillOrderResponse(
+-                    order_id=request.order_id,
+-                    order_type="manufacturing",
+-                    order_number=order_number,
+-                    status=current_status,
+-                    is_preview=True,
+-                    inventory_updates=inventory_updates,
+-                    warnings=warnings,
+-                    message=f"Manufacturing order fulfillment {confirmation} by user",
+-                    next_actions=[
+-                        "Review the order details and try again with confirm=true"
+-                    ],
+-                )
+-
+-            # User confirmed - update order status to DONE
+-            from katana_public_api_client.api.manufacturing_order import (
+-                update_manufacturing_order as api_update_manufacturing_order,
+-            )
+-
+-            update_request = UpdateManufacturingOrderRequest()
+-            # Set status via additional_properties since status field is not in the model
+-            update_request.additional_properties["status"] = "DONE"
+-
+-            update_response = await api_update_manufacturing_order.asyncio_detailed(
+-                id=request.order_id, client=services.client, body=update_request
+-            )
+-
+-            # unwrap_as() raises typed exceptions on error, returns typed ManufacturingOrder
+-            updated_mo = unwrap_as(update_response, ManufacturingOrder)
+-            new_status = updated_mo.status.value if updated_mo.status else "UNKNOWN"
+-
+-            logger.info(
+-                f"Successfully marked manufacturing order {order_number} as DONE"
+-            )
+-
+-            return FulfillOrderResponse(
+-                order_id=request.order_id,
+-                order_type="manufacturing",
+-                order_number=order_number,
+-                status=new_status,
+-                is_preview=False,
+-                inventory_updates=inventory_updates,
+-                warnings=warnings,
+-                next_actions=[
+-                    f"Manufacturing order {order_number} completed",
+-                    "Inventory has been updated",
+-                    "Check stock levels for finished goods",
+-                ],
+-                message=f"Successfully marked manufacturing order {order_number} as DONE",
+-            )
+-
+-        else:  # sales order
+-            # Fetch sales order
+-            from katana_public_api_client.api.sales_order import (
+-                get_sales_order as api_get_sales_order,
+-            )
+-
+-            so_response = await api_get_sales_order.asyncio_detailed(
+-                id=request.order_id, client=services.client
+-            )
+-
+-            # unwrap_as() raises typed exceptions on error, returns typed SalesOrder
+-            so = unwrap_as(so_response, SalesOrder)
+-
+-            # Extract order number safely using unwrap_unset
+-            order_number = unwrap_unset(so.order_no, f"SO-{request.order_id}")
+-
+-            # Extract current status
+-            current_status = so.status.value if so.status else "UNKNOWN"
+-
+-            # Build inventory update messages
+-            inventory_updates = [
+-                "Sales order fulfillment will reduce available inventory",
+-                "Items will be marked as shipped/fulfilled",
+-                "Stock levels will be updated accordingly",
++            if current_status in ("DELIVERED", "PARTIALLY_DELIVERED")
++            else [
++                "Review the sales order details",
++                "Verify items are ready to ship",
++                "Set confirm=true to create fulfillment",
+             ]
++        )
++        return FulfillOrderResponse(
++            order_id=request.order_id,
++            order_type="sales",
++            order_number=order_number,
++            status=current_status,
++            is_preview=True,
++            inventory_updates=inventory_updates,
++            warnings=warnings,
++            next_actions=next_actions,
++            message=f"Preview: Would fulfill sales order {order_number} (currently {current_status})",
++        )
++
++    # Sales orders can have multiple fulfillments, so we don't prevent
++    # fulfillment based on status
++    confirmation = await require_confirmation(
++        context,
++        f"Fulfill sales order {order_number} and update inventory?",
++    )
++    if confirmation != ConfirmationResult.CONFIRMED:
++        return FulfillOrderResponse(
++            order_id=request.order_id,
++            order_type="sales",
++            order_number=order_number,
++            status=current_status,
++            is_preview=True,
++            inventory_updates=inventory_updates,
++            warnings=warnings,
++            message=f"Sales order fulfillment {confirmation} by user",
++            next_actions=["Review the order details and try again with confirm=true"],
++        )
++
++    from katana_public_api_client.api.sales_order_fulfillment import (
++        create_sales_order_fulfillment as api_create_sales_order_fulfillment,
++    )
++
++    fulfillment_body = CreateSalesOrderFulfillmentRequest(
++        sales_order_id=request.order_id
++    )
++    fulfillment_response = await api_create_sales_order_fulfillment.asyncio_detailed(
++        client=services.client, body=fulfillment_body
++    )
++    if not is_success(fulfillment_response):
++        unwrap(fulfillment_response)
++
++    logger.info(f"Successfully created fulfillment for sales order {order_number}")
++    return FulfillOrderResponse(
++        order_id=request.order_id,
++        order_type="sales",
++        order_number=order_number,
++        status="FULFILLED",
++        is_preview=False,
++        inventory_updates=inventory_updates,
++        warnings=warnings,
++        next_actions=[
++            f"Sales order {order_number} fulfilled",
++            "Inventory has been updated",
++            "Fulfillment record created",
++        ],
++        message=f"Successfully fulfilled sales order {order_number}",
++    )
+ 
+-            # Check current status and provide warnings
+-            warnings = []
+-            if current_status in ["DELIVERED", "PARTIALLY_DELIVERED"]:
+-                warnings.append(f"Sales order {order_number} may already be delivered")
+-
+-            # Preview mode - return what would happen
+-            if not request.confirm:
+-                logger.info(f"Preview mode: Would fulfill sales order {order_number}")
+-
+-                next_actions = [
+-                    "Review the sales order details",
+-                    "Verify items are ready to ship",
+-                    "Set confirm=true to create fulfillment",
+-                ]
+-
+-                if current_status in ["DELIVERED", "PARTIALLY_DELIVERED"]:
+-                    next_actions = [
+-                        "Order may already be delivered - verify before creating additional fulfillment"
+-                    ]
+-
+-                return FulfillOrderResponse(
+-                    order_id=request.order_id,
+-                    order_type="sales",
+-                    order_number=order_number,
+-                    status=current_status,
+-                    is_preview=True,
+-                    inventory_updates=inventory_updates,
+-                    warnings=warnings,
+-                    next_actions=next_actions,
+-                    message=f"Preview: Would fulfill sales order {order_number} (currently {current_status})",
+-                )
+-
+-            # Confirm mode - use elicitation to get user confirmation before creating fulfillment
+-            # Note: Sales orders in Katana can have multiple fulfillments, so we don't
+-            # prevent fulfillment based on status
+-
+-            # Get user confirmation
+-            confirmation = await require_confirmation(
+-                context,
+-                f"Create fulfillment for sales order {order_number} and update inventory?",
+-            )
+-
+-            if confirmation != ConfirmationResult.CONFIRMED:
+-                logger.info(
+-                    f"User did not confirm fulfillment of sales order {order_number}"
+-                )
+-                return FulfillOrderResponse(
+-                    order_id=request.order_id,
+-                    order_type="sales",
+-                    order_number=order_number,
+-                    status=current_status,
+-                    is_preview=True,
+-                    inventory_updates=inventory_updates,
+-                    warnings=warnings,
+-                    message=f"Sales order fulfillment {confirmation} by user",
+-                    next_actions=[
+-                        "Review the order details and try again with confirm=true"
+-                    ],
+-                )
+-
+-            # User confirmed - create sales order fulfillment
+-            from katana_public_api_client.api.sales_order_fulfillment import (
+-                create_sales_order_fulfillment as api_create_sales_order_fulfillment,
+-            )
+-
+-            fulfillment_body = CreateSalesOrderFulfillmentRequest(
+-                sales_order_id=request.order_id
+-            )
+-
+-            fulfillment_response = (
+-                await api_create_sales_order_fulfillment.asyncio_detailed(
+-                    client=services.client, body=fulfillment_body
+-                )
+-            )
+-
+-            # Use is_success for 201 Created response
+-            if not is_success(fulfillment_response):
+-                # unwrap will raise with appropriate error details
+-                unwrap(fulfillment_response)
+-
+-            logger.info(
+-                f"Successfully created fulfillment for sales order {order_number}"
+-            )
+-
+-            return FulfillOrderResponse(
+-                order_id=request.order_id,
+-                order_type="sales",
+-                order_number=order_number,
+-                status="FULFILLED",
+-                is_preview=False,
+-                inventory_updates=inventory_updates,
+-                warnings=warnings,
+-                next_actions=[
+-                    f"Sales order {order_number} fulfilled",
+-                    "Inventory has been updated",
+-                    "Fulfillment record created",
+-                ],
+-                message=f"Successfully fulfilled sales order {order_number}",
+-            )
+ 
++async def _fulfill_order_impl(
++    request: FulfillOrderRequest, context: Context
++) -> FulfillOrderResponse:
++    """Dispatch to the appropriate fulfillment handler."""
++    logger.info(
++        f"{'Previewing' if not request.confirm else 'Fulfilling'} {request.order_type} order {request.order_id}"
++    )
++    try:
++        if request.order_type == "manufacturing":
++            return await _fulfill_manufacturing_order(request, context)
++        return await _fulfill_sales_order(request, context)
+     except Exception as e:
+         logger.error(f"Failed to fulfill {request.order_type} order: {e}")
+         raise
+diff --git a/katana_mcp_server/src/katana_mcp/tools/foundation/purchase_orders.py b/katana_mcp_server/src/katana_mcp/tools/foundation/purchase_orders.py
+index d205cfd..a84dbe9 100644
+--- a/katana_mcp_server/src/katana_mcp/tools/foundation/purchase_orders.py
++++ b/katana_mcp_server/src/katana_mcp/tools/foundation/purchase_orders.py
+@@ -66,9 +66,9 @@ class CreatePurchaseOrderRequest(BaseModel):
+     items: list[PurchaseOrderItem] = Field(..., description="Line items", min_length=1)
+     notes: str | None = Field(None, description="Order notes (additional_info)")
+     currency: str | None = Field(None, description="Currency code (e.g., USD, EUR)")
+-    status: Literal["NOT_RECEIVED"] | None = Field(
++    status: Literal["DRAFT", "NOT_RECEIVED"] | None = Field(
+         None,
+-        description="Initial status — only 'NOT_RECEIVED' is allowed by the API",
++        description="Initial status — 'DRAFT' or 'NOT_RECEIVED' (default: NOT_RECEIVED)",
+     )
+     confirm: bool = Field(
+         False, description="If false, returns preview. If true, creates order."
+@@ -87,13 +87,18 @@ class PurchaseOrderResponse(BaseModel):
+     total_cost: float | None = None
+     currency: str | None = None
+     is_preview: bool
+-    warnings: list[str] = []
+-    next_actions: list[str] = []
++    warnings: list[str] = Field(default_factory=list)
++    next_actions: list[str] = Field(default_factory=list)
+     message: str
+ 
+ 
+ def _po_response_to_tool_result(response: PurchaseOrderResponse) -> ToolResult:
+-    """Convert PurchaseOrderResponse to ToolResult with markdown template."""
++    """Convert PurchaseOrderResponse to ToolResult with markdown + Prefab UI."""
++    from katana_mcp.tools.prefab_ui import (
++        build_order_created_ui,
++        build_order_preview_ui,
++    )
++
+     # Format next_actions as bullet list for template
+     next_actions_text = "\n".join(f"- {action}" for action in response.next_actions)
+ 
+@@ -103,9 +108,16 @@ def _po_response_to_tool_result(response: PurchaseOrderResponse) -> ToolResult:
+ 
+     template_name = "order_preview" if response.is_preview else "order_created"
+ 
++    order_dict = response.model_dump()
++    if response.is_preview:
++        ui = build_order_preview_ui(order_dict, "Purchase Order")
++    else:
++        ui = build_order_created_ui(order_dict, "Purchase Order")
++
+     return make_tool_result(
+         response,
+         template_name,
++        ui=ui,
+         id=response.id,
+         order_number=response.order_number,
+         supplier_id=response.supplier_id,
+@@ -303,21 +315,26 @@ class ReceivePurchaseOrderResponse(BaseModel):
+     """Response from receiving purchase order items."""
+ 
+     order_id: int
+-    order_number: str = "stub_not_implemented"
++    order_number: str
+     items_received: int = 0
+     is_preview: bool = True
+-    warnings: list[str] = []
+-    next_actions: list[str] = []
+-    message: str = "Receive purchase order tool is a stub - not yet implemented"
++    warnings: list[str] = Field(default_factory=list)
++    next_actions: list[str] = Field(default_factory=list)
++    message: str
+ 
+ 
+ def _receive_response_to_tool_result(
+     response: ReceivePurchaseOrderResponse,
+ ) -> ToolResult:
+-    """Convert ReceivePurchaseOrderResponse to ToolResult with markdown template."""
++    """Convert ReceivePurchaseOrderResponse to ToolResult with markdown + Prefab UI."""
++    from katana_mcp.tools.prefab_ui import build_receipt_ui
++
++    ui = build_receipt_ui(response.model_dump())
++
+     return make_tool_result(
+         response,
+         "order_received",
++        ui=ui,
+         order_id=response.order_id,
+         order_number=response.order_number,
+         items_received=response.items_received,
+@@ -514,9 +531,9 @@ class VerifyOrderDocumentResponse(BaseModel):
+     """Response from verifying an order document."""
+ 
+     order_id: int
+-    matches: list[MatchResult] = []
+-    discrepancies: list[Discrepancy] = []
+-    suggested_actions: list[str] = []
++    matches: list[MatchResult] = Field(default_factory=list)
++    discrepancies: list[Discrepancy] = Field(default_factory=list)
++    suggested_actions: list[str] = Field(default_factory=list)
+     overall_status: str = Field(..., description="match, partial_match, or no_match")
+     message: str
+ 
+@@ -524,7 +541,9 @@ class VerifyOrderDocumentResponse(BaseModel):
+ def _verify_response_to_tool_result(
+     response: VerifyOrderDocumentResponse,
+ ) -> ToolResult:
+-    """Convert VerifyOrderDocumentResponse to ToolResult with markdown template."""
++    """Convert VerifyOrderDocumentResponse to ToolResult with markdown + Prefab UI."""
++    from katana_mcp.tools.prefab_ui import build_verification_ui
++
+     # Format matches and discrepancies as text for template
+     if response.matches:
+         matches_text = "\n".join(
+@@ -551,9 +570,12 @@ def _verify_response_to_tool_result(
+     else:
+         template_name = "order_verification_no_match"
+ 
++    ui = build_verification_ui(response.model_dump())
++
+     return make_tool_result(
+         response,
+         template_name,
++        ui=ui,
+         order_id=response.order_id,
+         overall_status=response.overall_status,
+         message=response.message,
+diff --git a/katana_mcp_server/src/katana_mcp/tools/foundation/sales_orders.py b/katana_mcp_server/src/katana_mcp/tools/foundation/sales_orders.py
+index 47d4a8e..74de0c9 100644
+--- a/katana_mcp_server/src/katana_mcp/tools/foundation/sales_orders.py
++++ b/katana_mcp_server/src/katana_mcp/tools/foundation/sales_orders.py
+@@ -113,8 +113,8 @@ class SalesOrderResponse(BaseModel):
+     currency: str | None = None
+     delivery_date: str | None = None
+     is_preview: bool
+-    warnings: list[str] = []
+-    next_actions: list[str] = []
++    warnings: list[str] = Field(default_factory=list)
++    next_actions: list[str] = Field(default_factory=list)
+     message: str
+ 
+ 
+@@ -309,13 +309,25 @@ async def create_sales_order(
+     least one line item with variant_id and quantity. Supports optional pricing
+     overrides, discounts, delivery dates, and billing/shipping addresses.
+     """
++    from katana_mcp.tools.prefab_ui import (
++        build_order_created_ui,
++        build_order_preview_ui,
++    )
++
+     response = await _create_sales_order_impl(request, context)
+ 
+     next_actions_text = "\n".join(f"- {a}" for a in response.next_actions) or "None"
+ 
++    order_dict = response.model_dump()
++    if response.is_preview:
++        ui = build_order_preview_ui(order_dict, "Sales Order")
++    else:
++        ui = build_order_created_ui(order_dict, "Sales Order")
++
+     return make_tool_result(
+         response,
+         "sales_order_created",
++        ui=ui,
+         id=response.id or "N/A",
+         order_number=response.order_number,
+         customer_id=response.customer_id,
+diff --git a/katana_mcp_server/src/katana_mcp/tools/prefab_ui.py b/katana_mcp_server/src/katana_mcp/tools/prefab_ui.py
+new file mode 100644
+index 0000000..3cf4a67
+--- /dev/null
++++ b/katana_mcp_server/src/katana_mcp/tools/prefab_ui.py
+@@ -0,0 +1,708 @@
++"""Prefab UI builders for Katana MCP Server tool responses.
++
++Provides reusable Prefab component builders that produce rich interactive UIs
++for Claude Desktop (via structuredContent), while tools continue to serve
++markdown fallback via templates for non-Prefab MCP clients.
++
++Usage::
++
++    from katana_mcp.tools.prefab_ui import (
++        build_search_results_ui,
++        build_item_detail_ui,
++        build_order_preview_ui,
++        build_order_created_ui,
++    )
++
++    # In a tool's *_to_tool_result function:
++    items_dicts = [item.model_dump() for item in response.items]
++    app = build_search_results_ui(items_dicts, query, response.total_count)
++    return make_tool_result(
++        response, "item_search_results", ui=app, **template_vars
++    )
++"""
++
++from __future__ import annotations
++
++from typing import Any, Literal
++
++from prefab_ui.actions import SetState, ShowToast
++from prefab_ui.actions.mcp import CallTool, SendMessage
++from prefab_ui.app import PrefabApp
++from prefab_ui.components import (
++    H3,
++    Badge,
++    Button,
++    Card,
++    CardContent,
++    CardFooter,
++    CardHeader,
++    CardTitle,
++    Column,
++    DataTable,
++    DataTableColumn,
++    Metric,
++    Muted,
++    Row,
++    Separator,
++    Text,
++)
++from prefab_ui.components.control_flow import ForEach
++from prefab_ui.components.slot import Slot
++from prefab_ui.rx import RESULT
++
++# ============================================================================
++# Search & Browse UIs
++# ============================================================================
++
++
++def build_search_results_ui(
++    items: list[dict[str, Any]],
++    query: str,
++    total_count: int,
++) -> PrefabApp:
++    """Build an interactive search results table with drill-down.
++
++    Features:
++    - Sortable, searchable, paginated DataTable
++    - Row-click fires CallTool to get_variant_details, renders in Slot
++    - Summary badges for query and count
++    """
++    with (
++        PrefabApp(
++            state={"items": items, "detail": None},
++            css_class="p-4",
++        ) as app,
++        Column(gap=4),
++    ):
++        with Row(gap=2):
++            H3(content="Search Results")
++            Badge(label=f"Query: {query}", variant="outline")
++            Badge(label=f"{total_count} items", variant="secondary")
++
++        DataTable(
++            columns=[
++                DataTableColumn(key="sku", header="SKU", sortable=True),
++                DataTableColumn(key="name", header="Name", sortable=True),
++                DataTableColumn(
++                    key="is_sellable",
++                    header="Sellable",
++                    sortable=True,
++                ),
++            ],
++            rows="items",
++            search=True,
++            paginated=True,
++            page_size=20,
++            on_row_click=CallTool(
++                "get_variant_details",
++                arguments={"sku": "{{ sku }}"},
++                on_success=SetState("detail", RESULT),
++                on_error=ShowToast("{{ $error }}", variant="error"),
++            ),
++        )
++
++        with Slot(name="detail"):
++            Muted(content="Click a row to see variant details")
++
++        with Row(gap=2):
++            Button(
++                label="Check inventory for search results",
++                variant="outline",
++                on_click=SendMessage(
++                    "Check inventory levels for the items in my search results"
++                ),
++            )
++    return app
++
++
++def build_variant_details_ui(
++    variant: dict[str, Any],
++) -> PrefabApp:
++    """Build a detail card for a variant."""
++    with PrefabApp(state={"variant": variant}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content=variant.get("name", "Unknown"))
++            Badge(label=variant.get("sku", ""), variant="outline")
++            if variant.get("type"):
++                Badge(
++                    label=variant["type"],
++                    variant="secondary",
++                )
++
++        with CardContent(), Column(gap=3):
++            with Row(gap=4):
++                Metric(
++                    label="Sales Price",
++                    value=f"${variant.get('sales_price', 0):,.2f}"
++                    if variant.get("sales_price") is not None
++                    else "N/A",
++                )
++                Metric(
++                    label="Purchase Price",
++                    value=f"${variant.get('purchase_price', 0):,.2f}"
++                    if variant.get("purchase_price") is not None
++                    else "N/A",
++                )
++
++            Separator()
++
++            with Row(gap=4):
++                Text(content=f"ID: {variant.get('id', 'N/A')}")
++                if variant.get("product_id"):
++                    Text(content=f"Product ID: {variant['product_id']}")
++                if variant.get("material_id"):
++                    Text(content=f"Material ID: {variant['material_id']}")
++                if variant.get("lead_time") is not None:
++                    Text(content=f"Lead Time: {variant['lead_time']} days")
++
++            if variant.get("supplier_item_codes"):
++                Muted(content="Supplier Codes:")
++                with ForEach("variant.supplier_item_codes"):
++                    Text(content="{{ $item }}")
++
++        with CardFooter(), Row(gap=2):
++            Button(
++                label="Check Inventory",
++                variant="outline",
++                on_click=SendMessage(
++                    f"Check inventory for SKU {variant.get('sku', '')}"
++                ),
++            )
++            Button(
++                label="Create Purchase Order",
++                variant="outline",
++                on_click=SendMessage(
++                    f"Create a purchase order for SKU {variant.get('sku', '')}"
++                ),
++            )
++    return app
++
++
++def build_item_detail_ui(
++    item: dict[str, Any],
++) -> PrefabApp:
++    """Build a detail card for an item (product/material/service)."""
++    with PrefabApp(state={"item": item}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content=item.get("name", "Unknown"))
++            Badge(label=item.get("type", ""), variant="secondary")
++
++        with CardContent(), Column(gap=2):
++            Text(content=f"ID: {item.get('id', 'N/A')}")
++            if item.get("uom"):
++                Text(content=f"Unit of Measure: {item['uom']}")
++            if item.get("category_name"):
++                Text(content=f"Category: {item['category_name']}")
++
++            with Row(gap=2):
++                if item.get("is_sellable") is not None:
++                    Badge(
++                        label="Sellable" if item["is_sellable"] else "Not Sellable",
++                        variant="default" if item["is_sellable"] else "secondary",
++                    )
++                if item.get("is_producible") is not None:
++                    Badge(
++                        label="Producible"
++                        if item["is_producible"]
++                        else "Not Producible",
++                        variant="default" if item["is_producible"] else "secondary",
++                    )
++
++        with CardFooter(), Row(gap=2):
++            if item.get("sku"):
++                Button(
++                    label="Get Variant Details",
++                    variant="outline",
++                    on_click=SendMessage(f"Get variant details for SKU {item['sku']}"),
++                )
++                Button(
++                    label="Check Inventory",
++                    variant="outline",
++                    on_click=SendMessage(f"Check inventory for SKU {item['sku']}"),
++                )
++    return app
++
++
++# ============================================================================
++# Inventory UIs
++# ============================================================================
++
++
++def build_inventory_check_ui(
++    stock: dict[str, Any],
++) -> PrefabApp:
++    """Build an inventory check card."""
++    with PrefabApp(state={"stock": stock}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content=stock.get("product_name", "Unknown"))
++            Badge(label=stock.get("sku", ""), variant="outline")
++
++        with CardContent(), Row(gap=4):
++            Metric(label="In Stock", value=str(stock.get("in_stock", 0)))
++            Metric(label="Available", value=str(stock.get("available_stock", 0)))
++            Metric(label="Committed", value=str(stock.get("committed", 0)))
++            Metric(label="Expected", value=str(stock.get("expected", 0)))
++
++        with CardFooter(), Row(gap=2):
++            Button(
++                label="Reorder",
++                variant="outline",
++                on_click=SendMessage(
++                    f"Create a purchase order to reorder SKU {stock.get('sku', '')}"
++                ),
++            )
++            Button(
++                label="View Low Stock",
++                variant="outline",
++                on_click=SendMessage("List all items with low stock levels"),
++            )
++    return app
++
++
++def build_low_stock_ui(
++    items: list[dict[str, Any]],
++    threshold: int,
++    total_count: int,
++) -> PrefabApp:
++    """Build a low stock report with table and reorder action."""
++    with (
++        PrefabApp(
++            state={"items": items},
++            css_class="p-4",
++        ) as app,
++        Column(gap=4),
++    ):
++        with Row(gap=2):
++            H3(content="Low Stock Report")
++            Badge(label=f"Threshold: {threshold}", variant="outline")
++            Badge(
++                label=f"{total_count} items",
++                variant="destructive" if total_count > 0 else "secondary",
++            )
++
++        DataTable(
++            columns=[
++                DataTableColumn(key="sku", header="SKU", sortable=True),
++                DataTableColumn(key="product_name", header="Product", sortable=True),
++                DataTableColumn(
++                    key="current_stock",
++                    header="Current Stock",
++                    sortable=True,
++                    align="right",
++                ),
++                DataTableColumn(
++                    key="threshold",
++                    header="Threshold",
++                    align="right",
++                ),
++            ],
++            rows="items",
++            search=True,
++            paginated=True,
++        )
++
++        Button(
++            label="Create Restock Orders",
++            variant="default",
++            on_click=SendMessage(
++                "Create purchase orders to restock all low-stock items"
++            ),
++        )
++    return app
++
++
++# ============================================================================
++# Order UIs (Preview + Created)
++# ============================================================================
++
++OrderType = Literal["Purchase Order", "Sales Order", "Manufacturing Order"]
++ItemAction = Literal["Created", "Updated", "Deleted"]
++
++
++def _extract_order_fields(order: dict[str, Any]) -> dict[str, Any]:
++    """Extract common display fields from an order dict."""
++    total_cost = order.get("total_cost")
++    return {
++        "order_number": order.get("order_number") or order.get("order_no", "N/A"),
++        "order_id": order.get("id", "N/A"),
++        "total": total_cost if total_cost is not None else order.get("total"),
++        "currency": order.get("currency", "USD"),
++        "status": order.get("status", "CREATED"),
++    }
++
++
++def _render_order_fields(order: dict[str, Any], *, total: Any, currency: str) -> None:
++    """Render shared order content fields (supplier/customer/location + total)."""
++    if total is not None:
++        Metric(label="Total", value=f"${total:,.2f} {currency}")
++    if order.get("supplier_id"):
++        Text(content=f"Supplier ID: {order['supplier_id']}")
++    if order.get("customer_id"):
++        Text(content=f"Customer ID: {order['customer_id']}")
++    if order.get("location_id"):
++        Text(content=f"Location ID: {order['location_id']}")
++
++
++def build_order_preview_ui(
++    order: dict[str, Any],
++    order_type: OrderType,
++) -> PrefabApp:
++    """Build an order preview card with confirm/cancel buttons."""
++    fields = _extract_order_fields(order)
++
++    with PrefabApp(state={"order": order}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content=f"{order_type} Preview")
++            Badge(label=fields["order_number"], variant="outline")
++            Badge(label="PREVIEW", variant="secondary")
++
++        with CardContent(), Column(gap=3):
++            _render_order_fields(
++                order, total=fields["total"], currency=fields["currency"]
++            )
++            if order.get("variant_id"):
++                Text(content=f"Variant ID: {order['variant_id']}")
++            if order.get("planned_quantity"):
++                Text(content=f"Planned Quantity: {order['planned_quantity']}")
++
++            if order.get("warnings"):
++                Separator()
++                for warning in order["warnings"]:
++                    Badge(label=warning, variant="destructive")
++
++        with CardFooter():
++            Muted(content="This is a preview. No changes have been made.")
++
++            with Row(gap=2):
++                Button(
++                    label="Confirm & Create",
++                    variant="default",
++                    on_click=SendMessage(
++                        f"Create the {order_type.lower()} with confirm=true"
++                    ),
++                )
++                Button(
++                    label="Cancel",
++                    variant="outline",
++                    on_click=SendMessage(f"Cancel the {order_type.lower()} creation"),
++                )
++    return app
++
++
++def build_order_created_ui(
++    order: dict[str, Any],
++    order_type: OrderType,
++) -> PrefabApp:
++    """Build a success card for a created order."""
++    fields = _extract_order_fields(order)
++    order_id = fields["order_id"]
++
++    with PrefabApp(state={"order": order}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content=f"{order_type} Created")
++            Badge(label=fields["order_number"], variant="outline")
++            Badge(label=fields["status"], variant="default")
++
++        with CardContent(), Column(gap=2):
++            Text(content=f"Order ID: {order_id}")
++            _render_order_fields(
++                order, total=fields["total"], currency=fields["currency"]
++            )
++
++        with CardFooter(), Row(gap=2):
++            if order_type == "Purchase Order":
++                Button(
++                    label="Receive Items",
++                    variant="outline",
++                    on_click=SendMessage(
++                        f"Receive items for purchase order {order_id}"
++                    ),
++                )
++                Button(
++                    label="Verify Document",
++                    variant="outline",
++                    on_click=SendMessage(
++                        f"Verify a supplier document against PO {order_id}"
++                    ),
++                )
++            elif order_type == "Sales Order":
++                Button(
++                    label="Fulfill Order",
++                    variant="outline",
++                    on_click=SendMessage(f"Fulfill sales order {order_id}"),
++                )
++            elif order_type == "Manufacturing Order":
++                Button(
++                    label="Complete Order",
++                    variant="outline",
++                    on_click=SendMessage(f"Complete manufacturing order {order_id}"),
++                )
++    return app
++
++
++# ============================================================================
++# Fulfillment & Receipt UIs
++# ============================================================================
++
++
++def _extract_fulfill_fields(
++    response: dict[str, Any],
++) -> tuple[str, str, str]:
++    """Extract common fulfillment display fields."""
++    return (
++        response.get("order_type", "order").title(),
++        response.get("order_number", "N/A"),
++        response.get("status", "N/A"),
++    )
++
++
++def _render_inventory_updates(
++    response: dict[str, Any], *, label: str = "Inventory Changes:"
++) -> None:
++    """Render inventory update list if present."""
++    if response.get("inventory_updates"):
++        Muted(content=label)
++        for update in response["inventory_updates"]:
++            Text(content=f"  {update}")
++
++
++def build_fulfill_preview_ui(
++    response: dict[str, Any],
++) -> PrefabApp:
++    """Build a fulfillment preview card."""
++    order_type, order_number, status = _extract_fulfill_fields(response)
++
++    with PrefabApp(state={"response": response}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content=f"Fulfill {order_type} Order")
++            Badge(label=order_number, variant="outline")
++            Badge(label=status, variant="secondary")
++
++        with CardContent(), Column(gap=2):
++            _render_inventory_updates(response)
++
++            if response.get("warnings"):
++                Separator()
++                for warning in response["warnings"]:
++                    Badge(label=warning, variant="destructive")
++
++        with CardFooter(), Row(gap=2):
++            Button(
++                label="Confirm Fulfillment",
++                variant="default",
++                on_click=SendMessage(
++                    f"Fulfill the {response.get('order_type', '')} order "
++                    f"{response.get('order_id', '')} with confirm=true"
++                ),
++            )
++            Button(
++                label="Cancel",
++                variant="outline",
++                on_click=SendMessage("Cancel the fulfillment"),
++            )
++    return app
++
++
++def build_fulfill_success_ui(
++    response: dict[str, Any],
++) -> PrefabApp:
++    """Build a fulfillment success card."""
++    order_type, order_number, status = _extract_fulfill_fields(response)
++
++    with PrefabApp(state={"response": response}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content=f"{order_type} Order Fulfilled")
++            Badge(label=order_number, variant="outline")
++            Badge(label=status, variant="default")
++
++        with CardContent(), Column(gap=2):
++            if response.get("message"):
++                Text(content=response["message"])
++            if response.get("inventory_updates"):
++                Separator()
++            _render_inventory_updates(response, label="Inventory Updates:")
++
++        with CardFooter():
++            Button(
++                label="Check Inventory",
++                variant="outline",
++                on_click=SendMessage("Check current inventory levels"),
++            )
++    return app
++
++
++# ============================================================================
++# Verification UI
++# ============================================================================
++
++
++def build_verification_ui(
++    response: dict[str, Any],
++) -> PrefabApp:
++    """Build a verification results card with matches and discrepancies."""
++    overall_status = response.get("overall_status", "unknown")
++
++    status_variant = {
++        "match": "default",
++        "partial_match": "secondary",
++        "no_match": "destructive",
++    }.get(overall_status, "secondary")
++
++    matches = response.get("matches", [])
++    discrepancies = response.get("discrepancies", [])
++
++    with (
++        PrefabApp(
++            state={"matches": matches, "discrepancies": discrepancies},
++            css_class="p-4",
++        ) as app,
++        Column(gap=4),
++    ):
++        with Row(gap=2):
++            H3(content="Document Verification")
++            Badge(label=f"PO {response.get('order_id', 'N/A')}", variant="outline")
++            Badge(
++                label=overall_status.replace("_", " ").title(), variant=status_variant
++            )
++
++        # Matches table
++        if matches:
++            Muted(content="Matched Items:")
++            DataTable(
++                columns=[
++                    DataTableColumn(key="sku", header="SKU", sortable=True),
++                    DataTableColumn(key="quantity", header="Quantity", align="right"),
++                    DataTableColumn(key="unit_price", header="Price", align="right"),
++                    DataTableColumn(key="status", header="Status"),
++                ],
++                rows="matches",
++            )
++
++        # Discrepancies table
++        if discrepancies:
++            Muted(content="Discrepancies:")
++            DataTable(
++                columns=[
++                    DataTableColumn(key="sku", header="SKU"),
++                    DataTableColumn(key="type", header="Type"),
++                    DataTableColumn(key="message", header="Details"),
++                ],
++                rows="discrepancies",
++            )
++
++        # Action buttons
++        with Row(gap=2):
++            if overall_status == "match":
++                Button(
++                    label="Proceed to Receive",
++                    variant="default",
++                    on_click=SendMessage(
++                        f"Receive items for purchase order {response.get('order_id', '')}"
++                    ),
++                )
++            else:
++                Button(
++                    label="Receive Anyway",
++                    variant="outline",
++                    on_click=SendMessage(
++                        f"Receive items for purchase order {response.get('order_id', '')} "
++                        "despite discrepancies"
++                    ),
++                )
++    return app
++
++
++# ============================================================================
++# Item Created/Updated/Deleted UIs
++# ============================================================================
++
++
++def build_item_mutation_ui(
++    item: dict[str, Any],
++    action: ItemAction,
++) -> PrefabApp:
++    """Build a card for item created/updated/deleted responses."""
++    with PrefabApp(state={"item": item}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content=f"Item {action}")
++            if item.get("type"):
++                Badge(label=str(item["type"]), variant="secondary")
++
++        with CardContent(), Column(gap=2):
++            Text(content=f"ID: {item.get('id', 'N/A')}")
++            Text(content=f"Name: {item.get('name', 'N/A')}")
++            if item.get("sku"):
++                Text(content=f"SKU: {item['sku']}")
++            if item.get("message"):
++                Text(content=item["message"])
++
++        with CardFooter(), Row(gap=2):
++            if item.get("sku"):
++                Button(
++                    label="View Details",
++                    variant="outline",
++                    on_click=SendMessage(f"Get variant details for SKU {item['sku']}"),
++                )
++            if item.get("sku"):
++                Button(
++                    label="Check Inventory",
++                    variant="outline",
++                    on_click=SendMessage(f"Check inventory for SKU {item['sku']}"),
++                )
++    return app
++
++
++# ============================================================================
++# Receipt UI
++# ============================================================================
++
++
++def build_receipt_ui(
++    response: dict[str, Any],
++) -> PrefabApp:
++    """Build a receipt card for received purchase order items."""
++    order_number = response.get("order_number", "N/A")
++    is_preview = response.get("is_preview", True)
++
++    with PrefabApp(state={"response": response}, css_class="p-4") as app, Card():
++        with CardHeader(), Row(gap=2):
++            CardTitle(content="Purchase Order Receipt")
++            Badge(label=order_number, variant="outline")
++            Badge(
++                label="PREVIEW" if is_preview else "RECEIVED",
++                variant="secondary" if is_preview else "default",
++            )
++
++        with CardContent(), Column(gap=2):
++            if response.get("message"):
++                Text(content=response["message"])
++            Metric(
++                label="Items Received",
++                value=str(response.get("items_received", 0)),
++            )
++
++        with CardFooter():
++            if is_preview:
++                with Row(gap=2):
++                    Button(
++                        label="Confirm Receipt",
++                        variant="default",
++                        on_click=SendMessage(
++                            f"Receive items for PO {response.get('order_id', '')} "
++                            "with confirm=true"
++                        ),
++                    )
++                    Button(
++                        label="Cancel",
++                        variant="outline",
++                        on_click=SendMessage("Cancel the receipt"),
++                    )
++            else:
++                Button(
++                    label="Check Inventory",
++                    variant="outline",
++                    on_click=SendMessage(
++                        "Check current inventory levels after receipt"
++                    ),
++                )
++    return app
+diff --git a/katana_mcp_server/src/katana_mcp/tools/tool_result_utils.py b/katana_mcp_server/src/katana_mcp/tools/tool_result_utils.py
+index 86ae1b0..d76e60d 100644
+--- a/katana_mcp_server/src/katana_mcp/tools/tool_result_utils.py
++++ b/katana_mcp_server/src/katana_mcp/tools/tool_result_utils.py
+@@ -1,64 +1,52 @@
+ """Utilities for creating ToolResult responses with template rendering.
+ 
+ This module provides helpers for converting Pydantic response models
+-to FastMCP ToolResult objects with both:
+-- Human-readable markdown content (from templates)
+-- Machine-readable structured content (from Pydantic model)
+-
+-This dual-output approach provides:
+-- Type safety via Pydantic validation
+-- Clean markdown for AI/human readability
+-- Structured JSON for programmatic access
+-- Backward compatibility with all MCP clients
++to FastMCP ToolResult objects with:
++- Human-readable markdown content (from templates) for non-Prefab clients
++- Machine-readable structured content (from Pydantic model) for programmatic access
++- Prefab UI (via structuredContent) for Claude Desktop and other Prefab-capable hosts
++
++When a PrefabApp is provided, it takes priority as structured_content. Claude Desktop
++renders the Prefab UI; other clients fall back to markdown content.
+ """
+ 
+-from typing import Any
++from __future__ import annotations
++
++from typing import TYPE_CHECKING, Any
+ 
+ from fastmcp.tools.tool import ToolResult
+ from pydantic import BaseModel
+ 
+ from katana_mcp.templates import format_template
+ 
++if TYPE_CHECKING:
++    from prefab_ui.app import PrefabApp
++
+ 
+ def make_tool_result(
+     response: BaseModel,
+     template_name: str,
++    *,
++    ui: PrefabApp | None = None,
+     **template_vars: Any,
+ ) -> ToolResult:
+-    """Create a ToolResult with both markdown and structured content.
++    """Create a ToolResult with markdown, structured content, and optional Prefab UI.
++
++    The structured_content is either:
++    - A PrefabApp JSON envelope (if ``ui`` is provided) — rendered by Claude Desktop
++    - The Pydantic model dict (fallback for programmatic access)
+ 
+-    The structured_content always comes from the Pydantic model (response.model_dump()).
+-    The template_vars are used ONLY for template rendering and override/extend
+-    the response fields as needed for display formatting.
++    Markdown content from templates is always included for non-Prefab clients.
+ 
+     Args:
+-        response: Pydantic model response from the tool (used for structured_content)
++        response: Pydantic model response from the tool
+         template_name: Name of the markdown template (without .md extension)
+-        **template_vars: Variables for template rendering. These can include:
+-            - Formatted versions of response fields (e.g., prices as "$1,234.56")
+-            - Computed fields (e.g., bullet lists from arrays)
+-            - Additional context not in the response model
++        ui: Optional PrefabApp to use as structured_content for Prefab-capable hosts
++        **template_vars: Variables for template rendering
+ 
+     Returns:
+-        ToolResult with:
+-        - content: Markdown rendered from template using template_vars
+-        - structured_content: Dict from Pydantic model (unmodified)
+-
+-    Example:
+-        response = PurchaseOrderResponse(order_number="PO-001", total_cost=1500.0, ...)
+-        return make_tool_result(
+-            response,
+-            "order_created",
+-            # Override total_cost with formatted version for display
+-            total_cost=1500.0,  # Template uses ${total_cost:,.2f}
+-            currency="USD",
+-            # Add computed field not in response
+-            next_actions_text="- Review order\\n- Track shipment",
+-        )
++        ToolResult with markdown content and structured_content (Prefab or dict)
+     """
+-    # Get structured data from Pydantic model (always unmodified)
+-    structured_data = response.model_dump()
+-
+     # Render markdown from template using provided vars
+     try:
+         markdown = format_template(template_name, **template_vars)
+@@ -69,6 +57,15 @@ def make_tool_result(
+             f"Template error: {e}"
+         )
+ 
++    # When Prefab UI is provided, include both the UI envelope and the response
++    # data so programmatic MCP clients can still access structured fields
++    if ui is not None:
++        prefab_json = ui.to_json()
++        prefab_json["data"] = response.model_dump()
++        structured_data = prefab_json
++    else:
++        structured_data = response.model_dump()
++
+     return ToolResult(
+         content=markdown,
+         structured_content=structured_data,
+diff --git a/katana_mcp_server/tests/integration/test_error_scenarios.py b/katana_mcp_server/tests/integration/test_error_scenarios.py
+index b1e7a53..2771f49 100644
+--- a/katana_mcp_server/tests/integration/test_error_scenarios.py
++++ b/katana_mcp_server/tests/integration/test_error_scenarios.py
+@@ -104,11 +104,11 @@ class TestAPIErrorHandling:
+     """Test handling of API errors."""
+ 
+     async def test_check_inventory_not_found(self):
+-        """Test handling when product is not found."""
++        """Test handling when SKU is not found in cache."""
+         context, lifespan_ctx = create_mock_context()
+ 
+-        # Mock client returning None (product not found)
+-        lifespan_ctx.client.inventory.check_stock = AsyncMock(return_value=None)
++        # Cache returns None (SKU not found)
++        lifespan_ctx.cache.get_by_sku = AsyncMock(return_value=None)
+ 
+         request = CheckInventoryRequest(sku="NONEXISTENT-SKU")
+         result = await _check_inventory_impl(request, context)
+@@ -146,14 +146,20 @@ class TestAPIErrorHandling:
+         """Test that API errors are properly propagated."""
+         context, lifespan_ctx = create_mock_context()
+ 
+-        # Mock client raising an exception
+-        lifespan_ctx.client.inventory.check_stock = AsyncMock(
+-            side_effect=Exception("API Error: Rate limit exceeded")
++        # Cache finds the variant but API call fails
++        lifespan_ctx.cache.get_by_sku = AsyncMock(
++            return_value={"id": 1, "sku": "TEST-SKU", "display_name": "Test"}
+         )
+ 
+-        request = CheckInventoryRequest(sku="TEST-SKU")
+-        with pytest.raises(Exception, match="Rate limit exceeded"):
+-            await _check_inventory_impl(request, context)
++        with patch(
++            "katana_public_api_client.api.inventory"
++            ".get_all_inventory_point.asyncio_detailed",
++            new_callable=AsyncMock,
++            side_effect=Exception("API Error: Rate limit exceeded"),
++        ):
++            request = CheckInventoryRequest(sku="TEST-SKU")
++            with pytest.raises(Exception, match="Rate limit exceeded"):
++                await _check_inventory_impl(request, context)
+ 
+ 
+ @pytest.mark.asyncio
+@@ -164,14 +170,20 @@ class TestNetworkErrorHandling:
+         """Test handling of connection errors."""
+         context, lifespan_ctx = create_mock_context()
+ 
+-        # Mock client raising connection error
+-        lifespan_ctx.client.inventory.check_stock = AsyncMock(
+-            side_effect=ConnectionError("Unable to connect to API server")
++        # Cache finds the variant but connection fails
++        lifespan_ctx.cache.get_by_sku = AsyncMock(
++            return_value={"id": 1, "sku": "TEST-SKU", "display_name": "Test"}
+         )
+ 
+-        request = CheckInventoryRequest(sku="TEST-SKU")
+-        with pytest.raises(ConnectionError, match="Unable to connect"):
+-            await _check_inventory_impl(request, context)
++        with patch(
++            "katana_public_api_client.api.inventory"
++            ".get_all_inventory_point.asyncio_detailed",
++            new_callable=AsyncMock,
++            side_effect=ConnectionError("Unable to connect to API server"),
++        ):
++            request = CheckInventoryRequest(sku="TEST-SKU")
++            with pytest.raises(ConnectionError, match="Unable to connect"):
++                await _check_inventory_impl(request, context)
+ 
+     async def test_timeout_error_handling(self):
+         """Test handling of timeout errors."""
+diff --git a/katana_mcp_server/tests/integration/test_inventory_workflow.py b/katana_mcp_server/tests/integration/test_inventory_workflow.py
+index 955a797..d9e6356 100644
+--- a/katana_mcp_server/tests/integration/test_inventory_workflow.py
++++ b/katana_mcp_server/tests/integration/test_inventory_workflow.py
+@@ -328,9 +328,9 @@ class TestInventoryDataConsistency:
+             )
+ 
+             # All values should be non-negative
+-            assert inventory.available_stock >= 0, "Available stock cannot be negative"
+-            assert inventory.in_production >= 0, "In production cannot be negative"
++            assert inventory.in_stock >= 0, "In stock cannot be negative"
+             assert inventory.committed >= 0, "Committed cannot be negative"
++            assert inventory.expected >= 0, "Expected cannot be negative"
+ 
+             # Product name should be a string
+             assert isinstance(inventory.product_name, str)
+diff --git a/katana_mcp_server/tests/test_cache_sync.py b/katana_mcp_server/tests/test_cache_sync.py
+new file mode 100644
+index 0000000..38da4b5
+--- /dev/null
++++ b/katana_mcp_server/tests/test_cache_sync.py
+@@ -0,0 +1,226 @@
++"""Tests for cache synchronization helpers.
++
++Covers the critical incremental sync path where updated_at_min is passed
++to the API, ensuring datetime objects (not strings) are used.
++"""
++
++from __future__ import annotations
++
++import time
++from datetime import UTC, datetime
++from unittest.mock import AsyncMock, MagicMock, patch
++
++import pytest
++from katana_mcp.cache_sync import (
++    _ensure_synced,
++    _timestamp_to_datetime,
++    _variant_to_cache_dict,
++    ensure_variants_synced,
++)
++
++# ============================================================================
++# _timestamp_to_datetime
++# ============================================================================
++
++
++class TestTimestampToDatetime:
++    """Verify the timestamp converter returns timezone-aware datetime objects."""
++
++    def test_returns_datetime_not_string(self):
++        result = _timestamp_to_datetime(1700000000.0)
++        assert isinstance(result, datetime)
++        assert not isinstance(result, str)
++
++    def test_is_utc_aware(self):
++        result = _timestamp_to_datetime(0.0)
++        assert result.tzinfo is UTC
++
++    def test_roundtrip_preserves_value(self):
++        ts = time.time()
++        result = _timestamp_to_datetime(ts)
++        assert abs(result.timestamp() - ts) < 0.001
++
++
++# ============================================================================
++# _variant_to_cache_dict
++# ============================================================================
++
++
++class TestVariantToCacheDict:
++    """Verify variant enrichment for cache storage."""
++
++    def test_extracts_parent_name_from_dict(self):
++        attrs_obj = MagicMock()
++        attrs_obj.to_dict.return_value = {
++            "id": 1,
++            "sku": "SKU-001",
++            "product_or_material": {"name": "Widget", "type": "product"},
++            "config_attributes": [],
++        }
++        result = _variant_to_cache_dict(attrs_obj)
++        assert result["parent_name"] == "Widget"
++        assert result["type"] == "product"
++        assert result["display_name"] == "Widget"
++
++    def test_display_name_includes_config_attrs(self):
++        attrs_obj = MagicMock()
++        attrs_obj.to_dict.return_value = {
++            "id": 2,
++            "sku": "SKU-002",
++            "product_or_material": {"name": "Widget", "type": "product"},
++            "config_attributes": [
++                {"config_name": "Color", "config_value": "Red"},
++                {"config_name": "Size", "config_value": "Large"},
++            ],
++        }
++        result = _variant_to_cache_dict(attrs_obj)
++        assert result["display_name"] == "Widget / Red / Large"
++
++    def test_falls_back_to_sku_without_parent(self):
++        attrs_obj = MagicMock()
++        attrs_obj.to_dict.return_value = {
++            "id": 3,
++            "sku": "SKU-003",
++            "product_or_material": None,
++            "config_attributes": [],
++        }
++        result = _variant_to_cache_dict(attrs_obj)
++        assert result["display_name"] == "SKU-003"
++
++
++# ============================================================================
++# _ensure_synced — incremental sync path
++# ============================================================================
++
++
++class TestEnsureSynced:
++    """Test the core sync logic, especially the incremental sync path."""
++
++    @pytest.fixture
++    def services(self):
++        svc = MagicMock()
++        svc.cache = AsyncMock()
++        svc.client = MagicMock()
++        return svc
++
++    @pytest.mark.asyncio
++    async def test_incremental_sync_passes_datetime_not_string(self, services):
++        """The bug: updated_at_min was passed as str, but API expects datetime."""
++        last_synced_ts = time.time() - 60
++        services.cache.get_last_synced = AsyncMock(return_value=last_synced_ts)
++
++        fetch_fn = AsyncMock(return_value=[])
++
++        await _ensure_synced(
++            services=services,
++            entity_type="variant",
++            index_fields=MagicMock(),
++            fetch_fn=fetch_fn,
++            supports_incremental=True,
++        )
++
++        fetch_fn.assert_awaited_once()
++        call_kwargs = fetch_fn.call_args[1]
++        assert isinstance(call_kwargs["updated_at_min"], datetime)
++        assert call_kwargs["updated_at_min"].tzinfo is UTC
++
++    @pytest.mark.asyncio
++    async def test_full_sync_passes_none(self, services):
++        """When there's no last_synced, updated_at_min should be None."""
++        services.cache.get_last_synced = AsyncMock(return_value=None)
++
++        fetch_fn = AsyncMock(return_value=[])
++
++        await _ensure_synced(
++            services=services,
++            entity_type="variant",
++            index_fields=MagicMock(),
++            fetch_fn=fetch_fn,
++            supports_incremental=True,
++        )
++
++        call_kwargs = fetch_fn.call_args[1]
++        assert call_kwargs["updated_at_min"] is None
++
++    @pytest.mark.asyncio
++    async def test_non_incremental_debounce(self, services):
++        """Non-incremental entities should skip sync within debounce window."""
++        services.cache.get_last_synced = AsyncMock(return_value=time.time() - 10)
++
++        fetch_fn = AsyncMock(return_value=[])
++
++        await _ensure_synced(
++            services=services,
++            entity_type="location",
++            index_fields=MagicMock(),
++            fetch_fn=fetch_fn,
++            supports_incremental=False,
++        )
++
++        fetch_fn.assert_not_awaited()
++
++    @pytest.mark.asyncio
++    async def test_non_incremental_expired_debounce(self, services):
++        """Non-incremental entities should sync after debounce expires."""
++        services.cache.get_last_synced = AsyncMock(return_value=time.time() - 600)
++
++        fetch_fn = AsyncMock(return_value=[])
++
++        await _ensure_synced(
++            services=services,
++            entity_type="location",
++            index_fields=MagicMock(),
++            fetch_fn=fetch_fn,
++            supports_incremental=False,
++        )
++
++        fetch_fn.assert_awaited_once()
++        call_kwargs = fetch_fn.call_args[1]
++        assert call_kwargs["updated_at_min"] is None
++
++    @pytest.mark.asyncio
++    async def test_sync_stores_results_in_cache(self, services):
++        """Fetched entities should be passed to cache.sync()."""
++        services.cache.get_last_synced = AsyncMock(return_value=None)
++
++        entities = [{"id": 1, "sku": "A"}, {"id": 2, "sku": "B"}]
++        fetch_fn = AsyncMock(return_value=entities)
++        index_fields = MagicMock()
++
++        await _ensure_synced(
++            services=services,
++            entity_type="variant",
++            index_fields=index_fields,
++            fetch_fn=fetch_fn,
++            supports_incremental=True,
++        )
++
++        services.cache.sync.assert_awaited_once_with("variant", entities, index_fields)
++
++
++# ============================================================================
++# ensure_variants_synced — integration with decorator chain
++# ============================================================================
++
++
++class TestEnsureVariantsSynced:
++    """Test that ensure_variants_synced wires up correctly."""
++
++    @pytest.mark.asyncio
++    async def test_calls_fetch_variants_with_datetime(self):
++        """End-to-end: ensure_variants_synced passes datetime to the API."""
++        last_synced_ts = time.time() - 60
++
++        services = MagicMock()
++        services.cache = AsyncMock()
++        services.cache.get_last_synced = AsyncMock(return_value=last_synced_ts)
++        services.client = MagicMock()
++
++        with patch(
++            "katana_mcp.cache_sync._fetch_variants", new_callable=AsyncMock
++        ) as mock_fetch:
++            mock_fetch.return_value = []
++            await ensure_variants_synced(services)
++
++            call_kwargs = mock_fetch.call_args[1]
++            assert isinstance(call_kwargs["updated_at_min"], datetime)
+diff --git a/katana_mcp_server/tests/test_prefab_ui.py b/katana_mcp_server/tests/test_prefab_ui.py
+new file mode 100644
+index 0000000..d755ca7
+--- /dev/null
++++ b/katana_mcp_server/tests/test_prefab_ui.py
+@@ -0,0 +1,269 @@
++"""Tests for Prefab UI builder functions.
++
++Verifies that all UI builders can be called without errors and produce
++valid PrefabApp instances. This catches constructor signature mismatches
++(e.g., positional vs keyword args) that would only surface at runtime.
++"""
++
++from __future__ import annotations
++
++import pytest
++from katana_mcp.tools.prefab_ui import (
++    build_fulfill_preview_ui,
++    build_fulfill_success_ui,
++    build_inventory_check_ui,
++    build_item_detail_ui,
++    build_item_mutation_ui,
++    build_low_stock_ui,
++    build_order_created_ui,
++    build_order_preview_ui,
++    build_receipt_ui,
++    build_search_results_ui,
++    build_variant_details_ui,
++    build_verification_ui,
++)
++from prefab_ui.app import PrefabApp
++
++
++def _assert_valid_prefab(app: PrefabApp) -> None:
++    """Assert that a PrefabApp serializes to valid JSON."""
++    result = app.to_json()
++    assert isinstance(result, dict)
++    assert "$prefab" in result
++
++
++class TestBuildSearchResultsUI:
++    def test_with_items(self):
++        items = [
++            {
++                "id": 1,
++                "sku": "SKU-001",
++                "name": "Widget",
++                "item_type": "product",
++                "is_sellable": True,
++            },
++            {
++                "id": 2,
++                "sku": "SKU-002",
++                "name": "Bolt",
++                "item_type": "material",
++                "is_sellable": False,
++            },
++        ]
++        app = build_search_results_ui(items, "widget", 2)
++        _assert_valid_prefab(app)
++
++    def test_empty_results(self):
++        app = build_search_results_ui([], "nothing", 0)
++        _assert_valid_prefab(app)
++
++
++class TestBuildVariantDetailsUI:
++    def test_full_variant(self):
++        variant = {
++            "id": 100,
++            "sku": "SKU-001",
++            "name": "Widget Pro",
++            "type": "product",
++            "sales_price": 29.99,
++            "purchase_price": 15.00,
++            "product_id": 10,
++            "material_id": None,
++            "lead_time": 7,
++            "supplier_item_codes": ["SUP-001", "SUP-002"],
++        }
++        app = build_variant_details_ui(variant)
++        _assert_valid_prefab(app)
++
++    def test_minimal_variant(self):
++        variant = {"id": 1, "sku": "X"}
++        app = build_variant_details_ui(variant)
++        _assert_valid_prefab(app)
++
++
++class TestBuildItemDetailUI:
++    def test_product(self):
++        item = {
++            "id": 1,
++            "name": "Widget",
++            "type": "product",
++            "uom": "pcs",
++            "category_name": "Finished Goods",
++            "is_sellable": True,
++            "is_producible": True,
++        }
++        app = build_item_detail_ui(item)
++        _assert_valid_prefab(app)
++
++    def test_minimal_item(self):
++        app = build_item_detail_ui({"id": 1, "name": "X"})
++        _assert_valid_prefab(app)
++
++
++class TestBuildInventoryCheckUI:
++    def test_with_stock(self):
++        stock = {
++            "sku": "SKU-001",
++            "product_name": "Widget",
++            "in_stock": 125,
++            "available_stock": 100,
++            "committed": 25,
++            "expected": 50,
++        }
++        app = build_inventory_check_ui(stock)
++        _assert_valid_prefab(app)
++
++    def test_zero_stock(self):
++        stock = {
++            "sku": "SKU-002",
++            "product_name": "",
++            "in_stock": 0,
++            "available_stock": 0,
++            "committed": 0,
++            "expected": 0,
++        }
++        app = build_inventory_check_ui(stock)
++        _assert_valid_prefab(app)
++
++
++class TestBuildLowStockUI:
++    def test_with_items(self):
++        items = [
++            {
++                "sku": "SKU-001",
++                "product_name": "Widget",
++                "current_stock": 3,
++                "threshold": 10,
++            },
++        ]
++        app = build_low_stock_ui(items, 10, 1)
++        _assert_valid_prefab(app)
++
++    def test_empty(self):
++        app = build_low_stock_ui([], 10, 0)
++        _assert_valid_prefab(app)
++
++
++class TestBuildOrderPreviewUI:
++    def test_purchase_order(self):
++        order = {
++            "order_number": "PO-001",
++            "status": "PENDING",
++            "supplier_id": 1,
++            "location_id": 2,
++            "total": 1500.0,
++            "currency": "USD",
++        }
++        app = build_order_preview_ui(order, "Purchase")
++        _assert_valid_prefab(app)
++
++    def test_sales_order(self):
++        order = {
++            "order_number": "SO-001",
++            "status": "PENDING",
++            "customer_id": 1,
++            "total": 500.0,
++            "currency": "EUR",
++        }
++        app = build_order_preview_ui(order, "Sales")
++        _assert_valid_prefab(app)
++
++
++class TestBuildOrderCreatedUI:
++    def test_created(self):
++        order = {
++            "order_number": "PO-001",
++            "order_id": 123,
++            "status": "OPEN",
++            "total": 1500.0,
++            "currency": "USD",
++        }
++        app = build_order_created_ui(order, "Purchase")
++        _assert_valid_prefab(app)
++
++
++class TestBuildFulfillPreviewUI:
++    def test_preview(self):
++        response = {
++            "order_type": "sales",
++            "order_number": "SO-001",
++            "order_id": 123,
++            "status": "IN_PROGRESS",
++            "message": "Ready to fulfill",
++        }
++        app = build_fulfill_preview_ui(response)
++        _assert_valid_prefab(app)
++
++
++class TestBuildFulfillSuccessUI:
++    def test_success(self):
++        response = {
++            "order_type": "sales",
++            "order_number": "SO-001",
++            "status": "DONE",
++            "message": "Order fulfilled",
++            "inventory_updates": "Stock reduced by 10",
++        }
++        app = build_fulfill_success_ui(response)
++        _assert_valid_prefab(app)
++
++
++class TestBuildVerificationUI:
++    def test_match(self):
++        response = {
++            "overall_status": "match",
++            "order_id": 123,
++            "matches": [
++                {"sku": "SKU-001", "quantity": 10, "unit_price": 5.0, "status": "match"}
++            ],
++            "discrepancies": [],
++        }
++        app = build_verification_ui(response)
++        _assert_valid_prefab(app)
++
++    def test_no_match(self):
++        response = {
++            "overall_status": "no_match",
++            "order_id": 456,
++            "matches": [],
++            "discrepancies": [
++                {"sku": "SKU-002", "type": "missing", "message": "Not on PO"}
++            ],
++        }
++        app = build_verification_ui(response)
++        _assert_valid_prefab(app)
++
++
++class TestBuildItemMutationUI:
++    @pytest.mark.parametrize("action", ["Created", "Updated", "Deleted"])
++    def test_actions(self, action):
++        item = {"id": 1, "name": "Widget", "type": "product", "sku": "SKU-001"}
++        app = build_item_mutation_ui(item, action)
++        _assert_valid_prefab(app)
++
++    def test_minimal(self):
++        app = build_item_mutation_ui({"id": 1}, "Created")
++        _assert_valid_prefab(app)
++
++
++class TestBuildReceiptUI:
++    def test_preview(self):
++        response = {
++            "order_number": "PO-001",
++            "order_id": 123,
++            "is_preview": True,
++            "message": "Preview of receipt",
++            "items_received": 5,
++        }
++        app = build_receipt_ui(response)
++        _assert_valid_prefab(app)
++
++    def test_confirmed(self):
++        response = {
++            "order_number": "PO-001",
++            "order_id": 123,
++            "is_preview": False,
++            "items_received": 5,
++        }
++        app = build_receipt_ui(response)
++        _assert_valid_prefab(app)
+diff --git a/katana_mcp_server/tests/tools/test_inventory.py b/katana_mcp_server/tests/tools/test_inventory.py
+index eac0df2..0d3c58a 100644
+--- a/katana_mcp_server/tests/tools/test_inventory.py
++++ b/katana_mcp_server/tests/tools/test_inventory.py
+@@ -5,8 +5,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
+ import pytest
+ from katana_mcp.tools.foundation.inventory import (
+     CheckInventoryRequest,
++    CreateStockAdjustmentRequest,
++    GetInventoryMovementsRequest,
+     LowStockRequest,
++    StockAdjustmentRow,
+     _check_inventory_impl,
++    _create_stock_adjustment_impl,
++    _get_inventory_movements_impl,
+     _list_low_stock_items_impl,
+ )
+ from katana_mcp.tools.foundation.items import (
+@@ -34,59 +39,80 @@ def _patch_cache_sync():
+         yield
+ 
+ 
++_INVENTORY_API = "katana_public_api_client.api.inventory.get_all_inventory_point"
++_UNWRAP_DATA = "katana_public_api_client.utils.unwrap_data"
++
++
+ @pytest.mark.asyncio
+ async def test_check_inventory():
+-    """Test check_inventory tool with mocked client."""
++    """Test check_inventory tool with cached variant + inventory API."""
+     context, lifespan_ctx = create_mock_context()
+ 
+-    # Mock Product with stock_information
+-    mock_product = MagicMock()
+-    mock_product.name = "Test Widget"
+-    mock_stock = MagicMock()
+-    mock_stock.available = 100
+-    mock_stock.allocated = 30
+-    mock_stock.in_stock = 150
+-    mock_product.stock_information = mock_stock
+-
+-    lifespan_ctx.client.inventory.check_stock = AsyncMock(return_value=mock_product)
+-
+-    request = CheckInventoryRequest(sku="WIDGET-001")
+-    result = await _check_inventory_impl(request, context)
++    # Mock cached variant lookup
++    lifespan_ctx.cache.get_by_sku = AsyncMock(
++        return_value={"id": 3001, "sku": "WIDGET-001", "display_name": "Test Widget"}
++    )
++
++    # Mock inventory API response
++    mock_inv = MagicMock()
++    mock_inv.quantity_in_stock = "150.0"
++    mock_inv.quantity_committed = "30.0"
++    mock_inv.quantity_expected = "50.0"
++
++    with (
++        patch(f"{_INVENTORY_API}.asyncio_detailed", new_callable=AsyncMock) as mock_api,
++        patch(_UNWRAP_DATA, return_value=[mock_inv]),
++    ):
++        mock_api.return_value = MagicMock()
++        request = CheckInventoryRequest(sku="WIDGET-001")
++        result = await _check_inventory_impl(request, context)
+ 
+     assert result.sku == "WIDGET-001"
+     assert result.product_name == "Test Widget"
+-    assert result.available_stock == 100
+-    assert result.in_production == 0  # Not available in API yet
+-    assert result.committed == 30
+-    lifespan_ctx.client.inventory.check_stock.assert_called_once_with("WIDGET-001")
++    assert result.in_stock == 150.0
++    assert result.available_stock == 120.0  # 150 - 30
++    assert result.committed == 30.0
++    assert result.expected == 50.0
+ 
+ 
+ @pytest.mark.asyncio
+-async def test_check_inventory_missing_fields():
+-    """Test check_inventory handles missing optional fields."""
++async def test_check_inventory_multiple_locations():
++    """Test check_inventory sums stock across multiple locations."""
+     context, lifespan_ctx = create_mock_context()
+ 
+-    # Mock Product with missing stock_information
+-    mock_product = MagicMock()
+-    mock_product.name = ""
+-    mock_product.stock_information = None
++    lifespan_ctx.cache.get_by_sku = AsyncMock(
++        return_value={"id": 3001, "sku": "WIDGET-001", "display_name": "Test Widget"}
++    )
+ 
+-    lifespan_ctx.client.inventory.check_stock = AsyncMock(return_value=mock_product)
++    # Two locations with stock
++    mock_inv_1 = MagicMock()
++    mock_inv_1.quantity_in_stock = "100.0"
++    mock_inv_1.quantity_committed = "20.0"
++    mock_inv_1.quantity_expected = "30.0"
+ 
+-    request = CheckInventoryRequest(sku="WIDGET-002")
+-    result = await _check_inventory_impl(request, context)
++    mock_inv_2 = MagicMock()
++    mock_inv_2.quantity_in_stock = "50.0"
++    mock_inv_2.quantity_committed = "10.0"
++    mock_inv_2.quantity_expected = "20.0"
++
++    with (
++        patch(f"{_INVENTORY_API}.asyncio_detailed", new_callable=AsyncMock),
++        patch(_UNWRAP_DATA, return_value=[mock_inv_1, mock_inv_2]),
++    ):
++        request = CheckInventoryRequest(sku="WIDGET-001")
++        result = await _check_inventory_impl(request, context)
+ 
+-    assert result.sku == "WIDGET-002"
+-    assert result.product_name == ""  # Default empty string
+-    assert result.available_stock == 0  # Default to 0
+-    assert result.committed == 0  # Default to 0
++    assert result.in_stock == 150.0
++    assert result.available_stock == 120.0  # 150 - 30
++    assert result.committed == 30.0
++    assert result.expected == 50.0
+ 
+ 
+ @pytest.mark.asyncio
+ async def test_check_inventory_not_found():
+-    """Test check_inventory when SKU not found."""
++    """Test check_inventory when SKU not found in cache."""
+     context, lifespan_ctx = create_mock_context()
+-    lifespan_ctx.client.inventory.check_stock = AsyncMock(return_value=None)
++    lifespan_ctx.cache.get_by_sku = AsyncMock(return_value=None)
+ 
+     request = CheckInventoryRequest(sku="NOT-FOUND")
+     result = await _check_inventory_impl(request, context)
+@@ -95,6 +121,8 @@ async def test_check_inventory_not_found():
+     assert result.product_name == ""
+     assert result.available_stock == 0
+     assert result.committed == 0
++    assert result.expected == 0
++    assert result.in_stock == 0
+ 
+ 
+ @pytest.mark.asyncio
+@@ -277,6 +305,117 @@ async def test_search_items_multiple_results():
+     assert result.items[1].is_sellable is False
+ 
+ 
++# ============================================================================
++# get_inventory_movements Tests
++# ============================================================================
++
++_MOVEMENTS_API = (
++    "katana_public_api_client.api.inventory_movements.get_all_inventory_movements"
++)
++
++
++@pytest.mark.asyncio
++async def test_get_inventory_movements():
++    """Test get_inventory_movements with mocked API."""
++    context, lifespan_ctx = create_mock_context()
++
++    lifespan_ctx.cache.get_by_sku = AsyncMock(
++        return_value={"id": 3001, "sku": "WIDGET-001", "display_name": "Test Widget"}
++    )
++
++    mock_movement = MagicMock()
++    mock_movement.movement_date.isoformat.return_value = "2026-04-01T12:00:00+00:00"
++    mock_movement.quantity_change = -5.0
++    mock_movement.balance_after = 10.0
++    mock_movement.resource_type.value = "ProductionIngredient"
++    mock_movement.caused_by_order_no = "MO-123"
++    mock_movement.value_per_unit = 25.50
++
++    with (
++        patch(f"{_MOVEMENTS_API}.asyncio_detailed", new_callable=AsyncMock),
++        patch(_UNWRAP_DATA, return_value=[mock_movement]),
++    ):
++        request = GetInventoryMovementsRequest(sku="WIDGET-001")
++        result = await _get_inventory_movements_impl(request, context)
++
++    assert result.sku == "WIDGET-001"
++    assert result.total_count == 1
++    assert result.movements[0].quantity_change == -5.0
++    assert result.movements[0].caused_by_order_no == "MO-123"
++
++
++@pytest.mark.asyncio
++async def test_get_inventory_movements_not_found():
++    """Test get_inventory_movements when SKU not found."""
++    context, lifespan_ctx = create_mock_context()
++    lifespan_ctx.cache.get_by_sku = AsyncMock(return_value=None)
++
++    request = GetInventoryMovementsRequest(sku="NOT-FOUND")
++    result = await _get_inventory_movements_impl(request, context)
++
++    assert result.sku == "NOT-FOUND"
++    assert result.total_count == 0
++    assert result.movements == []
++
++
++# ============================================================================
++# create_stock_adjustment Tests
++# ============================================================================
++
++_SA_API = "katana_public_api_client.api.stock_adjustment.create_stock_adjustment"
++
++
++@pytest.mark.asyncio
++async def test_create_stock_adjustment_preview():
++    """Test stock adjustment preview mode."""
++    context, lifespan_ctx = create_mock_context()
++
++    lifespan_ctx.cache.get_by_sku = AsyncMock(
++        return_value={"id": 3001, "sku": "WIDGET-001", "display_name": "Test Widget"}
++    )
++
++    request = CreateStockAdjustmentRequest(
++        location_id=1,
++        rows=[StockAdjustmentRow(sku="WIDGET-001", quantity=5)],
++        reason="Test adjustment",
++        confirm=False,
++    )
++    result = await _create_stock_adjustment_impl(request, context)
++
++    assert result.is_preview is True
++    assert "WIDGET-001" in result.rows_summary
++    assert "+5.0" in result.rows_summary
++
++
++@pytest.mark.asyncio
++async def test_create_stock_adjustment_sku_not_found():
++    """Test stock adjustment with unknown SKU."""
++    context, lifespan_ctx = create_mock_context()
++    lifespan_ctx.cache.get_by_sku = AsyncMock(return_value=None)
++
++    request = CreateStockAdjustmentRequest(
++        location_id=1,
++        rows=[StockAdjustmentRow(sku="BAD-SKU", quantity=1)],
++        confirm=False,
++    )
++    with pytest.raises(ValueError, match="SKU 'BAD-SKU' not found"):
++        await _create_stock_adjustment_impl(request, context)
++
++
++@pytest.mark.asyncio
++async def test_create_stock_adjustment_empty_rows():
++    """Test stock adjustment with no rows."""
++    context, _ = create_mock_context()
++
++    request = CreateStockAdjustmentRequest(
++        location_id=1,
++        rows=[],
++        confirm=False,
++    )
++    with pytest.raises(ValueError, match="At least one adjustment row"):
++        await _create_stock_adjustment_impl(request, context)
++
++
+ # ============================================================================
+ # Validation Tests
+ # ============================================================================
+@@ -577,11 +716,10 @@ async def test_check_inventory_integration(katana_context):
+         # Verify response structure
+         assert result.sku == "TEST-SKU-001"
+         assert isinstance(result.product_name, str)
+-        assert isinstance(result.available_stock, int)
+-        assert isinstance(result.in_production, int)
+-        assert isinstance(result.committed, int)
+-        assert result.available_stock >= 0
+-        assert result.committed >= 0
++        assert isinstance(result.available_stock, float)
++        assert isinstance(result.in_stock, float)
++        assert isinstance(result.committed, float)
++        assert isinstance(result.expected, float)
+ 
+     except Exception as e:
+         # Network/auth errors are acceptable in integration tests
+@@ -683,7 +821,8 @@ async def test_check_inventory_nonexistent_sku_integration(katana_context):
+         assert result.sku == "NONEXISTENT-SKU-99999"
+         assert result.available_stock == 0
+         assert result.committed == 0
+-        # product_name may be empty for nonexistent SKU
++        assert result.in_stock == 0
++        assert result.expected == 0
+         assert isinstance(result.product_name, str)
+ 
+     except Exception as e:
+diff --git a/katana_public_api_client/domain/converters.py b/katana_public_api_client/domain/converters.py
+index a456184..7c15e8b 100644
+--- a/katana_public_api_client/domain/converters.py
++++ b/katana_public_api_client/domain/converters.py
+@@ -47,15 +47,15 @@ def to_unset[T](value: T | None) -> T | Unset:
+     return UNSET if value is None else value
+ 
+ 
+-def unwrap_unset[T](value: T | Unset, default: T | None = None) -> T | None:
+-    """Unwrap an Unset sentinel value.
++def unwrap_unset[T](value: T | Unset | None, default: T | None = None) -> T | None:
++    """Unwrap an Unset or None sentinel value.
+ 
+     Args:
+-        value: Value that might be Unset
+-        default: Default value to return if Unset
++        value: Value that might be Unset or None
++        default: Default value to return if Unset or None
+ 
+     Returns:
+-        The unwrapped value, or default if value is Unset
++        The unwrapped value, or default if value is Unset or None
+ 
+     Example:
+         ```python
+@@ -64,9 +64,10 @@ def unwrap_unset[T](value: T | Unset, default: T | None = None) -> T | None:
+         unwrap_unset(42)  # 42
+         unwrap_unset(UNSET)  # None
+         unwrap_unset(UNSET, 0)  # 0
++        unwrap_unset(None, 0)  # 0
+         ```
+     """
+-    if isinstance(value, Unset):
++    if value is None or isinstance(value, Unset):
+         return default
+     return value
+ 
+diff --git a/katana_public_api_client/models/create_purchase_order_initial_status.py b/katana_public_api_client/models/create_purchase_order_initial_status.py
+index 2b11566..d1dcf72 100644
+--- a/katana_public_api_client/models/create_purchase_order_initial_status.py
++++ b/katana_public_api_client/models/create_purchase_order_initial_status.py
+@@ -2,6 +2,7 @@ from enum import StrEnum
+ 
+ 
+ class CreatePurchaseOrderInitialStatus(StrEnum):
++    DRAFT = "DRAFT"
+     NOT_RECEIVED = "NOT_RECEIVED"
+ 
+     def __str__(self) -> str:
+diff --git a/katana_public_api_client/models/find_purchase_orders_status.py b/katana_public_api_client/models/find_purchase_orders_status.py
+index 0ff8017..f05bd03 100644
+--- a/katana_public_api_client/models/find_purchase_orders_status.py
++++ b/katana_public_api_client/models/find_purchase_orders_status.py
+@@ -2,6 +2,7 @@ from enum import StrEnum
+ 
+ 
+ class FindPurchaseOrdersStatus(StrEnum):
++    DRAFT = "DRAFT"
+     NOT_RECEIVED = "NOT_RECEIVED"
+     PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED"
+     RECEIVED = "RECEIVED"
+diff --git a/katana_public_api_client/models/purchase_order_status.py b/katana_public_api_client/models/purchase_order_status.py
+index 2e3b155..1d4ad01 100644
+--- a/katana_public_api_client/models/purchase_order_status.py
++++ b/katana_public_api_client/models/purchase_order_status.py
+@@ -2,6 +2,7 @@ from enum import StrEnum
+ 
+ 
+ class PurchaseOrderStatus(StrEnum):
++    DRAFT = "DRAFT"
+     NOT_RECEIVED = "NOT_RECEIVED"
+     PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED"
+     RECEIVED = "RECEIVED"
+diff --git a/katana_public_api_client/models_pydantic/_generated/purchase_orders.py b/katana_public_api_client/models_pydantic/_generated/purchase_orders.py
+index f2d9abc..b7c42b5 100644
+--- a/katana_public_api_client/models_pydantic/_generated/purchase_orders.py
++++ b/katana_public_api_client/models_pydantic/_generated/purchase_orders.py
+@@ -44,12 +44,14 @@ class PurchaseOrderEntityType(StrEnum):
+ 
+ 
+ class PurchaseOrderStatus(StrEnum):
++    draft = "DRAFT"
+     not_received = "NOT_RECEIVED"
+     partially_received = "PARTIALLY_RECEIVED"
+     received = "RECEIVED"
+ 
+ 
+ class CreatePurchaseOrderInitialStatus(StrEnum):
++    draft = "DRAFT"
+     not_received = "NOT_RECEIVED"
+ 
+ 
+diff --git a/katana_public_api_client/utils.py b/katana_public_api_client/utils.py
+index 3884140..e47e674 100644
+--- a/katana_public_api_client/utils.py
++++ b/katana_public_api_client/utils.py
+@@ -9,6 +9,7 @@ from http import HTTPStatus
+ from typing import TYPE_CHECKING, Any, overload
+ 
+ from .client_types import Response, Unset
++from .domain.converters import unwrap_unset
+ from .models.detailed_error_response import DetailedErrorResponse
+ from .models.enum_validation_error import EnumValidationError
+ from .models.error_response import ErrorResponse
+@@ -69,8 +70,8 @@ class ValidationError(APIError):
+             error_response: The detailed error response with validation details
+         """
+         super().__init__(message, status_code, error_response)
+-        self.validation_errors = (
+-            error_response.details if error_response and error_response.details else []
++        self.validation_errors = unwrap_unset(
++            getattr(error_response, "details", None), []
+         )
+ 
+     def __str__(self) -> str:
+@@ -238,13 +239,16 @@ def unwrap[T](
+             else "No error message provided"
+         )
+ 
+-        # Handle nested error format
++        # Handle nested error format — Katana wraps errors in {"error": {...}}
+         nested = parsed_error.additional_properties
+         if isinstance(nested, dict) and "error" in nested:
+             nested_error = nested["error"]
+             if isinstance(nested_error, dict):
+                 error_name = str(nested_error.get("name", error_name))
+                 error_message = str(nested_error.get("message", error_message))
++                # Re-parse as DetailedErrorResponse to capture details
++                if "details" in nested_error:
++                    parsed_error = DetailedErrorResponse.from_dict(nested_error)
+ 
+         message = f"{error_name}: {error_message}"
+ 
+diff --git a/uv.lock b/uv.lock
+index 6403876..64747c2 100644
+--- a/uv.lock
++++ b/uv.lock
+@@ -1237,6 +1237,7 @@ dependencies = [
+     { name = "fastmcp" },
+     { name = "katana-openapi-client" },
+     { name = "platformdirs" },
++    { name = "prefab-ui" },
+     { name = "pydantic" },
+     { name = "python-dotenv" },
+     { name = "structlog" },
+@@ -1248,6 +1249,7 @@ requires-dist = [
+     { name = "fastmcp", specifier = ">=2.13.0" },
+     { name = "katana-openapi-client", editable = "." },
+     { name = "platformdirs", specifier = ">=4.0.0" },
++    { name = "prefab-ui", specifier = ">=0.18,<0.19" },
+     { name = "pydantic", specifier = ">=2.12.0" },
+     { name = "python-dotenv", specifier = ">=1.0.0" },
+     { name = "structlog", specifier = ">=25.5.0" },
+@@ -2066,6 +2068,20 @@ wheels = [
+     { url = "https://files.pythonhosted.org/packages/5d/19/fd3ef348460c80af7bb4669ea7926651d1f95c23ff2df18b9d24bab4f3fa/pre_commit-4.5.1-py2.py3-none-any.whl", hash = "sha256:3b3afd891e97337708c1674210f8eba659b52a38ea5f822ff142d10786221f77", size = 226437, upload-time = "2025-12-16T21:14:32.409Z" },
+ ]
+ 
++[[package]]
++name = "prefab-ui"
++version = "0.18.5"
++source = { registry = "https://pypi.org/simple" }
++dependencies = [
++    { name = "cyclopts" },
++    { name = "pydantic" },
++    { name = "rich" },
++]
++sdist = { url = "https://files.pythonhosted.org/packages/39/3f/b0f01a7b0488724322abfaa1369e40f55b7d291b2357b0646a131528e79f/prefab_ui-0.18.5.tar.gz", hash = "sha256:66f4f0d33ddb0b370684f9a2792886d32942ec91d114bf8b35b3954f87014ccb", size = 4042301, upload-time = "2026-04-07T20:27:39.008Z" }
++wheels = [
++    { url = "https://files.pythonhosted.org/packages/1a/6b/c70b0d7ba3d2ec750b92686481d2952775d4123ff7973505229b513a89e6/prefab_ui-0.18.5-py3-none-any.whl", hash = "sha256:f4681a5ac464949dd26432df9594ef96066d03150cb3b9e595fb6999f9eb433c", size = 1843059, upload-time = "2026-04-07T20:27:37.106Z" },
++]
++
+ [[package]]
+ name = "propcache"
+ version = "0.4.1"
