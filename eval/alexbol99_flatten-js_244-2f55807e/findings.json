@@ -1,0 +1,18 @@
+{
+  "pr": {
+    "repo": "alexbol99/flatten-js",
+    "pr_number": 244,
+    "base": "2dfe44eac6c19364c88614545d199b054d414a78",
+    "head": "2f55807e28b99d80f1fba512beccc4cc08b502ad"
+  },
+  "agent": "sparring-partner",
+  "findings": [
+    {
+      "producer": "sparring-partner",
+      "file": "src/algorithms/intersection.js",
+      "start_line": 183,
+      "end_line": 183,
+      "message": "The absolute EQ_0 check on r_cross_s makes near-parallel intersection detection depend on segment lengths and argument order. For example, (0,0)-(100,0) and (99.994,-2.5e-9)-(100.004,2.5e-9) cross at (99.999,0), but their raw cross product is about 5e-7, so this guard drops the intersection. Reversing the arguments classifies the lines as incident and returns points. Use a scale-independent parallelism check so a real crossing is not lost based on segment scale."
+    }
+  ]
+}
