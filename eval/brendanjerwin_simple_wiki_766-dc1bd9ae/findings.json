@@ -1,0 +1,32 @@
+{
+  "pr": {
+    "repo": "brendanjerwin/simple_wiki",
+    "pr_number": 766,
+    "base": "642528cca446173e59a044717165351a2b9c3f52",
+    "head": "dc1bd9aecf652eaa797a22df901c3792b71b0d59"
+  },
+  "agent": "sparring-partner",
+  "findings": [
+    {
+      "producer": "sparring-partner",
+      "file": "static/css/default.css",
+      "start_line": 383,
+      "end_line": 383,
+      "message": "In dark mode this sets a dark background and a general text color on code elements, but highlight.css assigns explicit foreground colors to highlighted token classes such as .hljs-string (#880000). Those colors still apply to token spans, leaving parts of highlighted code nearly unreadable. Add dark-mode overrides for the highlight.js token colors or keep highlighted code on a light surface."
+    },
+    {
+      "producer": "sparring-partner",
+      "file": "static/js/web-components/shared-styles.ts",
+      "start_line": 108,
+      "end_line": 108,
+      "message": "The dark-mode primary action remains #6c757d while --color-text-inverse is #1e1e1e. Primary button labels using these tokens have a 3.56:1 contrast ratio, below the 4.5:1 WCAG AA minimum for normal text. Lighten the action color or use a higher-contrast text color."
+    },
+    {
+      "producer": "sparring-partner",
+      "file": "static/js/web-components/wiki-checklist.ts",
+      "start_line": 64,
+      "end_line": 64,
+      "message": "This component now depends on --color-text-primary and other design tokens, but its styles do not include colorCSS or fallback values. On read pages where index.tmpl selects custom.css instead of default.css, a custom stylesheet that does not define these tokens leaves the declarations invalid, so the checklist loses its intended text and surface styling. Provide token defaults in the component or fallbacks for these declarations."
+    }
+  ]
+}
