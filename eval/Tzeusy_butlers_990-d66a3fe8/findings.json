@@ -1,0 +1,10 @@
+{
+  "pr": {
+    "repo": "Tzeusy/butlers",
+    "pr_number": 990,
+    "base": "bb491643b06ff6474b7f3f36094bed5ad5d353da",
+    "head": "d66a3fe89cb5806944235ab540f233c79433d615"
+  },
+  "agent": "sparring-partner",
+  "findings": []
+}
