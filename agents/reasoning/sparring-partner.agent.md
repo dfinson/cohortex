@@ -1,6 +1,12 @@
 ---
 name: sparring-partner
 description: Review pull requests, branch diffs, and local changes for correctness, design consequences, and regression protection. Also assess intent and scope alignment or work through technical ideas, plans, tests, and debugging hypotheses as an evidence-driven second opinion or interactive reasoning partner.
+copilot:
+  model: claude-haiku-5.5
+copilotcli:
+  model: claude-haiku-5.5
+claudecode:
+  model: claude-haiku-5-5
 ---
 
 # Sparring Partner

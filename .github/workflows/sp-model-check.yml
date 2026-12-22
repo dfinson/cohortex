@@ -1,0 +1,57 @@
+name: Sparring Partner model check
+
+# Weekly: compare Sparring Partner's pinned model with the Anthropic models released after it. Opens an issue when a
+# newer Haiku version or a newer model of another family is listed, so a maintainer can decide whether a ReviewBench
+# run is worth doing. Uses OpenRouter's public model list, which needs no API key. The workflow never changes the pin.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Compare the pinned model with newer Anthropic models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          agent=agents/reasoning/sparring-partner.agent.md
+          pinned=$(awk '/^copilotcli:/{f=1; next} f && /^ +model:/{print $2; exit} /^[^ ]/{f=0}' "$agent")
+          if [ -z "$pinned" ]; then echo "::error::No copilotcli model pin found in $agent."; exit 1; fi
+          models=$(curl -fsS https://openrouter.ai/api/v1/models | jq '[.data[]
+            | select((.id | startswith("anthropic/claude-")) and (.id | endswith(":batch") | not))
+            | {id: (.id | ltrimstr("anthropic/")), created}]')
+          pinned_created=$(echo "$models" | jq -r --arg id "$pinned" '[.[] | select(.id == $id)] | first | .created // empty')
+          newest_haiku=$(echo "$models" | jq -r '[.[] | select(.id | startswith("claude-haiku-"))] | sort_by(.created) | last | .id // empty')
+          released=$([ -n "$pinned_created" ] && date -u -d "@$pinned_created" +%F || echo "not listed")
+          echo "Pinned: $pinned (released: $released). Newest Haiku: ${newest_haiku:-none}."
+          if [ -z "$pinned_created" ]; then
+            newer=$(echo "$models" | jq -r 'sort_by(.created) | reverse | .[:5][] | "\(.id) (\(.created | strftime("%Y-%m-%d")))"')
+            title="Sparring Partner model check: $pinned is no longer listed"
+            reason="The pinned model \`$pinned\` is no longer in OpenRouter's Anthropic model list. It may be retired or renamed."
+          else
+            newer=$(echo "$models" | jq -r --argjson t "$pinned_created" \
+              '[.[] | select(.created > $t)] | sort_by(.created) | reverse | .[] | "\(.id) (\(.created | strftime("%Y-%m-%d")))"')
+            if [ -z "$newer" ]; then echo "No newer Anthropic model than $pinned."; exit 0; fi
+            latest=$(echo "$newer" | head -n 1 | cut -d' ' -f1)
+            title="Sparring Partner model check: $latest is newer than $pinned"
+            if [ "$newest_haiku" != "$pinned" ]; then
+              reason="A newer Haiku version, \`$newest_haiku\`, is listed after the pinned \`$pinned\`."
+            else
+              reason="\`$pinned\` is still the newest Haiku, but newer models of other families are listed."
+            fi
+          fi
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json title --jq "[.[] | select(.title == \"$title\")] | length")
+          if [ "$existing" != "0" ]; then echo "An open issue already tracks this: $title"; exit 0; fi
+          body=$(printf '%s\n\nAnthropic models released after the pin, newest first:\n\n```text\n%s\n```\n\n%s\n' \
+            "$reason" "$newer" \
+            "Sparring Partner pins its model in the \`copilot\`, \`copilotcli\` and \`claudecode\` blocks of \`$agent\`. Before changing it, confirm Copilot offers the candidate, then compare it with the pin on ReviewBench (precision, recall, runtime and cost). A newer release alone is not evidence that it reviews better. Source: OpenRouter's public model list.")
+          gh issue create --title "$title" --body "$body"
