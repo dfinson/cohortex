@@ -11,12 +11,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-export const REVIEW_METHODS = Object.freeze([
-  'technical-investigation',
-  'design-analysis',
-  'test-analysis',
-  'evidence-verification',
-]);
 const FORBIDDEN_SUBAGENTS = Object.freeze(['rubber-duck']);
 const EM_DASH = '\u2014';
 
@@ -190,11 +184,6 @@ export function extractTimeline(events) {
 
 const check = (id, pass, detail) => ({ id, pass: Boolean(pass), detail });
 
-function hasSkill(timeline, name, scope) {
-  return timeline.skillLoads.some((s) => s.name === name && s.scope === scope);
-}
-
-
 function forbiddenCheck(timeline) {
   const used = new Set([
     ...[...timeline.subagents.values()].map((s) => s.name),
@@ -206,11 +195,6 @@ function forbiddenCheck(timeline) {
 function topAgentCheck(timeline, expected) {
   const selected = timeline.selectedAgents.filter(Boolean);
   return check('top-agent', selected.includes(expected), selected.length ? `selected ${selected.join(', ')}` : 'no subagent.selected event (session log missing?)');
-}
-
-function skillsCheck(id, timeline, names, scope) {
-  const missing = names.filter((n) => !hasSkill(timeline, n, scope));
-  return check(id, missing.length === 0, missing.length ? `missing ${missing.join(', ')}` : `loaded ${names.join(', ')}`);
 }
 
 function anchorCovers(text, anchor) {
@@ -241,7 +225,6 @@ export function sparringChecks(timeline) {
   return [
     topAgentCheck(timeline, 'sparring-partner'),
     forbiddenCheck(timeline),
-    skillsCheck('review-methods', timeline, REVIEW_METHODS, null),
   ];
 }
 

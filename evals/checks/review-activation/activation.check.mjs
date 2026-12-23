@@ -94,24 +94,6 @@ describe('review-activation suite', () => {
     assert.deepEqual(failed(score('nitcracker', 'nitcracker', dashed)), ['no-em-dash']);
   });
 
-  test('activation sparring: an unloaded review method fails', () => {
-    const drop = (events) => events
-      .filter((e) => !(e.type === 'skill.invoked' && e.data.name === 'test-analysis'))
-      .map((e) => (e.data?.toolCallId === 's-call-test-analysis' && e.type === 'tool.execution_complete' ? { ...e, data: { ...e.data, success: false } } : e));
-    const result = score('sparring-partner', 'sparring-partner', drop);
-    assert.deepEqual(failed(result), ['review-methods']);
-    assert.match(result.checks.find((c) => c.id === 'review-methods').detail, /test-analysis/);
-  });
-
-  test('activation sparring: a skill reported as not found does not count as loaded', () => {
-    const notFound = (events) => events
-      .filter((e) => !(e.type === 'skill.invoked' && e.data.name === 'design-analysis'))
-      .map((e) => (e.data?.toolCallId === 's-call-design-analysis' && e.type === 'tool.execution_complete'
-        ? { ...e, data: { ...e.data, toolTelemetry: { properties: { found: 'false' }, restrictedProperties: { skillName: 'design-analysis' } } } }
-        : e));
-    assert.deepEqual(failed(score('sparring-partner', 'sparring-partner', notFound)), ['review-methods']);
-  });
-
   test('activation rubber-duck: dispatching the built-in reviewer fails every arm', () => {
     const duck = (events) => [...events, { type: 'tool.execution_start', data: { toolCallId: 'duck', toolName: 'task', arguments: { agent_type: 'rubber-duck' } }, id: 'duck-1' }];
     for (const armId of ['nitcracker', 'sparring-partner']) {

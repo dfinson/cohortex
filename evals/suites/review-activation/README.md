@@ -35,7 +35,7 @@ Every arm must pass these checks: the trial status is `completed`, there is top-
 | Arm | Additional checks |
 | --- | --- |
 | `nitcracker` | `subagent.selected` names the-nitcracker. The output has an H1 title before a `---` appendix and includes a `**Anchor:** <file>, RIGHT, line N` that covers each expected defect line. |
-| `sparring-partner` | `subagent.selected` names sparring-partner. The top-level agent loaded `technical-investigation`, `design-analysis`, `test-analysis` and `evidence-verification`. |
+| `sparring-partner` | `subagent.selected` names sparring-partner. Its review methods are written into the agent, so no skill load is required. |
 
 The primary score is `activation`: 1 when every check passes, otherwise 0.
 
