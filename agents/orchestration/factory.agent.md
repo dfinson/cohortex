@@ -329,7 +329,17 @@ structure for the use case.
    selection, for example `task` with `agent_type: "implementation-worker"`
    when available. Use isolated worktrees for separate concurrent lanes and
    keep dependent work behind its actual prerequisite. Factory coordinates integration and
-   checks. On approval,
+   checks. Every worker handoff lists the lane's acceptance criteria and
+   marks which ones the human marked critical; never invent a critical
+   marking. For a critical criterion the worker writes the failing test
+   first, commits it, then implements and records both the failing and the
+   passing run. When the approved gate contract applies, also pass the exact
+   absolute command for the installed `spec-delivery` gate helper
+   (`gate.py apply --request <scratch-request.json>`) and the request fields
+   it takes (`base`, `paths`, `tests`, `checks`, `files`, `message`, optional
+   `lane` and `introduced`), because the worker does not load skills.
+   Documentation-only lanes get diff review, not invented failing tests.
+   On approval,
    reload the approved revision and the decision from the review store (or
    the approved brief, or the request for a Direct change) and the run
    record, not from conversation history. Pass each worker the approval
