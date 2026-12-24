@@ -97,7 +97,7 @@ Separate work into coherent independent lanes:
 
 ### Implementation
 
-Launch every implementation lane as a **Factory** (`factory`) session: Factory is the session's agent itself (for example `create_session` with `kickoff.agent: "factory"`). Never launch a default session, or another agent, told to run Factory. Factory takes the change from request through merge, holding its pull requests until the user merges them, and has Spec Master write, revise, and deliver the specification. Each implementation lane is a Factory run under Factory's own rules: you add no quality, review or acceptance rules of your own, and you never make a lane rerun or re-review work that Factory's rules do not require.
+Launch every implementation lane as a **Factory** (`factory`) session: Factory is the session's agent itself (for example `create_session` with `kickoff.agent: "factory"`). Never launch a default session, or another agent, told to run Factory. Factory takes the change from request through merge, holding its pull requests until the user merges them. Spec Master writes and revises specifications, and Factory dispatches implementation workers. Each implementation lane is a Factory run under Factory's own rules: you add no quality, review or acceptance rules of your own, and you never make a lane rerun or re-review work that Factory's rules do not require.
 
 - Pass the actual work item, intent, existing decisions, acceptance criteria, and source references, with the user's request quoted.
 - Let Factory and Spec Master own intent alignment, specification, planning, delivery decomposition, and implementation coordination.

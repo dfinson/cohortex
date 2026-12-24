@@ -15,6 +15,7 @@ Choose an agent for its role. Ask your current agent to load a skill when you ne
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/code-review/the-nitcracker.agent.md">the-nitcracker</a><p>Read Sparring Partner's review as an explanation of the change and ready-to-post comments.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/context/memory-manager.agent.md">Memory Manager</a><p>Migrate Basic Memory notes into Hindsight and administer memory banks.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/orchestration/spec-master.agent.md">Spec Master</a><p>Develop a reviewable specification and incorporate contextual feedback.</p></li>
+<li><a href="https://github.com/dfinson/cohortex/blob/main/agents/engineering/implementation-worker.agent.md">Implementation Worker</a><p>Implement an approved bounded change or delivery lane.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/orchestration/factory.agent.md">Factory</a><p>Take a change from request and approval through implementation, independent review and an open pull request, on its own.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/orchestration/foreman.agent.md">Foreman</a><p>Coordinate several Factory lanes at once. Its dashboard is an optional add-on.</p></li>
 <li><a href="https://github.com/dfinson/cohortex/blob/main/agents/orchestration/experiment-director.agent.md">Experiment Director</a><p>Compare prompts, skills, agents and workflows through controlled experiments.</p></li>
