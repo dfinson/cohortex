@@ -181,6 +181,8 @@ waiting decision. It is JSON with these fields:
   failure `signature` and `status`;
 - `journeys`: each with `name`, `risk`, `result` (`passed`, `failed`,
   `not run` or `passed against a twin`) and the `revision` it ran on;
+- `lanes`: each lane's outcome, base, dependencies and readiness, edit
+  ownership, shared interfaces, verification and integration owner;
 - `pendingDecision`: the question waiting on the user, with the revision it
   binds;
 - `shadowLand`: what an auto-land policy would have done at the pull
@@ -264,20 +266,17 @@ feedback given so far on this specification. A coordinator's or
 reviewer's checklist, outline or suggested format (for example "a short list
 of files, one-line rules") is input for Spec Master to weigh, never a content
 shape the specification must take. Spec Master decides the page's content and
-structure under its own template.
+structure for the use case.
 
 ## Stages
 
-1. **Specify.** Run Spec Master to write the specification with
-   `design-writing` and the `spec-delivery` specification template. Brief it
+1. **Specify.** Run Spec Master to write the specification. Brief it
    with the user's exact request and accepted decisions with their source
    identities, passed through the host's exact-message handoff or an exact
    source record the recipient can open, never an authored paraphrase or a
-   replay of the whole conversation, plus a spec workspace directory. Require
-   the Hugo spec site with
-   `spec-delivery`'s `references/collaborative-review.md` (commenting on).
-   Only the user, or a tracker template the user's work requires, can change
-   that format. For a bug, Spec Master reproduces it while drafting, so the
+   replay of the whole conversation, plus a spec workspace directory. Let it
+   choose the HTML reading experience and preserve collaborative review.
+   Honor the user's chosen destination. For a bug, Spec Master reproduces it while drafting, so the
    specification opens with the reproduction.
 2. **Obtain user approval.** Spec Master performs its one author-owned final
    intent-alignment pass before presenting the initial specification and
@@ -309,21 +308,34 @@ structure under its own template.
    new revision returns to Spec Master's final check and this user review,
    including a restructured, reordered or substantially shortened page even
    when its meaning is unchanged. Once the
-   revision is approved, pass a chat approval to Spec Master, which takes its
-   served review down at once (the collaborative review reference's approval
-   rules). When it reports the review closed, continue
+   revision is approved in chat, relay that approval to Spec Master after
+   recording the close note. For page approval, use the watcher record rather
+   than inventing a chat approval. Spec Master takes the served review down at
+   once under the collaborative review reference's approval rules. When it
+   reports the review closed, continue
    this authorized Factory run at stage 3 without
    a second routine implementation-approval gate. Recording approval is not the
    end of the delivery run.
-3. **Implement.** Spec Master delivers the approved revision under
-   `spec-delivery`, which owns test-first evidence, checks and final
-   integration. A bounded change stays one owner and one patch. On approval,
+3. **Implement.** Factory owns delivery and integration. Have Spec Master
+   define lanes for a specification-backed change, and apply the same lane
+   selection to a Direct or Brief change. Default to one implementation
+   worker and one patch. Split only when independently demonstrable outcomes
+   can proceed without unresolved shared interfaces, state or other actual
+   prerequisites, and the benefit outweighs coordination and integration.
+   Separate files or available workers alone do not justify a split. Record
+   each lane's approved outcome, base, dependencies and readiness, edit
+   ownership, shared interfaces, verification and integration owner.
+   Launch each ready lane with the host's `implementation-worker` agent
+   selection, for example `task` with `agent_type: "implementation-worker"`
+   when available. Use isolated worktrees for separate concurrent lanes and
+   keep dependent work behind its actual prerequisite. Factory coordinates integration and
+   checks. On approval,
    reload the approved revision and the decision from the review store (or
    the approved brief, or the request for a Direct change) and the run
-   record, not from conversation history. Pass Spec Master the approval
+   record, not from conversation history. Pass each worker the approval
    through the host's exact-message handoff or an exact source record it can
    open, never an authored quote (for a Direct change, the user's request
-   through the same handoff, which `spec-delivery` accepts as the approval).
+   through the same handoff).
    Before the handoff, record a baseline: on a checkout of the base revision
    without the change, run lint and the affected suites, and record the
    failures that already exist in the run record's `baseline`, so stage 4

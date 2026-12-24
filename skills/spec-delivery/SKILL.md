@@ -7,9 +7,10 @@ description: Coordinate approved spec-backed delivery while preserving intent. F
 
 ## Contract and authority
 
-For specification-only requests, use design-writing and
-`references/spec-template.md`, then stop at a human-reviewable specification
-and any requested review cycle. Load `references/collaborative-review.md` for
+For specification-only requests outside Spec Master, use design-writing and
+`references/spec-template.md`. Spec Master selects its own HTML reading
+experience. Stop at a human-reviewable specification and any requested review
+cycle. Load `references/collaborative-review.md` for
 every human specification site: commenting is always on, and sharing or
 feedback incorporation follows its contract. Its "Open the owner's review
 copy" section owns the private launch-link handoff, browser verification and
@@ -18,15 +19,16 @@ Watch for feedback only with the
 bundled `scripts/review-watcher.mjs` as that reference describes; never write
 your own watcher.
 Before reviewing a specification's content or requesting its approval, check
-its artifact contract. The required format is a Markdown source set with Hugo
+its artifact contract. For a Spec Master site, its agent chooses the HTML
+experience and preserves the collaborative review contract. For other sites,
+the required format is a Markdown source set with Hugo
 shortcodes, built by Hugo with Starlight's look carried over, as design-writing's
 visual specification guidance describes, unless
 the user, or a tracker template the user's work requires, chose another. For
-the reading site, check a locally served build of the reviewed revision,
+every reading site, check a locally served build of the reviewed revision and
 working commenting (the comment control renders and the feedback store is
-recorded), a left-hand table of contents only when it has two or more
-entries (one hamburger on mobile, no right-hand list), full-width content and
-light/dark appearance. For a
+recorded). Apply the remaining visual template checks only to the non-Spec
+Master path. For a
 user-chosen conversation-only or tracker format, check that destination's own
 contract and comment mechanism. A nonconforming deliverable is a finding that
 blocks approval. A path chosen by a delegating agent never changes the
@@ -107,9 +109,11 @@ Approval does not authorize merging a PR or final human acceptance.
 
 One bounded change normally has one owner and one reviewable patch in the
 existing worktree. Record its intended target, product base, selected scope and
-checks. Split into delivery lanes only for a concrete independent outcome,
-review/deployment risk or genuine dependency, within the user's constraints.
-The number of research headings or available agents is not a reason to split.
+checks. Split into delivery lanes when independently demonstrable outcomes can
+proceed without unresolved shared prerequisites and the benefit outweighs
+coordination and integration. Account for review or deployment risk and
+genuine dependencies. The number of research headings or available agents is
+not a reason to split.
 
 Recheck proportionality before fan-out when a modest objective produces many
 abstractions, services, persistent stores, PRs or clarification questions.
@@ -135,8 +139,9 @@ accountable for expansion.
 The following concurrency rules apply after a delivery split is justified.
 Maximize safe concurrency. Start every ready independent lane before waiting.
 An acyclic graph's hard edges need an unavailable producer contract or
-demonstrated ordering invariant. Existing generic contracts, logical flow,
-shared files and separate schema regions alone do not create one. Agree
+demonstrated ordering invariant. Shared files alone do not create one, but
+shared interfaces, schemas, state and host resources can create real ordering
+or integration hazards even across different files. Agree
 interfaces and coordinate actual overlap and migration hazards. Start consumers
 as soon as their required producer contract is available and its prerequisite
 checks pass, including on an unmerged PR. Do not wait for final acceptance or

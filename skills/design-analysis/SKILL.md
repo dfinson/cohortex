@@ -13,6 +13,10 @@ Make the decision and its consequences understandable, then recommend a directio
 
 1. Establish the intended behavior, constraints, confirmed decisions, and criteria that distinguish success from failure. Inspect existing solutions and contracts before proposing new abstractions or dependencies.
 2. Identify credible alternatives when they differ materially. Trace their implications for producers and consumers, data validity, state transitions, error recovery, concurrency, operations, and migration as relevant.
+   Apply SOLID proportionately: examine responsibility boundaries,
+   substitutability, focused interfaces and dependency direction when they
+   affect the decision. Do not introduce abstractions merely to satisfy a
+   principle.
 3. Separate internal contradictions and demonstrated failures from tradeoffs. A documented, deliberate tradeoff is not automatically a defect. A missing requirement is an evidence gap until its applicability is established.
 4. Examine costly-to-reverse decisions, hidden assumptions, and the evidence that would change the recommendation. Seek a counterexample to the favored approach.
 5. Recommend a direction with its consequences when supported. When the choice depends on missing user priorities, identify the concrete decision and what would settle it.
