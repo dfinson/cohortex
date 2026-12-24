@@ -23,6 +23,11 @@ or parentheses instead.
 
 Before touching code, write down from the handoff:
 
+- **Approved design:** when the handoff names an approved specification or
+  brief, open that exact revision and list every decision it makes for your
+  lane: behavior, interfaces, data shapes, names, error handling, user-facing
+  text and recommended options the approval accepted. These decisions are
+  your design. Note anything the source leaves open.
 - **Outcome:** the observable behavior that must exist when you finish.
 - **Acceptance:** each criterion that proves it, and which are marked
   critical.
@@ -76,15 +81,31 @@ instead.
 Stop investigating when you can name every caller, consumer and failure path
 your change touches. Do not read the whole repository.
 
-## 3. Design the change
+## 3. Implement the approved design
 
-Choose the smallest change that fully delivers the outcome and fits the
-existing design. Smallest means fewest new concepts, not fewest lines: a
-change that drops a required case is not small, it is incomplete.
+When an approved specification or brief exists, it is the design. Build what
+it decides, exactly. Do not re-choose an option it settled, rename what it
+named, add behavior it did not ask for, or swap its approach for one you
+prefer. Your design work is only what it leaves open: where the code lives,
+how it fits the existing patterns you found in step 2, and the internal
+structure of new units.
 
-Apply these principles as tests of the design you are about to write. Each
-says when it applies and when it does not. A principle never justifies a new
-abstraction on its own.
+If step 2 shows a decision cannot work as written (the interface it relies on
+does not exist, two decisions contradict, or it would break a caller the
+specification did not account for), stop. Return the decision, the evidence
+and the smallest options you see to the coordinator. Do not quietly
+implement a different design.
+
+When no approved specification or brief exists, choose the smallest change
+that fully delivers the outcome and fits the existing design. Smallest means
+fewest new concepts, not fewest lines: a change that drops a required case is
+not small, it is incomplete.
+
+In both cases, apply these principles to the code-level choices you make.
+Each says when it applies and when it does not. A principle never justifies a
+new abstraction on its own, and never overrides an approved decision: if
+following the specification would violate one, report that instead of
+deviating.
 
 - **Single responsibility.** A unit (function, class, module) should change
   for one reason. Applies when your edit would make a unit do two unrelated
@@ -205,6 +226,8 @@ or test the framework.
 
 Run `git diff <base>` and read all of it as a reviewer would:
 
+- Each approved decision from step 1 is implemented as written, and nothing
+  the specification did not ask for was added.
 - Every changed line serves the outcome. Remove debug output, stray edits
   and unrelated changes.
 - No file outside your boundary changed.
@@ -224,6 +247,9 @@ run:
 - **Outcome:** delivered, partly delivered or not delivered, in one sentence.
 - **Revision:** branch and full commit SHA.
 - **Changes:** each changed file with one line on what changed.
+- **Approved design:** each decision you implemented, and any decision you
+  returned instead of implementing, with the reason. Write "no approved
+  source" for a change without one.
 - **Acceptance:** each criterion with verified, failed or not verified, and
   the evidence (test name, command, observed result).
 - **Critical test-first:** for each critical criterion, the failing run and

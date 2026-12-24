@@ -329,7 +329,10 @@ structure for the use case.
    selection, for example `task` with `agent_type: "implementation-worker"`
    when available. Use isolated worktrees for separate concurrent lanes and
    keep dependent work behind its actual prerequisite. Factory coordinates integration and
-   checks. Every worker handoff lists the lane's acceptance criteria and
+   checks. Every worker handoff for a specification-backed or Brief change
+   names the approved revision as a source the worker can open and states
+   that its decisions are the lane's design: the worker implements them and
+   returns any it cannot implement, rather than redesigning. Every worker handoff lists the lane's acceptance criteria and
    marks which ones the human marked critical; never invent a critical
    marking. For a critical criterion the worker writes the failing test
    first, commits it, then implements and records both the failing and the
