@@ -17,7 +17,7 @@ function printPlan(options) {
   console.log(`Tools: system packages=yes playwright=yes hyperframes=yes demo=yes codeburn=${codeburn} external skills=yes`);
   console.log("Package installation can request elevation.");
   console.log(`Agents: ${options.agents.join(", ")}`);
-  console.log(`Skills: all bundled skills${includesMemorySkill(options) ? "" : " except cohortex-memory-capture"}.`);
+  console.log(`Skills: all bundled skills${includesMemorySkill(options) ? "" : " except the memory skills"}.`);
   console.log(`Memory read-side rule: ${on(includesReadSide(options))}.`);
   console.log("PR description rule: yes.");
   if (options.agents.includes("factory")) console.log("Factory turn-end check: yes. A run that reports done over a failing or pending relevant check is refused once.");

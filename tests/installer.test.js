@@ -58,7 +58,7 @@ test("Windows command helpers suppress child consoles at process creation", {
 
 test("agents and skills are discovered from the package", () => {
   const agents = discoverAgents();
-  for (const name of [...reviewAgents, "memory-manager", "spec-master", "experiment-director"]) assert.ok(agents.has(name), name);
+  for (const name of [...reviewAgents, "spec-master", "experiment-director"]) assert.ok(agents.has(name), name);
   const withMemory = skillFiles({ includeMemory: true });
   const withoutMemory = skillFiles({ includeMemory: false });
   assert.ok(withMemory.includes("cohortex-memory-capture/SKILL.md"));

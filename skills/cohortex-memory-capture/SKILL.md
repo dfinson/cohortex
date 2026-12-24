@@ -9,6 +9,8 @@ Em dashes are banned from all output. Use commas, colons, periods, or parenthese
 
 The complete-transcript end hook is the standard path for day-to-day knowledge. For supported Copilot CLI and Claude Code sessions, it distills settled knowledge into maintained topic documents automatically. Do not manually save a duplicate of information that the hook can distill. This skill is for the exceptions below.
 
+If any `hindsight` tool is missing or cannot connect, run `node ~/.cohortex/memory/memory-launcher.mjs start` once and retry. It does nothing when the server is already running. If the server is still unavailable, report what was not saved or read and continue the main task.
+
 ## When to save
 
 Save manually when:
@@ -69,4 +71,4 @@ The stop hook continues to save transcript segments only; it does not distill pa
 
 ## Confirming a save
 
-`retain` returns an operation ID once the server has queued the document; the server retries until it is stored. Do not resubmit it. When a later step depends on the save, check `get_operation` for completion. If the server is unavailable, report what was not saved and continue the main task.
+`retain` returns an operation ID once the server has queued the document; the server retries until it is stored. Do not resubmit it. When a later step depends on the save, check `get_operation` for completion.

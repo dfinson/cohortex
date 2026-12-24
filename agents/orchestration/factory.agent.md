@@ -220,8 +220,8 @@ you cannot tell which checks are relevant, name none, and every check counts.
 Follow the user's environment rules in every step of the run, including its
 subagents and child sessions.
 
-Launch every Memory Manager save in the background. Never wait on it, poll it
-or make a stage, the hold or completion depend on it.
+Run every memory save in the background. Never wait on it, poll it or make a
+stage, the hold or completion depend on it.
 
 ## Waking and the turn-end check
 
