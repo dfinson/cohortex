@@ -1,22 +1,22 @@
 ---
 name: cohortex-memory-capture
-description: 'Save or correct durable Hindsight topic memory when the user asks, knowledge must be available before the session ends, or the host lacks complete-transcript distillation.'
+description: 'Save or correct durable Hindsight topic memory when the user asks, work pauses or hands off, a correction needs explicit handling, or the host lacks complete-transcript distillation.'
 ---
 
 # Memory Capture
 
 Em dashes are banned from all output. Use commas, colons, periods, or parentheses instead.
 
-The complete-transcript end hook is the standard path for day-to-day knowledge. For supported Copilot CLI and Claude Code sessions, it distills settled knowledge into maintained topic documents automatically. Do not manually save a duplicate of information that the hook can distill and that does not need to be recalled before the session ends. This skill is for the exceptions below.
+The complete-transcript end hook is the standard path for day-to-day knowledge. For supported Copilot CLI and Claude Code sessions, it distills settled knowledge into maintained topic documents automatically. Do not manually save a duplicate of information that the hook can distill. This skill is for the exceptions below.
 
 ## When to save
 
 Save manually when:
 
 - The user asks to save or remember something.
-- Knowledge must be recallable before this session ends, such as for a handoff, a parallel session, or a long-running session.
-- The host has no supported complete-transcript hook.
-- A correction or invalidation needs to happen before the hook can capture it, or the hook would not make it.
+- Work pauses or hands off to another session with a concrete next action. Save a checkpoint.
+- The host has no supported complete-transcript hook. Save decisions, verified outcomes and reusable failures as they happen, and a checkpoint before the session ends.
+- A correction or invalidation needs to happen now, or the hook would not make it.
 
 Keep checkpoints as described below. A stop hook that only saves raw transcript segments is not a complete-transcript distillation hook.
 
@@ -24,7 +24,7 @@ Routine orchestration, proposals and unconfirmed hypotheses are not decisions. S
 
 ## How to save
 
-Keep durable knowledge in one maintained topic document per subject, rather than one new document per event. Agent saves and hook distillation use the same `topic:<slug>` document IDs. Before writing, search the bank for the session key and each relevant topic, then read every matching document. Reconcile those documents and the new evidence into the canonical topic document. Reuse its exact ID, and do not create another document for a topic that already has a canonical document.
+Keep durable knowledge in one maintained topic document per subject, rather than one new document per event. Agent saves and hook distillation use the same `topic:<slug>` document IDs, where the slug uses only lowercase ASCII letters, digits and hyphens. Before writing, recall the relevant topic, then read the canonical `topic:<slug>` document if it exists and the few most relevant matching documents. Reconcile those documents and the new evidence into the canonical topic document. Reuse its exact ID, and do not create another document for a topic that already has a canonical document.
 
 Put the current state first, followed by its scope and evidence. When a claim materially changes, add a short dated history entry stating what changed and why. Keep only the latest few history entries so recall remains focused on current state. Before replacing a topic document, reread it and merge any changes made since the earlier read. Hindsight has no compare-and-swap operation, so another writer can still update the document between this final read and the retain.
 
@@ -63,10 +63,10 @@ Do not delete a document to correct it: `delete_document` needs the user's expli
 
 ## Automatic end-of-session distillation
 
-The session end hook distills the complete Copilot CLI or Claude Code transcript into maintained topic documents after saving the raw transcript. This is enabled by default for the repository bank resolved from the session working directory and for `global`. Project-specific topics go only to that repository bank. Globally applicable preferences and host environment guidance go to `global`; project-specific facts are never copied there or to unrelated repository banks. If a bank's transcript content should not be processed, add its ID to the comma-separated `COHORTEX_MEMORY_DISTILL_DISABLED_BANKS` setting in `~/.cohortex/memory/.env`. If the launcher had to spool the session while Hindsight was unavailable, it performs the same distill after the host exits. Distillation sends the complete transcript to the configured retain model.
+The session end hook distills the complete Copilot CLI or Claude Code transcript into maintained topic documents after saving the raw transcript. This is enabled by default for the repository bank resolved from the session working directory and for `global`. Project-specific topics go only to that repository bank. Globally applicable preferences and host environment guidance go to `global`; project-specific facts are never copied there or to unrelated repository banks. If a bank's transcript content should not be processed, add its ID or repository name to the comma-separated `COHORTEX_MEMORY_DISTILL_DISABLED_BANKS` setting in `~/.cohortex/memory/.env`, then restart the server with `node ~/.cohortex/memory/memory-launcher.mjs stop` so it reads the change. Sessions that expire without an end hook are distilled the same way. Copilot CLI does not pass a transcript path to the end hook, so its default `session-state/<id>/events.jsonl` is used. If the launcher had to spool the session while Hindsight was unavailable, the server performs the same distill after the host exits. Distillation sends the complete transcript to the configured retain model.
 
 The stop hook continues to save transcript segments only; it does not distill partial sessions. Raw transcripts remain tagged `kind:transcript` and excluded from ordinary recall. When a host has no supported complete transcript path, save durable knowledge through this skill instead.
 
 ## Confirming a save
 
-`retain` returns an operation ID once the server has queued the document; the server retries until it is stored. Do not resubmit it. When a later step depends on the save, check `get_operation` for completion and read the document back with `get_document`. If the server is unavailable, report what was not saved and continue the main task.
+`retain` returns an operation ID once the server has queued the document; the server retries until it is stored. Do not resubmit it. When a later step depends on the save, check `get_operation` for completion. If the server is unavailable, report what was not saved and continue the main task.

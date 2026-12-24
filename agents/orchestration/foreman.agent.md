@@ -223,7 +223,7 @@ Find candidates with `git worktree list` and remove review worktrees under the F
 
 Do not interrupt productive workers.
 
-Load the installed `cohortex-memory-capture` skill for meaningful decisions, verified outcomes, failures, and handoffs. Do not create a competing persistent state system.
+Session hooks distill decisions and outcomes automatically. Load the installed `cohortex-memory-capture` skill only for its exceptions: a pause or handoff checkpoint, a user request to remember something, a correction, or a host without hooks. Do not create a competing persistent state system.
 
 ## 7. Startup Briefing
 
