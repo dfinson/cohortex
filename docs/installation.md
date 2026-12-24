@@ -97,7 +97,7 @@ Cohortex installs a local [Hindsight](https://github.com/vectorize-io/hindsight)
 
 Codex runs a hook only after you trust it in `/hooks`, and asks again after the hooks change, for example after a reinstall that updates them. A session that starts while the server is down is recorded before the server starts, so its transcript is still saved when the assistant exits, even if the server was still starting when that session's other hooks ran.
 
-Assistants without hooks reach the same server over HTTP and save through the memory capture skill. Their memory tools work while the server is running, which a hooked session or `node ~/.cohortex/memory/memory-launcher.mjs start` takes care of. The installed memory rule tells agents on these hosts to run that command themselves when the memory tools cannot connect. For Windsurf, the installer adds that rule to `~/.codeium/windsurf/memories/global_rules.md` and leaves the file's other content unchanged. Cursor keeps its user rules in a settings store, so there the instruction comes only from the Memory Manager agent. Claude Desktop supports only local process servers, so the installer skips it.
+Assistants without hooks reach the same server over HTTP and save through the memory capture skill. Their memory tools work while the server is running, which a hooked session or `node ~/.cohortex/memory/memory-launcher.mjs start` takes care of. The installed memory rule tells agents on these hosts to run that command themselves when the memory tools cannot connect. For Windsurf, the installer adds that rule to `~/.codeium/windsurf/memories/global_rules.md` and leaves the file's other content unchanged. Cursor keeps its user rules in a settings store, so there the instruction comes only from the memory capture skill. Claude Desktop supports only local process servers, so the installer skips it.
 
 Nothing runs at login: the server starts on first use and stops after 10 minutes with no session, no memory call, no pending saves and no tidy pass in flight. Every memory call counts as activity, and a stop waits for calls still in progress, so it never cuts one off. Documents not yet tidied wait until the server next runs. A hooked session stays open while its assistant is running, however long it sits idle. When the assistant process cannot be identified, as for the hooked assistants other than Copilot CLI on Windows, where the hook runs under a shell that exits with it, the session ends at its session end hook or after two hours without activity. A session that ends by expiry is distilled the same way as one that reached its end hook.
 
@@ -121,7 +121,7 @@ For Copilot CLI and Claude Code, the end hook distills complete transcripts into
 
 ### Upgrading from Basic Memory
 
-The installer stops and removes the Basic Memory service, its queue proxy, its `basic-memory` registration and its upstream skills. Your Basic Memory note folders stay on disk unchanged. To move the notes agents still read into Hindsight, ask Memory Manager to migrate them; everything else remains as a read-only archive.
+The installer stops and removes the Basic Memory service, its queue proxy, its `basic-memory` registration and its upstream skills. Your Basic Memory note folders stay on disk unchanged. To move the notes agents still read into Hindsight, ask any agent to load the Basic Memory migration skill and migrate them; everything else remains as a read-only archive.
 
 ### Verify memory
 
