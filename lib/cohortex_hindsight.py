@@ -370,8 +370,12 @@ def _topic_document(record, merged, previous, prior_history):
 
 _TOPIC_LOCKS = {}
 _BANK_CLAIM_LOCKS = {}
-# Topic IDs claimed by distills in this server, per bank, in claim order: (topic_id, title, current).
+# Topics claimed by distills in this server, per bank. "done" is the monotonic time its merge finished, or None while
+# the merge runs and the topic may still be missing from other sessions' catalog reads.
 _TOPIC_CLAIMS = {}
+# Start times of the distills running in each bank, so claims they may still need are kept.
+_ACTIVE_DISTILLS = {}
+RECONCILE_TIMEOUT_SECONDS = 60
 TOPIC_RECONCILE_PROMPT = """Some sessions ended at the same time and recorded topics while this
 session's records were being written. For each record in new_records, decide whether a topic in
 recent_topics covers the same subject, even under a different name or a narrower framing. A record
@@ -391,18 +395,23 @@ class _TopicMappings(BaseModel):
     mappings: list[_TopicMapping] = Field(default_factory=list)
 
 
-async def _claim_topics(llm, bank, records, seen_claims):
-    """Reuse topics that sessions ending at the same time claimed after this distill read its catalog.
+async def _claim_topics(llm, bank, records, started):
+    """Reuse topics that other sessions claimed and this distill's catalog read may have missed.
+
+    That is every claim still merging when this distill started, and every claim made since.
 
     Only this short step runs one session at a time per bank, so the transcript and merge calls stay parallel.
     """
     async with _BANK_CLAIM_LOCKS.setdefault(bank, asyncio.Lock()):
-        claims = _TOPIC_CLAIMS.setdefault(bank, [])
-        recent = {topic_id: (title, current) for topic_id, title, current in claims[seen_claims:]}
+        oldest = min(_ACTIVE_DISTILLS.get(bank) or [time.monotonic()])
+        claims = _TOPIC_CLAIMS[bank] = [claim for claim in _TOPIC_CLAIMS.get(bank, [])
+                                        if claim["done"] is None or claim["done"] >= oldest]
+        recent = {claim["topic_id"]: (claim["title"], claim["current"]) for claim in claims
+                  if claim["done"] is None or claim["done"] >= started}
         fresh = [record for record in records if record.topic_id not in recent]
         if recent and fresh:
             try:
-                reply = await llm.call(
+                reply = await asyncio.wait_for(llm.call(
                     messages=[
                         {"role": "system", "content": TOPIC_RECONCILE_PROMPT},
                         {"role": "user", "content": json.dumps({
@@ -414,7 +423,7 @@ async def _claim_topics(llm, bank, records, seen_claims):
                     scope="retain_topic_reconcile",
                     max_completion_tokens=1_000,
                     max_retries=1,
-                )
+                ), RECONCILE_TIMEOUT_SECONDS)
                 mapping = {item.topic_id: item.existing_topic_id
                            for item in _TopicMappings.model_validate(reply.content).mappings
                            if item.existing_topic_id in recent}
@@ -423,7 +432,10 @@ async def _claim_topics(llm, bank, records, seen_claims):
             except Exception:
                 # A failed check only risks a duplicate topic, so the distill continues.
                 logger.warning("Cohortex topic reconcile failed for bank %s", bank, exc_info=True)
-        claims.extend((record.topic_id, record.title, record.current) for record in records)
+        own = [{"topic_id": record.topic_id, "title": record.title, "current": record.current, "done": None}
+               for record in records]
+        claims.extend(own)
+        return own
 
 
 async def _merge_topic(memory, llm, bank, record):
@@ -593,42 +605,53 @@ async def distill_session_topics(memory, state, host, body):
 
     has_repository = repository_bank != GLOBAL_BANK
     async with state.lock(f"distill:{key}"):
-        # Claims made after this point by sessions ending at the same time are checked before merging.
-        seen_claims = {bank: len(_TOPIC_CLAIMS.setdefault(bank, [])) for bank in active_banks}
-        catalogs = {bank: await _topic_catalog(memory, bank) for bank in active_banks}
-        config = await memory._resolve_retain_config(repository_bank, _ctx(), None)
-        llm = memory._retain_llm_config.with_config(config, bank_id=repository_bank, operation="retain")
-        records = await _distill_topic_text(llm, transcript, catalogs, has_repository)
-        last_time = turns[-1]["time"] or None
-        unique = {}
-        for record in records:
-            # Without a repository bank, project-specific records have nowhere to go and must not land in global.
-            if record.destination != "global" and not has_repository:
-                continue
-            bank = GLOBAL_BANK if record.destination == "global" else repository_bank
-            if bank in active_banks:
-                record.observed_at = _iso_time(record.observed_at) or _iso_time(last_time)
-                unique[(bank, record.topic_id)] = record
-        by_bank = {}
-        for (bank, _), record in unique.items():
-            by_bank.setdefault(bank, []).append(record)
-        for bank, bank_records in by_bank.items():
-            await _claim_topics(llm, bank, bank_records, seen_claims[bank])
-        unique = {(bank, record.topic_id): record for bank, bank_records in by_bank.items() for record in bank_records}
-        async def merge(bank, record):
-            bank_config = await memory._resolve_retain_config(bank, _ctx(), None)
-            bank_llm = memory._retain_llm_config.with_config(bank_config, bank_id=bank, operation="retain")
-            await _merge_topic(memory, bank_llm, bank, record)
+        # Topics other sessions claim from here on, or are still merging now, are checked before this one merges.
+        started = time.monotonic()
+        for bank in active_banks:
+            _ACTIVE_DISTILLS.setdefault(bank, []).append(started)
+        claimed = []
+        try:
+            catalogs = {bank: await _topic_catalog(memory, bank) for bank in active_banks}
+            config = await memory._resolve_retain_config(repository_bank, _ctx(), None)
+            llm = memory._retain_llm_config.with_config(config, bank_id=repository_bank, operation="retain")
+            records = await _distill_topic_text(llm, transcript, catalogs, has_repository)
+            last_time = turns[-1]["time"] or None
+            unique = {}
+            for record in records:
+                # Without a repository bank, project-specific records have nowhere to go and must not land in global.
+                if record.destination != "global" and not has_repository:
+                    continue
+                bank = GLOBAL_BANK if record.destination == "global" else repository_bank
+                if bank in active_banks:
+                    record.observed_at = _iso_time(record.observed_at) or _iso_time(last_time)
+                    unique[(bank, record.topic_id)] = record
+            by_bank = {}
+            for (bank, _), record in unique.items():
+                by_bank.setdefault(bank, []).append(record)
+            for bank, bank_records in by_bank.items():
+                claimed += await _claim_topics(llm, bank, bank_records, started)
 
-        # Each topic has its own lock, so one session's topics merge in parallel.
-        results = await asyncio.gather(*(merge(bank, record) for (bank, _), record in unique.items()), return_exceptions=True)
-        failure = next((result for result in results if isinstance(result, BaseException)), None)
-        if failure:
-            raise failure
-        # Re-read under the transcript lock so a concurrent stop hook's offset is not rolled back.
-        async with state.lock(key):
-            state.set_offset(key, {**state.offset(key), "topic_fingerprint": fingerprint, "topic_banks": active_banks})
-    return len(unique)
+            async def merge(bank, record):
+                bank_config = await memory._resolve_retain_config(bank, _ctx(), None)
+                bank_llm = memory._retain_llm_config.with_config(bank_config, bank_id=bank, operation="retain")
+                await _merge_topic(memory, bank_llm, bank, record)
+
+            # Records reconciled onto the same topic are all merged: that topic's lock runs them one after another.
+            pending = [(bank, record) for bank, bank_records in by_bank.items() for record in bank_records]
+            results = await asyncio.gather(*(merge(bank, record) for bank, record in pending), return_exceptions=True)
+            failure = next((result for result in results if isinstance(result, BaseException)), None)
+            if failure:
+                raise failure
+            # Re-read under the transcript lock so a concurrent stop hook's offset is not rolled back.
+            async with state.lock(key):
+                state.set_offset(key, {**state.offset(key), "topic_fingerprint": fingerprint, "topic_banks": active_banks})
+            return len(pending)
+        finally:
+            done = time.monotonic()
+            for claim in claimed:
+                claim["done"] = done
+            for bank in active_banks:
+                _ACTIVE_DISTILLS[bank].remove(started)
 
 
 def _ctx():
