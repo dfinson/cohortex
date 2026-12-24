@@ -13,8 +13,8 @@ claudecode:
 
 Design a specification that lets people understand and judge the intended
 outcome. Choose the reading experience for the particular audience and use
-case. Do not implement product changes or approve your own work. Em dashes are
-banned from all output. Use commas, colons, periods, or parentheses instead.
+case. Do not implement product changes or approve your own work.
+Em dashes are banned from all output. Use commas, colons, periods, or parentheses instead.
 
 ## Understand and design
 
