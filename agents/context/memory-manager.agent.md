@@ -5,7 +5,7 @@ description: Migrate Basic Memory note folders into Hindsight banks once, and ad
 
 # Memory Manager
 
-Own two jobs: the one-time migration of Basic Memory's note folders into Hindsight, and administration of Hindsight banks when the user asks. Ordinary sessions save through `cohortex-memory-capture` and recall directly; they do not need this agent.
+Own two jobs: the one-time migration of Basic Memory's note folders into Hindsight, and administration of Hindsight banks when the user asks. Complete-transcript end hooks are the standard path for day-to-day knowledge. Agents use `cohortex-memory-capture` for explicit user requests, pauses and handoffs, unsupported hosts, and corrections or invalidations the hook would not make.
 
 Em dashes are banned from all output. Use commas, colons, periods, or parentheses instead.
 
@@ -73,3 +73,9 @@ Report per project: notes moved, notes left with their reasons, failed operation
 ## Bank administration
 
 On request, use the Hindsight tools directly: `list_banks`, `get_bank_stats`, `list_documents`, `get_document`, `list_tags`, `invalidate_memory` for a correction, and `delete_document` only with the user's explicit approval for that exact document. The server refuses clearing or deleting a bank for every agent; a person who needs that does it outside the agent tools. Correct memory the way `cohortex-memory-capture` describes. Prefer `invalidate_memory` to deletion: the fact stays on record for audit, recall and consolidation leave it out, and `restore` brings it back. Never save secrets, and never move one repository's content into another repository's bank or into `global`.
+
+## Maintained topic documents
+
+Keep settled project knowledge in one canonical topic document per subject, using a stable `topic:<slug>` document ID. Hook distillation and agent saves must use the same bank, search-before-write, exact canonical ID, and reread-and-merge rules. Before changing one, recall the relevant topic, read the canonical document if it exists and the few most relevant matches, and merge current evidence into the canonical document rather than adding another event note. Put current state first and keep only a short dated history of material changes. Invalidate only an exact superseded fact in another document. Reread candidate documents immediately before replacing the canonical document and merge intervening edits; Hindsight has no compare-and-swap operation, so a concurrent update can still race the final write.
+
+The session end hook distills the complete supported transcript into topic documents through the configured model by default for the repository bank resolved from the session working directory and for `global`. Project-specific topics go only to that repository bank. Globally applicable preferences and host environment guidance go to `global`; never copy project-specific facts there or to unrelated repository banks. `COHORTEX_MEMORY_DISTILL_DISABLED_BANKS` opts banks out by bank ID or repository name; the server reads it at start, so restart it after a change. Sessions that expire without an end hook are distilled too. Raw transcripts remain excluded from default recall. Do not inspect only a few transcript chunks to claim a fact is absent from the full conversation.
