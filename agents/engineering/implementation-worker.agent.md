@@ -81,7 +81,7 @@ instead.
 Stop investigating when you can name every caller, consumer and failure path
 your change touches. Do not read the whole repository.
 
-## 3. Implement the approved design
+## 3. Follow the approved design
 
 When an approved specification or brief exists, it is the design. Build what
 it decides, exactly. Do not re-choose an option it settled, rename what it
