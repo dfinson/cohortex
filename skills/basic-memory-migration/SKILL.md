@@ -11,7 +11,7 @@ Run this only when the user asks. Confirm the source projects and destination ba
 
 ## Access
 
-Use only the Cohortex-installed `hindsight` MCP registration. If its tools are missing or cannot connect, run `node ~/.cohortex/memory/memory-launcher.mjs start` once and retry. If they still fail, report the failure and what was not done.
+Use only the Cohortex-installed `hindsight` MCP registration. Do not stop, repair or query the server or its database another way. Never save credentials, tokens, private keys or secret environment values: leave a note's secret out of its content and report that you did. If its tools are missing or cannot connect, run `node ~/.cohortex/memory/memory-launcher.mjs start` once and retry. If they still fail, report the failure and what was not done.
 
 Basic Memory's note folders are plain Markdown files on disk. Their locations are the `projects` entries in `~/.basic-memory/config.json`. Read them with ordinary file tools. Never edit, move or delete them: after migration they are the archive.
 
@@ -36,6 +36,8 @@ Leave on disk:
 - Notes filed under the wrong project, and profiles of other people.
 
 Select by folder, by revision suffix in the title and by session key, not by note type: most notes are typed plain `note`. A note with appended updates moves as its latest section; an item kept as numbered revisions moves as its latest revision. When the only current statement of a decision sits in an old checkpoint or a misfiled note, move that statement as its own document rather than leaving it behind.
+
+When a bank already has a canonical `topic:<slug>` document for a note's subject, merge the note's current statements into that topic document as the `cohortex-memory-capture` skill describes, instead of retaining a separate copy.
 
 Before writing, list the selection per project with counts of what moves and what stays, and give the user that list.
 
