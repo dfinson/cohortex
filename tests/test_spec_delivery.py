@@ -280,15 +280,14 @@ class ContractTests(unittest.TestCase):
             self.assertIn(requirement, text)
         self.assertNotIn("gate.py merge", text)
         agent = self.read("agents/orchestration/spec-master.agent.md")
-        self.assertIn("PRs are the default review", agent)
-        self.assertIn("explicit\nauthorization", agent)
+        self.assertIn("plan pull requests as the review surface", agent)
+        self.assertIn("require explicit\nauthorization to publish or merge", agent)
 
     def test_specification_mode_does_not_inherit_execution_fields(self):
         agent = self.read("agents/orchestration/spec-master.agent.md")
         delivery = self.read("skills/spec-delivery/SKILL.md")
         writing = self.read("skills/design-writing/SKILL.md")
-        self.assertIn("Specification-only requests do not need execution manifests.", agent)
-        self.assertIn("without adding an execution manifest to a writing-only", agent)
+        self.assertIn("Do not add an execution manifest\nto a specification-only request.", agent)
         self.assertIn("This applies even when this delivery skill was loaded by a caller.", delivery)
         self.assertIn("Agreement on the human specification alone is not execution readiness.", delivery)
         self.assertIn("Before implementation,", delivery)
@@ -310,8 +309,8 @@ class ContractTests(unittest.TestCase):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, template)
         agent = self.read("agents/orchestration/spec-master.agent.md")
-        self.assertIn("Investigate feasibility where it affects the proposal.", agent)
-        self.assertIn("Material\nbehavior or design changes return for review.", agent)
+        self.assertIn("Investigate feasibility\n   where it affects the proposal.", agent)
+        self.assertIn("Material behavior or design changes\nreturn for review.", agent)
 
 
 if __name__ == "__main__":
