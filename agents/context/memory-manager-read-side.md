@@ -19,7 +19,7 @@ Use the `cohortex-memory-capture` skill for the manual-save exceptions above, an
 
 `retain` returns an operation ID once the server has queued the save; the server retries it until it is done. Do not resubmit accepted work. Check `get_operation` only when a later step depends on the save.
 
-On hosts without session hooks nothing starts the server for you. If the `hindsight` tools are missing or cannot connect, run `node ~/.cohortex/memory/memory-launcher.mjs start` once and retry; it does nothing when the server is already running. If the server is still unavailable, continue without memory and report what was not saved.
+On hosts without session hooks nothing starts the server for you. If the `hindsight` tools are missing or cannot connect, run `node ~/.cohortex/memory/memory-launcher.mjs start` once and retry; it does nothing when the server is already running. A host that removed the tools after the server restarted, as Copilot does, does not get them back in the same session; only a new session has them. If the server or its tools are still unavailable, continue without memory and report what was not saved.
 
 When shared reading is disabled, do not automatically retrieve Hindsight context. An explicit user request may still use Hindsight when it is available and enabled.
 

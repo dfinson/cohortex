@@ -79,6 +79,8 @@ TRANSCRIPT_TAG = "kind:transcript"
 NO_TRANSCRIPTS = [{"not": {"tags": [TRANSCRIPT_TAG], "match": "any_strict"}}]
 # Each append re-reads its whole document, so a long session rolls over to a new transcript document.
 TRANSCRIPT_SEGMENT_CHARS = 200_000
+# A transcript range whose save keeps failing is sent this many times in all, then logged and left out.
+TRANSCRIPT_SAVE_TRIES = 3
 # Writes are stored as chunks (HINDSIGHT_API_RETAIN_EXTRACTION_MODE=chunks). The tidy pass re-extracts
 # settled documents with the LLM under this bank strategy, one at a time, while no save is waiting.
 TIDY_STRATEGY = "tidy"
@@ -551,17 +553,22 @@ def _copilot_root():
     return Path(os.environ.get("COPILOT_HOME") or Path.home() / ".copilot")
 
 
+def _claude_root():
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+
+
 def _transcript_path(host, session, body, saved):
-    """The transcript this hook may read: the hook's own path, the one recorded at /stop, or Copilot's default location."""
+    """The transcript this hook may read: the hook's own path, the one recorded at /stop, or the host's default location."""
     path = body.get("transcript_path") or body.get("transcriptPath") or saved.get("transcript_path")
     if not path and host == "copilot":
         # Copilot's session end hook carries no transcript path.
         path = str(_copilot_root() / "session-state" / session / "events.jsonl")
+    if not path and host == "claude" and re.fullmatch(r"[\w-]+", session):
+        # A Claude Code session that ended without a hook is found in its project folder.
+        path = str(next(_claude_root().glob(f"*/{session}.jsonl"), ""))
     if not path:
         return ""
-    roots = [_copilot_root() / "session-state"] if host == "copilot" else [
-        Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
-    ]
+    roots = [_copilot_root() / "session-state"] if host == "copilot" else [_claude_root()]
     try:
         resolved = Path(_clean_path(path)).resolve()
         if any(resolved.is_relative_to(root.resolve()) for root in roots):
@@ -747,8 +754,8 @@ def _session_of(host, body):
     return body.get("session_id") or body.get("sessionId") or ""
 
 
-def _transcript_turns(host, path, start):
-    """Return (turns, next_line) for transcript lines after `start`."""
+def _transcript_turns(host, path, start, end=None):
+    """Return (turns, next_line) for transcript lines after `start`, up to line `end` when given."""
     turns = []
     lines = 0
     try:
@@ -756,6 +763,9 @@ def _transcript_turns(host, path, start):
             for lines, line in enumerate(handle, 1):
                 if lines <= start:
                     continue
+                if end is not None and lines > end:
+                    lines = end
+                    break
                 try:
                     event = json.loads(line)
                 except ValueError:
@@ -970,15 +980,47 @@ async def save_transcript(memory, state, host, body):
 
 async def _save_new_turns(memory, state, host, body, key, path):
     saved = state.offset(key)
+    segment, chars = saved["segment"], saved["chars"]
+    # The cursor moves as soon as a save is queued, so a hook never waits for it. Each queued save keeps its
+    # line range until it is confirmed; one that failed or was cancelled is sent again from that range.
+    waiting, resend = [], []
+    for entry in saved.get("unconfirmed") or []:
+        try:
+            status = (await memory.get_operation_status(entry["bank"], entry["op"], request_context=_ctx())).get("status")
+        except Exception:
+            status = "pending"
+        if status in ("failed", "cancelled", "not_found"):
+            if entry.get("tries", 1) >= TRANSCRIPT_SAVE_TRIES:
+                logger.error("Cohortex gave up on %s transcript lines %d-%d after %d failed saves",
+                             key, entry["start"] + 1, entry["end"], entry.get("tries", 1))
+            else:
+                resend.append(entry)
+        elif status != "completed":
+            waiting.append(entry)
     turns, line = await asyncio.to_thread(_transcript_turns, host, path, saved["line"])
-    if not turns:
-        state.set_offset(key, {**saved, "line": line, "transcript_path": path})
-        return 0
-    bank, branch = await asyncio.to_thread(resolve_bank, body.get("cwd"))
+    ranges = [(entry["start"], entry["end"], None, entry.get("tries", 1) + 1) for entry in resend] + (
+        [(saved["line"], line, turns, 1)] if turns else [])
+    sent = 0
+    if ranges:
+        bank, branch = await asyncio.to_thread(resolve_bank, body.get("cwd"))
+        for start, end, batch, tries in ranges:
+            if batch is None:
+                logger.warning("Cohortex resending %s transcript lines %d-%d after a failed save", key, start + 1, end)
+                batch, _ = await asyncio.to_thread(_transcript_turns, host, path, start, end)
+            if not batch:
+                continue
+            op, segment, chars = await _append_turns(memory, host, body, key, bank, branch, batch, segment, chars)
+            waiting.append({"op": op, "bank": bank, "start": start, "end": end, "tries": tries})
+            sent += len(batch)
+    state.set_offset(key, {**saved, "line": line, "segment": segment, "chars": chars, "transcript_path": path,
+                           "unconfirmed": [entry for entry in waiting if entry.get("op")]})
+    return sent
+
+
+async def _append_turns(memory, host, body, key, bank, branch, turns, segment, chars):
     session = _session_of(host, body)
     tags = ["kind:transcript", f"repo:{bank}", f"session:{session}", f"host:{host}"] + ([f"branch:{branch}"] if branch else [])
     text = "\n\n".join(f"[{t['time'] or ''}] {t['role']}: {t['text']}" for t in turns)
-    segment, chars = saved["segment"], saved["chars"]
     if chars and chars + len(text) > TRANSCRIPT_SEGMENT_CHARS:
         segment, chars = segment + 1, 0
     item = {
@@ -991,9 +1033,9 @@ async def _save_new_turns(memory, state, host, body, key, path):
     }
     if turns[-1]["time"]:
         item["event_date"] = turns[-1]["time"]
-    await memory.submit_async_retain(bank, [item], request_context=_ctx())
-    state.set_offset(key, {**saved, "line": line, "segment": segment, "chars": chars + len(text), "transcript_path": path})
-    return len(turns)
+    result = await memory.submit_async_retain(bank, [item], request_context=_ctx())
+    op = result.get("operation_id") if isinstance(result, dict) else None
+    return (str(op) if op else None), segment, chars + len(text)
 
 
 def host_reply(host, event, text):
