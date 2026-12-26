@@ -125,7 +125,9 @@ The installer stops and removes the Basic Memory service, its queue proxy, its `
 
 ### Verify memory
 
-Ask an agent to recall something it saved earlier in the repository. Saves return an operation ID at once and are searchable within about a second.
+Ask an agent to recall something it saved earlier in the repository. Saves return an operation ID at once and are searchable within about a second. The server log records warnings and errors only, so a quiet log does not mean saves stopped: `get_bank_stats` shows each bank's completed and failed saves.
+
+A server restart takes about two minutes. Copilot gives up reconnecting to an MCP server after about 15 seconds and removes its tools for the rest of that session, so sessions open during a restart (including the `stop` below, an update, or a reinstall) lose the memory tools until they are started again. Their transcripts are still saved by the hooks.
 
 Sessions see only the Hindsight MCP tools Cohortex's instructions use. To debug with every built-in Hindsight tool, restart the server with the full surface, then restart it normally when done:
 
